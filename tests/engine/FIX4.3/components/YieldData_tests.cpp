@@ -105,6 +105,56 @@ TEST_F(FIX4_3_YieldDataComponentTest, FullyPopulatedRoundtrip) {
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_3_YieldDataComponentTest, DecodeStopsOnRepeatedAnchor) {
+    char buffer[4096];
+    component.setYieldType(std::string_view{"AAA"});
+    component.setYield(123.456);
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Parse the leading (anchor) tag directly from the encoded bytes,
+    // so this test needs no knowledge of the component's field ids.
+    int32_t anchor = 0;
+    for (const char *s = buffer; s < p && *s != '='; ++s) {
+        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');
+    }
+    
+    char twice[8192];
+    std::memcpy(twice, buffer, one);
+    std::memcpy(twice + one, buffer, one);
+    
+    YieldData decoded;
+    const char *q = twice;
+    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));
+    // stop_on_repetition must halt parsing at the second copy's anchor.
+    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);
+}
+
+TEST_F(FIX4_3_YieldDataComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[4096];
+    component.setYieldType(std::string_view{"AAA"});
+    component.setYield(123.456);
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    YieldData decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_3_YieldDataComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_TRUE(component.checkRequired());
 }

@@ -1421,6 +1421,80 @@ def _generate_encode_decode_tests(component: dict) -> str:
 			"",
 		])
 
+		big2 = big * 2
+		# Repeated-anchor decode: encode the fully-populated component once, lay
+		# two identical copies back-to-back, then decode with stop_on_repetition
+		# enabled and the leading (anchor) tag as the stop tag. The decoder must
+		# consume exactly the first copy and halt at the second copy's anchor,
+		# exercising the `stop_on_repetition && consumed && tag == stop_tag`
+		# break branch of decode() (uncovered by the plain 2-arg roundtrip).
+		#
+		# Only top-level components implement the 4-arg decode overload; nested
+		# group-entry structs (cpp_type contains "::") declare it but leave it
+		# undefined, so emitting this test for them would fail to link.
+		is_top_level = "::" not in cpp_type
+		if is_top_level:
+			lines.append(f"TEST_F({test_class_name}, DecodeStopsOnRepeatedAnchor) {{")
+			lines.append(f"    char buffer[{big}];")
+			lines.extend(all_lines)
+			lines.extend([
+				"    ",
+				"    char *p = component.encode(buffer, true);",
+				"    ASSERT_NE(p, nullptr);",
+				"    const std::size_t one = static_cast<std::size_t>(p - buffer);",
+				"    ASSERT_GT(one, 0u);",
+				"    ",
+				"    // Parse the leading (anchor) tag directly from the encoded bytes,",
+				"    // so this test needs no knowledge of the component's field ids.",
+				"    int32_t anchor = 0;",
+				"    for (const char *s = buffer; s < p && *s != '='; ++s) {",
+				"        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');",
+				"    }",
+				"    ",
+				f"    char twice[{big2}];",
+				"    std::memcpy(twice, buffer, one);",
+				"    std::memcpy(twice + one, buffer, one);",
+				"    ",
+				f"    {cpp_type} decoded;",
+				"    const char *q = twice;",
+				"    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));",
+				"    // stop_on_repetition must halt parsing at the second copy's anchor.",
+				"    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);",
+				"}",
+				"",
+			])
+
+		if not group_accessors:
+			# Plain (non-group) component: decode a fully-populated payload with an
+			# unknown trailing tag appended. After the valid fields are consumed,
+			# the unknown tag makes setField() return false, driving the
+			# `if (!setField(...)) { p = tag_start; break; }` branch (otherwise
+			# uncovered). Group/wrapper containers hit their own default branch via
+			# PopulatedGroupLoopRoundtrip, so this is only emitted for plain ones.
+			lines.append(f"TEST_F({test_class_name}, DecodeStopsOnUnknownTag) {{")
+			lines.append(f"    char buffer[{big}];")
+			lines.extend(all_lines)
+			lines.extend([
+				"    ",
+				"    char *p = component.encode(buffer, true);",
+				"    ASSERT_NE(p, nullptr);",
+				"    const std::size_t one = static_cast<std::size_t>(p - buffer);",
+				"    ASSERT_GT(one, 0u);",
+				"    ",
+				"    // Append a tag that no plain component handles (99999).",
+				'    const char unknown[] = "99999=Z\\x01";',
+				"    const std::size_t ulen = sizeof(unknown) - 1;",
+				"    std::memcpy(p, unknown, ulen);",
+				"    ",
+				f"    {cpp_type} decoded;",
+				"    const char *q = buffer;",
+				"    (void)decoded.decode(q, p + ulen);",
+				"    // Parsing stops at the unknown tag; only the valid prefix is read.",
+				"    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);",
+				"}",
+				"",
+			])
+
 	return "\n".join(lines)
 
 

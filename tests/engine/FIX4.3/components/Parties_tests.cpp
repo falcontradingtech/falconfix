@@ -127,6 +127,37 @@ TEST_F(FIX4_3_PartiesComponentTest, FullyPopulatedRoundtrip) {
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_3_PartiesComponentTest, DecodeStopsOnRepeatedAnchor) {
+    char buffer[4096];
+    component.getRefNoPartyIDsGroup().emplace_back();
+    component.getRefNoPartyIDsGroup().back().setPartyID(std::string_view{"AAA"});
+    component.getRefNoPartyIDsGroup().back().setPartyIDSource('X');
+    component.getRefNoPartyIDsGroup().back().setPartyRole(12345);
+    component.getRefNoPartyIDsGroup().back().setPartySubID(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Parse the leading (anchor) tag directly from the encoded bytes,
+    // so this test needs no knowledge of the component's field ids.
+    int32_t anchor = 0;
+    for (const char *s = buffer; s < p && *s != '='; ++s) {
+        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');
+    }
+    
+    char twice[8192];
+    std::memcpy(twice, buffer, one);
+    std::memcpy(twice + one, buffer, one);
+    
+    Parties decoded;
+    const char *q = twice;
+    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));
+    // stop_on_repetition must halt parsing at the second copy's anchor.
+    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);
+}
+
 TEST_F(FIX4_3_PartiesComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_TRUE(component.checkRequired());
 }
