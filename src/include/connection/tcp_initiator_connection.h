@@ -3,6 +3,7 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 
 #include <connection/i_connection.h>
 #include <session/session_base.h>
@@ -17,6 +18,11 @@ class TCPInitiatorConnection final : public IConnection {
     SessionBase &m_session;
     SessionConfig::Connection m_config;
     std::shared_ptr<socket::ITCPSocket> m_socket;
+    mutable std::mutex m_socketMutex;
+    // Held for the whole duration of every socket callback; detach() takes it so the
+    // owner (and its Session) cannot be destroyed while a callback is still running.
+    std::recursive_mutex m_callbackMutex;
+    bool m_detached{false};
     std::size_t m_nextConnectIndex{0};
 
 public:
@@ -34,6 +40,8 @@ private:
     SessionConfig::Connection::Endpoint currentEndpoint() const noexcept;
     void advanceToNextEndpoint() noexcept;
     void resetToPrimaryEndpoint() noexcept;
+    std::shared_ptr<socket::ITCPSocket> currentSocket() const noexcept;
+    void releaseSocket() noexcept;
     static void onConnected(void *ctx) noexcept;
     static void onRead(void *ctx, socket::SocketReadView view) noexcept;
     static void onClosed(void *ctx) noexcept;

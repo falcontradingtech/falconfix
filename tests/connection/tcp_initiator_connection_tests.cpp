@@ -60,6 +60,12 @@ TEST(TCPInitiatorConnectionTests, StartUsesSslEndpointsAdvancesAfterFailureAndRe
 	FakeContext context; context.sockets = {first, second}; FakeSession session; auto value = config(); value.useSSL = true; value.socketConnectEndpoints = {{"one", 1}, {"two", 2}}; TCPInitiatorConnection connection(context, session, value);
 	EXPECT_EQ(connection.start().code, errors::code::socket::CONNECT_FAILED); EXPECT_EQ(first->host, "one"); EXPECT_TRUE(connection.start().ok()); EXPECT_EQ(context.mode, socket::TCPMode::SSL); EXPECT_EQ(second->host, "two"); EXPECT_EQ(first->callbackCalls, 2);
 }
+TEST(TCPInitiatorConnectionTests, CallbacksCapturedBeforeDetachNeverReachSession) {
+	auto socket = std::make_shared<FakeSocket>(); FakeContext context; context.sockets = {socket}; FakeSession session; TCPInitiatorConnection connection(context, session, config());
+	ASSERT_TRUE(connection.start().ok()); const auto stale = socket->callbacks; connection.detach();
+	const char data[] = "x"; stale.onConnected(stale.m_ctx); stale.onRead(stale.m_ctx, socket::SocketReadView{data, 1}); stale.onClosed(stale.m_ctx); stale.onError(stale.m_ctx, errors::code::socket::READ_FAILED, "x");
+	EXPECT_EQ(session.connectedCalls, 0); EXPECT_EQ(session.receiveCalls, 0); EXPECT_EQ(session.disconnectedCalls, 0);
+}
 TEST(TCPInitiatorConnectionTests, WriteAsyncWriteCloseAndDetachCoverSocketPresence) {
 	FakeContext context; FakeSession session; TCPInitiatorConnection absent(context, session, config());
 	EXPECT_EQ(absent.write("x", 1).code, errors::code::socket::NOT_OPEN); EXPECT_EQ(absent.writeAsync("x", 1).code, errors::code::socket::NOT_OPEN); absent.detach(); absent.close();
@@ -77,5 +83,11 @@ TEST(TCPInitiatorConnectionTests, CallbacksCoverStateTransitionsCloseAndErrorPat
 TEST(TCPInitiatorConnectionTests, TimerReturnsEarlyOrRestartsWhenDisconnectedWithinSchedule) {
 	FakeContext context; auto socket = std::make_shared<FakeSocket>(); context.sockets = {socket}; FakeSession session; TCPInitiatorConnection connection(context, session, config()); IConnection &base = connection;
 	EXPECT_TRUE(base.onTimer().ok()); session.disconnected = true; session.inSchedule = false; EXPECT_TRUE(base.onTimer().ok()); session.inSchedule = true; EXPECT_TRUE(base.onTimer().ok()); EXPECT_EQ(context.createCalls, 1);
+}
+TEST(TCPInitiatorConnectionTests, TimerDoesNotReplaceConnectedSocketBeforeSessionLeavesDisconnected) {
+	FakeContext context; auto first = std::make_shared<FakeSocket>(); auto second = std::make_shared<FakeSocket>(); context.sockets = {first, second}; FakeSession session; session.disconnected = true; session.inSchedule = true; TCPInitiatorConnection connection(context, session, config()); IConnection &base = connection;
+	ASSERT_TRUE(connection.start().ok()); first->callbacks.onConnected(first->callbacks.m_ctx); EXPECT_EQ(session.connectedCalls, 1);
+	EXPECT_TRUE(base.onTimer().ok()); EXPECT_EQ(context.createCalls, 1); EXPECT_EQ(first->callbackCalls, 1);
+	first->callbacks.onClosed(first->callbacks.m_ctx); EXPECT_EQ(first->callbackCalls, 2); EXPECT_TRUE(base.onTimer().ok()); EXPECT_EQ(context.createCalls, 2);
 }
 } // namespace

@@ -386,6 +386,8 @@ namespace falconfix::socket {
 
         if (m_hasEverOpened.exchange(false, std::memory_order_acq_rel))
             m_callbacks.onClosed(m_callbacks.m_ctx);
+        // A closed socket must not reach its owner again: completed reads may still be queued.
+        m_callbacks = SocketCallbacks{};
     }
 
     void BoostTCPSocketSSL::close() noexcept {
@@ -414,6 +416,14 @@ namespace falconfix::socket {
             return 0;
 
         if (m_strand.running_in_this_thread()) {
+            if (m_isWriting || m_pendingWriteCount.load(std::memory_order_acquire) > 0) {
+                PendingWrite pending{};
+                pending.data.assign(data, size);
+                m_pendingWriteCount.fetch_add(1, std::memory_order_acq_rel);
+                enqueueWrite(std::move(pending));
+                return size;
+            }
+
             std::size_t totalSent = 0;
             while (totalSent < size) {
                 boost::system::error_code ec;
@@ -441,19 +451,22 @@ namespace falconfix::socket {
             return totalSent;
         }
 
-        SyncWriteState state;
+        // Off-strand writes are enqueued and flushed on the strand. We must not
+        // block the caller waiting for the strand here: the session calls write()
+        // while holding its mutex, and the strand may be concurrently blocked in a
+        // read handler trying to acquire that same mutex. Blocking would deadlock
+        // (lock-order inversion). Queue asynchronously and report the bytes as
+        // accepted; failures surface via the error/close callbacks.
         PendingWrite pending{};
         pending.data.assign(data, size);
-        pending.syncState = &state;
+        m_pendingWriteCount.fetch_add(1, std::memory_order_acq_rel);
 
         auto self = shared_from_this();
         boost::asio::post(m_strand, [self, pending = std::move(pending)]() mutable {
             self->enqueueWrite(std::move(pending));
         });
 
-        std::unique_lock<std::mutex> lock(state.mutex);
-        state.cv.wait(lock, [&state]() { return state.done; });
-        return state.success ? state.bytes : 0;
+        return size;
     }
 
     bool BoostTCPSocketSSL::writeAsync(const char *data, std::size_t size) noexcept {
@@ -465,6 +478,7 @@ namespace falconfix::socket {
 
         PendingWrite pending{};
         pending.data.assign(data, size);
+        m_pendingWriteCount.fetch_add(1, std::memory_order_acq_rel);
         auto self = shared_from_this();
         boost::asio::post(m_strand, [self, pending = std::move(pending)]() mutable {
             self->enqueueWrite(std::move(pending));
@@ -473,7 +487,22 @@ namespace falconfix::socket {
     }
 
     void BoostTCPSocketSSL::setCallbacks(SocketCallbacks callbacks) noexcept {
-        m_callbacks = callbacks;
+        // See BoostTCPSocket::setCallbacks: synchronize with in-flight strand handlers.
+        const bool idle = !m_isOpen.load(std::memory_order_acquire) &&
+                          !m_isConnecting.load(std::memory_order_acquire) &&
+                          !m_isClosed.load(std::memory_order_acquire);
+        if (idle || m_strand.running_in_this_thread() || m_ioContext->stopped()) {
+            m_callbacks = callbacks;
+            return;
+        }
+
+        auto swapped = std::make_shared<std::promise<void>>();
+        auto done = swapped->get_future();
+        boost::asio::post(m_strand, [self = shared_from_this(), callbacks, swapped]() {
+            self->m_callbacks = callbacks;
+            swapped->set_value();
+        });
+        done.wait();
     }
 
     void BoostTCPSocketSSL::setOptions(const SocketOptions &options) noexcept {
@@ -514,6 +543,9 @@ namespace falconfix::socket {
                         return;
                     }
 
+                    if (self->m_isClosed.load(std::memory_order_acquire))
+                        return;
+
                     SocketReadView view{self->m_readBuffer.data(), bytes};
                     self->m_callbacks.onRead(self->m_callbacks.m_ctx, view);
                     self->startRead();
@@ -525,11 +557,11 @@ namespace falconfix::socket {
     void BoostTCPSocketSSL::enqueueWrite(PendingWrite &&data) noexcept {
         if (m_isClosed.load(std::memory_order_acquire) || !m_isOpen.load(std::memory_order_acquire)) {
             finishSyncWrite(data.syncState, false, 0);
+            m_pendingWriteCount.fetch_sub(1, std::memory_order_acq_rel);
             return;
         }
 
         m_writeQueue.emplace_back(std::move(data));
-        m_pendingWriteCount.fetch_add(1, std::memory_order_acq_rel);
 
         if (!m_isWriting) {
             m_isWriting = true;

@@ -63,6 +63,13 @@ public:
 SessionConfig::Connection makeConfig() {
 	SessionConfig::Connection config{}; config.socketAcceptPort = 7123; config.tcpNoDelay = false; config.socketSendBufferSize = 11; config.socketRecvBufferSize = 22; config.socketConnectTimeoutMs = 33; config.socketMaxWriteChunkSize = 44; config.sslCertFile = "cert.pem"; config.sslKeyFile = "key.pem"; config.sslCaFile = "ca.pem"; config.sslServerName = "server"; config.sslVerifyPeer = true; return config;
 }
+TEST(TCPAcceptorConnectionTests, CallbacksCapturedBeforeDetachNeverReachSession) {
+	auto server = std::make_shared<FakeTCPServer>(); FakeSocketContext context; context.server = server; FakeSession session; TCPAcceptorConnection connection(context, session, makeConfig());
+	ASSERT_TRUE(connection.start().ok()); auto socket = std::make_shared<FakeTCPSocket>(); const auto accept = server->callbacks; accept.onAccept(accept.m_ctx, socket); const auto stale = socket->callbacks; connection.detach();
+	const char data[] = "x"; stale.onConnected(stale.m_ctx); stale.onRead(stale.m_ctx, socket::SocketReadView{data, 1}); stale.onClosed(stale.m_ctx);
+	auto late = std::make_shared<FakeTCPSocket>(); accept.onAccept(accept.m_ctx, late);
+	EXPECT_EQ(session.connectedCalls, 0); EXPECT_EQ(session.receiveCalls, 0); EXPECT_EQ(session.disconnectedCalls, 0); EXPECT_EQ(late->setCallbacksCalls, 0);
+}
 TEST(TCPAcceptorConnectionTests, StartReturnsNotOpenWhenServerCannotBeCreated) {
 	FakeSocketContext context; FakeSession session; TCPAcceptorConnection connection(context, session, makeConfig());
 	EXPECT_EQ(connection.start().code, errors::code::socket::NOT_OPEN);

@@ -27,7 +27,7 @@ public:
 } // namespace
 
 TEST(FIXSessionTests, RejectsMismatchedSessionIdentity) {
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     ValidationApp app;
 
     falconfix::SessionConfig cfg;

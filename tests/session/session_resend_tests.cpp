@@ -201,7 +201,7 @@ TEST(FIXSessionTests, ResendRequestReplaysApplicationMessageWithPossDup) {
     ASSERT_GT(serverApp.onLogonCount.load(), 0);
     ASSERT_GT(clientApp.onLogonCount.load(), 0);
 
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     const falconfix::SessionID serverSid(
         app_test_support::beginString(),
         "SERVER",
@@ -280,13 +280,11 @@ TEST(FIXSessionTests, ResendRequestReplaysApplicationMessageWithPossDup) {
 
     EXPECT_LT(nextSender, 20)
         << "client sender seqnum exploded, indicating resend loop";
-#endif
-
+#else
     clientEngine.stop();
     serverEngine.stop();
     socketEngine.stop();
-
-
+#endif
 }
 
 TEST(FIXSessionTests, ResendRequestGroupsGapFillsAndReplaysAppMessages) {
@@ -330,7 +328,7 @@ TEST(FIXSessionTests, ResendRequestGroupsGapFillsAndReplaysAppMessages) {
     ASSERT_GT(serverApp.onLogonCount.load(), 0);
     ASSERT_GT(clientApp.onLogonCount.load(), 0);
 
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     const falconfix::SessionID serverSid(
         app_test_support::beginString(),
         "SERVER",
@@ -415,18 +413,13 @@ TEST(FIXSessionTests, ResendRequestGroupsGapFillsAndReplaysAppMessages) {
 
     EXPECT_EQ(nextTarget, 6)
         << "client should advance to seq 6 after processing range 2-5 with gap-fills and replay";
-#endif
-
+#else
     clientEngine.stop();
     serverEngine.stop();
     socketEngine.stop();
+#endif
 }
 
-TEST(FIXSessionTests, DisableEnableResendRequestSuppressesAutomaticResendRequest2) {
-    ASSERT_TRUE(true);
-}
-
-#if 0
 TEST(FIXSessionTests, DisableEnableResendRequestSuppressesAutomaticResendRequest) {
     const int kPort = falconfix::test::nextTestPort();
     const auto serverCfg = makeConfig("acceptor", kPort, "SERVER_NR", "CLIENT_NR");
@@ -482,7 +475,7 @@ TEST(FIXSessionTests, DisableEnableResendRequestSuppressesAutomaticResendRequest
     ASSERT_GT(serverApp.onLogonCount.load(), 0);
     ASSERT_GT(clientApp.onLogonCount.load(), 0);
 
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     const falconfix::SessionID serverSid(
         app_test_support::beginString(),
         "SERVER_NR",
@@ -541,11 +534,9 @@ TEST(FIXSessionTests, DisableEnableResendRequestSuppressesAutomaticResendRequest
 
     EXPECT_EQ(nextTarget, 3)
         << "client should keep waiting for the missing sequence when auto resend is disabled";
-#endif
-
+#else
     clientEngine.stop();
     serverEngine.stop();
     socketEngine.stop();
-}
-
 #endif
+}

@@ -98,9 +98,15 @@ void TCPAcceptorConnection::close() noexcept {
 }
 
 void TCPAcceptorConnection::detach() noexcept {
-    if (m_socket) {
+    std::shared_ptr<socket::ITCPSocket> sock;
+    {
+        std::lock_guard<std::recursive_mutex> lock(m_callbackMutex);
+        m_detached = true;
+        sock = m_socket;
+    }
+    if (sock) {
         socket::SocketCallbacks cb{};
-        m_socket->setCallbacks(cb);
+        sock->setCallbacks(cb);
     }
     if (m_server) {
         socket::TCPAcceptCallbacks cb{};
@@ -111,6 +117,10 @@ void TCPAcceptorConnection::detach() noexcept {
 void TCPAcceptorConnection::onAccept(void *ctx, std::shared_ptr<socket::ITCPSocket> socket) noexcept {
     auto *self = static_cast<TCPAcceptorConnection *>(ctx);
     if (!self || !socket) {
+        return;
+    }
+    std::lock_guard<std::recursive_mutex> lock(self->m_callbackMutex);
+    if (self->m_detached) {
         return;
     }
 
@@ -135,7 +145,14 @@ void TCPAcceptorConnection::onAccept(void *ctx, std::shared_ptr<socket::ITCPSock
 
 void TCPAcceptorConnection::onConnected(void *ctx) noexcept {
     auto *self = static_cast<TCPAcceptorConnection *>(ctx);
-    if (self && self->transitionTransportState(TransportState::Connecting, TransportState::Connected)) {
+    if (!self) {
+        return;
+    }
+    std::lock_guard<std::recursive_mutex> lock(self->m_callbackMutex);
+    if (self->m_detached) {
+        return;
+    }
+    if (self->transitionTransportState(TransportState::Connecting, TransportState::Connected)) {
         (void)self->m_session.onConnected();
     }
 }
@@ -143,6 +160,10 @@ void TCPAcceptorConnection::onConnected(void *ctx) noexcept {
 void TCPAcceptorConnection::onRead(void *ctx, socket::SocketReadView view) noexcept {
     auto *self = static_cast<TCPAcceptorConnection *>(ctx);
     if (self) {
+        std::lock_guard<std::recursive_mutex> lock(self->m_callbackMutex);
+        if (self->m_detached) {
+            return;
+        }
         if (self->transportState() != TransportState::Connected) {
             return;
         }
@@ -154,6 +175,10 @@ void TCPAcceptorConnection::onRead(void *ctx, socket::SocketReadView view) noexc
 void TCPAcceptorConnection::onClosed(void *ctx) noexcept {
     auto *self = static_cast<TCPAcceptorConnection *>(ctx);
     if (self) {
+        std::lock_guard<std::recursive_mutex> lock(self->m_callbackMutex);
+        if (self->m_detached) {
+            return;
+        }
         self->setTransportState(TransportState::Idle);
         self->m_socket = nullptr;
         (void)self->m_session.onDisconnected();
