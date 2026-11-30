@@ -97,7 +97,6 @@ public:
 
 } // namespace
 
-/*
 TEST(FIXSessionTests, SSLClientServerLogonHandshake) {
     spdlog::drop_all();
 
@@ -157,7 +156,9 @@ TEST(FIXSessionTests, SSLClientServerLogonHandshake) {
 
         ASSERT_TRUE(falconfix::test::waitUntilWithRetries([&] {
             return serverApp.onLogoutCount.load() > 0 && clientApp.onLogoutCount.load() > 0;
-        }, 6, std::chrono::milliseconds(5000)));
+        }, 6, std::chrono::milliseconds(5000)))
+            << "server onLogout=" << serverApp.onLogoutCount.load()
+            << " client onLogout=" << clientApp.onLogoutCount.load();
 
         clientEngine.stop();
         serverEngine.stop();
@@ -293,4 +294,3 @@ TEST(FIXSessionTests, SSLClientVerifiesConfiguredServerName) {
 
     spdlog::drop_all();
 }
-*/

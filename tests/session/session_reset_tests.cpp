@@ -90,7 +90,7 @@ void sendBidirectionalAppMessages(falconfix::FIXRuntime& serverEngine,
 }
 
 void expectBaselineSeqNums(falconfix::FIXRuntime& engine, const falconfix::SessionID& sid) {
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     auto *session = engine.findSession(sid);
     ASSERT_NE(session, nullptr);
     EXPECT_EQ(session->nextSenderSeqNumForTest(), 2);
@@ -102,7 +102,7 @@ void expectBaselineSeqNums(falconfix::FIXRuntime& engine, const falconfix::Sessi
 }
 
 void expectSeqNumsAdvanced(falconfix::FIXRuntime& engine, const falconfix::SessionID& sid) {
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     auto *session = engine.findSession(sid);
     ASSERT_NE(session, nullptr);
     EXPECT_GT(session->nextSenderSeqNumForTest(), 2);
@@ -205,7 +205,7 @@ TEST(FIXSessionTests, ResetSeqNumFlagOnLogonResetsSession) {
 
     ASSERT_TRUE(waitForHandshake(1, serverApp, clientApp));
 
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     const falconfix::SessionID clientSid(
         app_test_support::beginString(),
         "CLIENT",
@@ -283,7 +283,7 @@ TEST(FIXSessionTests, ResetOnLogoutResetsSequenceNumbers) {
         return serverApp.appInCount.load() > 0 && clientApp.appInCount.load() > 0;
     }));
 
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     expectSeqNumsAdvanced(serverEngine, serverSid);
     expectSeqNumsAdvanced(clientEngine, clientSid);
 #endif
@@ -294,7 +294,7 @@ TEST(FIXSessionTests, ResetOnLogoutResetsSequenceNumbers) {
     ASSERT_TRUE(waitForHandshake(2, serverApp, clientApp, std::chrono::milliseconds(3000)))
         << "Session did not reconnect after clean logout";
 
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     expectBaselineSeqNums(serverEngine, serverSid);
     expectBaselineSeqNums(clientEngine, clientSid);
 #endif
@@ -346,7 +346,7 @@ TEST(FIXSessionTests, ResetOnDisconnectResetsSequenceNumbers) {
 
     ASSERT_TRUE(waitForHandshake(1, serverApp, clientApp));
 
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     const falconfix::SessionID clientSid(app_test_support::beginString(), "CLIENT", "SERVER");
     const falconfix::SessionID serverSid(app_test_support::beginString(), "SERVER", "CLIENT");
 

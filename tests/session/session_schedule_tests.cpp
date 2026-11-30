@@ -394,7 +394,6 @@ TEST(SessionScheduleTests, TimeZoneScheduleRejectsCurrentTimeOutsideConfiguredZo
     EXPECT_FALSE(session->isWithinSchedule());
 }
 
-/*
 TEST(SessionScheduleTests, ServerDisconnectsWhenScheduleEnds) {
     spdlog::drop_all();
 
@@ -502,7 +501,6 @@ TEST(SessionScheduleTests, ClientDisconnectsWhenScheduleEnds) {
     socketEngine.stop();
     spdlog::drop_all();
 }
-*/
 
 TEST(SessionScheduleTests, InitiatorReconnectsWhenScheduleReopens) {
     spdlog::drop_all();
@@ -537,7 +535,7 @@ TEST(SessionScheduleTests, InitiatorReconnectsWhenScheduleReopens) {
                clientApp.onLogonCount.load() > 0;
     }, std::chrono::seconds(3)));
 
-#ifndef FALCONFIX_ENABLE_TEST_API
+#ifdef FALCONFIX_ENABLE_TEST_API
     const falconfix::SessionID clientSid(
         app_test_support::beginString(),
         "CLIENT_SCHED_NET",

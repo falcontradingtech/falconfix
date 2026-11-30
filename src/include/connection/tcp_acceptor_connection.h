@@ -3,6 +3,7 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 
 #include <connection/i_connection.h>
 #include <session/session_base.h>
@@ -20,6 +21,10 @@ class TCPAcceptorConnection final : public IConnection {
 
     std::shared_ptr<socket::ITCPServer> m_server;
     std::shared_ptr<socket::ITCPSocket> m_socket;
+    // Held for the whole duration of every socket/accept callback; detach() takes it so
+    // the owner (and its Session) cannot be destroyed while a callback is still running.
+    std::recursive_mutex m_callbackMutex;
+    bool m_detached{false};
 
 public:
     TCPAcceptorConnection(socket::ISocketContext &engine,

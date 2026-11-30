@@ -208,9 +208,11 @@ namespace falconfix::socket {
         m_hasEverOpened.store(true, std::memory_order_release);
 
         applyOptions();
-        startRead();
 
+        // attach() runs outside the strand: notify the owner before arming the read,
+        // otherwise a read handler may deliver data before the owner is Connected.
         m_callbacks.onConnected(m_callbacks.m_ctx);
+        startRead();
     }
 
     void BoostTCPSocket::closeInternal() noexcept {
@@ -242,6 +244,8 @@ namespace falconfix::socket {
         if (m_hasEverOpened.exchange(false, std::memory_order_acq_rel)) {
             m_callbacks.onClosed(m_callbacks.m_ctx);
         }
+        // A closed socket must not reach its owner again: completed reads may still be queued.
+        m_callbacks = SocketCallbacks{};
     }
 
     void BoostTCPSocket::close() noexcept {
@@ -309,7 +313,27 @@ namespace falconfix::socket {
     }
 
     void BoostTCPSocket::setCallbacks(SocketCallbacks callbacks) noexcept {
-        m_callbacks = callbacks;
+        // Callbacks are invoked on m_strand. Swap them on the strand and wait, so that
+        // once this returns no handler is still running with the previous callbacks/ctx
+        // (the owner may destroy the ctx right after detaching).
+        // Even when the socket is already closed a read handler may still be running.
+        // A socket that never started connecting/opening has no handlers yet: blocking on the
+        // strand there would deadlock when called from an io thread (e.g. onAccept).
+        const bool idle = !m_isOpen.load(std::memory_order_acquire) &&
+                          !m_isConnecting.load(std::memory_order_acquire) &&
+                          !m_isClosed.load(std::memory_order_acquire);
+        if (idle || m_strand.running_in_this_thread() || m_ioContext->stopped()) {
+            m_callbacks = callbacks;
+            return;
+        }
+
+        auto swapped = std::make_shared<std::promise<void>>();
+        auto done = swapped->get_future();
+        boost::asio::post(m_strand, [self = shared_from_this(), callbacks, swapped]() {
+            self->m_callbacks = callbacks;
+            swapped->set_value();
+        });
+        done.wait();
     }
 
     void BoostTCPSocket::setOptions(const SocketOptions &options) noexcept {
@@ -356,6 +380,9 @@ namespace falconfix::socket {
                         self->close();
                         return;
                     }
+
+                    if (self->m_isClosed.load(std::memory_order_acquire))
+                        return;
 
                     SocketReadView view{self->m_readBuffer.data(), bytes};
                     self->m_callbacks.onRead(self->m_callbacks.m_ctx, view);

@@ -51,22 +51,38 @@ void TCPInitiatorConnection::resetToPrimaryEndpoint() noexcept {
     m_nextConnectIndex = 0;
 }
 
+std::shared_ptr<socket::ITCPSocket> TCPInitiatorConnection::currentSocket() const noexcept {
+    std::lock_guard<std::mutex> lock(m_socketMutex);
+    return m_socket;
+}
+
+void TCPInitiatorConnection::releaseSocket() noexcept {
+    std::shared_ptr<socket::ITCPSocket> old;
+    {
+        std::lock_guard<std::mutex> lock(m_socketMutex);
+        old.swap(m_socket);
+    }
+    if (old) {
+        socket::SocketCallbacks callbacks{};
+        old->setCallbacks(callbacks);
+    }
+}
+
 FFStatus TCPInitiatorConnection::start() noexcept {
-    if (transportState() == TransportState::Connecting) {
+    // Connected covers the window between the transport connecting and the session
+    // leaving Disconnected; reconnecting there would orphan a live connection.
+    const auto state = transportState();
+    if (state == TransportState::Connecting || state == TransportState::Connected) {
         return FF_OK();
     }
 
-    if (m_socket) {
-        socket::SocketCallbacks callbacks{};
-        m_socket->setCallbacks(callbacks);
-        m_socket.reset();
-    }
+    releaseSocket();
 
     setTransportState(TransportState::Connecting);
 
     const auto mode = (m_config.useSSL ? socket::TCPMode::SSL : socket::TCPMode::Plain);
-    m_socket = m_engine.createTCPSocket(mode);
-    if (!m_socket) [[unlikely]] {
+    auto sock = m_engine.createTCPSocket(mode);
+    if (!sock) [[unlikely]] {
         setTransportState(TransportState::Idle);
         return FF_SOCKET_ERR(NOT_OPEN);
     }
@@ -78,11 +94,15 @@ FFStatus TCPInitiatorConnection::start() noexcept {
     callbacks.onClosed = &TCPInitiatorConnection::onClosed;
     callbacks.onError = &TCPInitiatorConnection::onError;
 
-    m_socket->setCallbacks(callbacks);
-    m_socket->setOptions(buildSocketOptions(m_config));
+    sock->setCallbacks(callbacks);
+    sock->setOptions(buildSocketOptions(m_config));
+    {
+        std::lock_guard<std::mutex> lock(m_socketMutex);
+        m_socket = sock;
+    }
 
     const auto endpoint = currentEndpoint();
-    const bool ok = m_socket->connect(
+    const bool ok = sock->connect(
         endpoint.host,
         static_cast<uint16_t>(endpoint.port)
     );
@@ -97,11 +117,12 @@ FFStatus TCPInitiatorConnection::start() noexcept {
 }
 
 FFStatus TCPInitiatorConnection::write(const char *data, std::size_t size) noexcept {
-    if (!m_socket) [[unlikely]] {
+    const auto sock = currentSocket();
+    if (!sock) [[unlikely]] {
         return FF_SOCKET_ERR(NOT_OPEN);
     }
 
-    const auto written = m_socket->write(data, size);
+    const auto written = sock->write(data, size);
 
     return written == size
         ? FF_OK()
@@ -109,19 +130,20 @@ FFStatus TCPInitiatorConnection::write(const char *data, std::size_t size) noexc
 }
 
 FFStatus TCPInitiatorConnection::writeAsync(const char *data, std::size_t size) noexcept {
-    if (!m_socket) [[unlikely]] {
+    const auto sock = currentSocket();
+    if (!sock) [[unlikely]] {
         return FF_SOCKET_ERR(NOT_OPEN);
     }
 
-    const bool ok = m_socket->writeAsync(data, size);
+    const bool ok = sock->writeAsync(data, size);
 
     return ok ? FF_OK() : FF_SOCKET_ERR(WRITE_FAILED);
 }
 
 void TCPInitiatorConnection::close() noexcept {
     setTransportState(TransportState::Closing);
-    if (m_socket) {
-        m_socket->close();
+    if (const auto sock = currentSocket()) {
+        sock->close();
         return;
     }
 
@@ -129,15 +151,26 @@ void TCPInitiatorConnection::close() noexcept {
 }
 
 void TCPInitiatorConnection::detach() noexcept {
-    if (m_socket) {
+    {
+        std::lock_guard<std::recursive_mutex> lock(m_callbackMutex);
+        m_detached = true;
+    }
+    if (const auto sock = currentSocket()) {
         socket::SocketCallbacks cb{};
-        m_socket->setCallbacks(cb);
+        sock->setCallbacks(cb);
     }
 }
 
 void TCPInitiatorConnection::onConnected(void *ctx) noexcept {
     auto *self = static_cast<TCPInitiatorConnection *>(ctx);
-    if (self && self->transitionTransportState(TransportState::Connecting, TransportState::Connected)) {
+    if (!self) {
+        return;
+    }
+    std::lock_guard<std::recursive_mutex> lock(self->m_callbackMutex);
+    if (self->m_detached) {
+        return;
+    }
+    if (self->transitionTransportState(TransportState::Connecting, TransportState::Connected)) {
         self->resetToPrimaryEndpoint();
         (void)self->m_session.onConnected();
     }
@@ -146,6 +179,10 @@ void TCPInitiatorConnection::onConnected(void *ctx) noexcept {
 void TCPInitiatorConnection::onRead(void *ctx, socket::SocketReadView view) noexcept {
     auto *self = static_cast<TCPInitiatorConnection *>(ctx);
     if (self) {
+        std::lock_guard<std::recursive_mutex> lock(self->m_callbackMutex);
+        if (self->m_detached) {
+            return;
+        }
         if (self->transitionTransportState(TransportState::Connecting, TransportState::Connected)) {
             self->resetToPrimaryEndpoint();
             (void)self->m_session.onConnected();
@@ -162,20 +199,22 @@ void TCPInitiatorConnection::onRead(void *ctx, socket::SocketReadView view) noex
 void TCPInitiatorConnection::onClosed(void *ctx) noexcept {
     auto *self = static_cast<TCPInitiatorConnection *>(ctx);
     if (self) {
+        std::lock_guard<std::recursive_mutex> lock(self->m_callbackMutex);
+        if (self->m_detached) {
+            return;
+        }
         const auto state = self->transportState();
-        self->setTransportState(TransportState::Idle);
+        // Release the socket before going Idle/Disconnected: otherwise the timer thread
+        // may start a new socket that this handler would then orphan with live callbacks.
+        self->releaseSocket();
         if (state == TransportState::Connecting) {
             self->advanceToNextEndpoint();
         }
         else {
             self->resetToPrimaryEndpoint();
         }
+        self->setTransportState(TransportState::Idle);
         (void)self->m_session.onDisconnected();
-        if (self->m_socket) {
-            socket::SocketCallbacks cb{};
-            self->m_socket->setCallbacks(cb);
-            self->m_socket.reset();
-        }
     }
 }
 
@@ -186,15 +225,15 @@ void TCPInitiatorConnection::onError(void *ctx,
     if (!self) {
         return;
     }
+    std::lock_guard<std::recursive_mutex> lock(self->m_callbackMutex);
+    if (self->m_detached) {
+        return;
+    }
 
     if (self->transportState() == TransportState::Connecting) {
-        self->setTransportState(TransportState::Idle);
+        self->releaseSocket();
         self->advanceToNextEndpoint();
-        if (self->m_socket) {
-            socket::SocketCallbacks cb{};
-            self->m_socket->setCallbacks(cb);
-            self->m_socket.reset();
-        }
+        self->setTransportState(TransportState::Idle);
     }
 }
 
