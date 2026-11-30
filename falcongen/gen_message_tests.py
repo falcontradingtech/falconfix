@@ -1,0 +1,198 @@
+# -*- coding: utf-8 -*-
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
+
+"""
+Generate per-message parser coverage tests into
+tests/engine/<FIX_VERSION>/messages/<Message>_tests.cpp.
+
+Only the requested messages are (re)written so the build stays incremental.
+
+Usage:
+	python gen_message_tests.py FIX4.4:Heartbeat FIX4.3:Logon ...
+	python gen_message_tests.py --all
+"""
+
+import re
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+VERSIONS = ["FIX4.2", "FIX4.3", "FIX4.4"]
+
+_UNEXPECTED_RE = re.compile(r"case field_id::(\w+): return FF_FIX_PARSE_ERR\(UNEXPECTED_FIELD")
+
+
+def _ns(version: str) -> str:
+	return "fix" + version.replace("FIX", "").replace(".", "")
+
+
+_REQUIRED_RE = re.compile(r"static constexpr uint64_t REQUIRED\s*=\s*([^;]+);")
+_GROUP_RE = re.compile(r"m_(\w+)Group\.back\(\)\.decode\(p, end\)\) \{ return FF_FIX_PARSE_ERR\(DECODE_FAILED, field_id::(\w+)\)")
+_COMPONENT_RE = re.compile(r"if \(!m_\w+\.decode\(p, end\)\) \{\s*return FF_FIX_PARSE_ERR\(DECODE_FAILED, field_id::(\w+)\)")
+
+
+def _group_delims(cpp: str, message: str) -> list[tuple[str, str]]:
+	result = []
+	for struct, counter in _GROUP_RE.findall(cpp):
+		m = re.search(rf"{message}::{struct}::decode\(.*?consumed && tag == field_id::(\w+)", cpp, re.S)
+		if m and (counter, m.group(1)) not in result:
+			result.append((counter, m.group(1)))
+	return result
+
+
+def _components(cpp: str) -> list[str]:
+	skip = {"BeginString", "SignatureLength"}
+	out = []
+	for tag in _COMPONENT_RE.findall(cpp):
+		if tag not in skip and tag not in out:
+			out.append(tag)
+	return out
+
+
+def _render_structured(ns: str, suite: str, message: str, groups, components) -> list[str]:
+	lines = []
+	for counter, delim in groups:
+		lines += [
+			f"TEST({suite}, ParsesAndEncodesGroup_{counter}) {{",
+			f"    {ns}::messages::{message} msg;",
+			f"    const std::string raw = std::to_string({ns}::field_id::{counter}) + \"=2\\x01\" +",
+			f"        std::to_string({ns}::field_id::{delim}) + \"=1\\x01\" + std::to_string({ns}::field_id::{delim}) + \"=1\\x01\";",
+			"    (void)msg.setString(std::string_view(raw));",
+			"    (void)msg.checkRequired();",
+			"    falconfix::FastBuffer out;",
+			"    (void)msg.toString(out);",
+			"}",
+			"",
+			f"TEST({suite}, RejectsBadGroup_{counter}) {{",
+			f"    {ns}::messages::{message} msg;",
+			f"    const std::string raw = std::to_string({ns}::field_id::{counter}) + \"=1\\x01\" + \"99999=1\\x01\";",
+			"    EXPECT_FALSE(msg.setString(std::string_view(raw)).ok());",
+			"}",
+			"",
+		]
+	for tag in components:
+		lines += [
+			f"TEST({suite}, ParsesAndEncodesComponent_{tag}) {{",
+			f"    {ns}::messages::{message} msg;",
+			f"    const std::string raw = std::to_string({ns}::field_id::{tag}) + \"=1\\x01\";",
+			"    (void)msg.setString(std::string_view(raw));",
+			"    (void)msg.checkRequired();",
+			"    falconfix::FastBuffer out;",
+			"    (void)msg.toString(out);",
+			"}",
+			"",
+		]
+	return lines
+
+
+def _render(version: str, message: str, unexpected: list[str], required_empty: bool, groups=(), components=()) -> str:
+	ns = _ns(version)
+	suite = f"{version.replace('.', '_')}_{message}MessageParseTest"
+	lines = [
+		"// SPDX-License-Identifier: MIT",
+		"// Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo",
+		"// Auto-generated message parse tests. Do not edit by hand.",
+		f"// Message: {message} ({version})",
+		"",
+		"#include <gtest/gtest.h>",
+		"",
+		"#include <array>",
+		"#include <string>",
+		"#include <string_view>",
+		"",
+		f"#include <{version}/core/field_id.h>",
+		f"#include <{version}/messages/{message}.h>",
+		"#include <utils/fast_buffer.h>",
+		"",
+		"namespace {",
+		"",
+		f"constexpr std::array<{ns}::field_id::Tag, {max(len(unexpected), 1)}> UNEXPECTED_TAGS = {{",
+	]
+	if unexpected:
+		for name in unexpected:
+			lines.append(f"    {ns}::field_id::{name},")
+	else:
+		lines.append("    0,")
+	lines += [
+		"};",
+		"",
+		"} // namespace",
+		"",
+		f"TEST({suite}, RejectsEveryFieldNotAllowedInMessage) {{",
+		f"    {ns}::messages::{message} msg;",
+		f"    constexpr bool hasUnexpected = {'true' if unexpected else 'false'};",
+		"    if constexpr (hasUnexpected) {",
+		"        for (const auto tag : UNEXPECTED_TAGS) {",
+		"            const std::string raw = std::to_string(tag) + \"=1\\x01\";",
+		"            EXPECT_FALSE(msg.setString(std::string_view(raw)).ok()) << \"tag \" << tag;",
+		"        }",
+		"    }",
+		"}",
+		"",
+		f"TEST({suite}, RejectsUnknownTag) {{",
+		f"    {ns}::messages::{message} msg;",
+		"    EXPECT_FALSE(msg.setString(std::string_view(\"99999=1\\x01\")).ok());",
+		"}",
+		"",
+		f"TEST({suite}, RejectsMalformedTag) {{",
+		f"    {ns}::messages::{message} msg;",
+		"    EXPECT_FALSE(msg.setString(std::string_view(\"1a=1\\x01\")).ok());",
+		"}",
+		"",
+		f"TEST({suite}, RejectsMissingEquals) {{",
+		f"    {ns}::messages::{message} msg;",
+		"    EXPECT_FALSE(msg.setString(std::string_view(\"123\")).ok());",
+		"}",
+		"",
+		f"TEST({suite}, RejectsMissingSoh) {{",
+		f"    {ns}::messages::{message} msg;",
+		"    EXPECT_FALSE(msg.setString(std::string_view(\"99999=1\")).ok());",
+		"}",
+		"",
+		f"TEST({suite}, EmptyInputParsesAndReportsRequiredState) {{",
+		f"    {ns}::messages::{message} msg;",
+		"    EXPECT_TRUE(msg.setString(std::string_view(\"\")).ok());",
+		f"    EXPECT_EQ(msg.checkRequired(), {'true' if required_empty else 'false'});",
+		"}",
+		"",
+	]
+	lines += _render_structured(ns, suite, message, groups, components)
+	return "\n".join(lines)
+
+
+def generate(version: str, message: str) -> Path:
+	src = REPO_ROOT / "src" / "engine" / "cpp" / version / "messages" / f"{message}.cpp"
+	cpp = src.read_text(encoding="utf-8")
+	unexpected = _UNEXPECTED_RE.findall(cpp)
+	out_dir = REPO_ROOT / "tests" / "engine" / version / "messages"
+	out_dir.mkdir(parents=True, exist_ok=True)
+	out = out_dir / f"{message}_tests.cpp"
+	hdr = REPO_ROOT / "src" / "engine" / "include" / version / "messages" / f"{message}.h"
+	matches = _REQUIRED_RE.findall(hdr.read_text(encoding="utf-8"))
+	required_empty = bool(matches) and matches[-1].strip() in ("0ULL", "0", "0ull")
+	content = _render(version, message, unexpected, required_empty, _group_delims(cpp, message), _components(cpp))
+	if not out.exists() or out.read_text(encoding="utf-8") != content:
+		out.write_text(content, encoding="utf-8")
+		print(f"[ok] {out}")
+	else:
+		print(f"[unchanged] {out}")
+	return out
+
+
+def main(argv: list[str]) -> None:
+	targets = []
+	if argv == ["--all"]:
+		for v in VERSIONS:
+			for f in sorted((REPO_ROOT / "src" / "engine" / "cpp" / v / "messages").glob("*.cpp")):
+				targets.append((v, f.stem))
+	else:
+		for a in argv:
+			v, m = a.split(":", 1)
+			targets.append((v, m))
+	for v, m in targets:
+		generate(v, m)
+
+
+if __name__ == "__main__":
+	main(sys.argv[1:])

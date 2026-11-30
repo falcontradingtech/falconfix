@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <climits>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -325,6 +326,47 @@ TEST(FileMessageStoreTests, StoreOutgoingReportsErrorOnOversizedRaw) {
 
     std::filesystem::remove_all(root);
 }
+
+TEST(FileMessageStoreTests, StoreOutgoingReportsBadAllocOnUnallocatableRaw) {
+    const auto root = makeTempStorePath("unallocatable");
+    const falconfix::SessionID sid("FIX4.4", "BA", "BC");
+
+    falconfix::FileMessageStore store(root.string(), sid);
+
+    // A length below std::string::max_size() but far beyond addressable memory makes
+    // the allocation itself fail with std::bad_alloc before any byte is read, which
+    // storeOutgoing maps to FF_SYS_ERR(BAD_ALLOC) via its dedicated handler.
+    const char dummy = 'x';
+    const std::string_view unallocatable(&dummy, std::size_t{1} << 50);
+
+    const auto rc = store.storeOutgoing(1, "D", false, unallocatable);
+    EXPECT_FALSE(rc.ok());
+
+    std::vector<falconfix::StoredMessageView> out;
+    ASSERT_TRUE(store.getOutgoing(1, 10, out).ok());
+    EXPECT_TRUE(out.empty());
+
+    std::filesystem::remove_all(root);
+}
+
+#if defined(_MSC_VER)
+TEST(FileMessageStoreTests, ConstructorFallsBackToResetWhenBasePathCannotBeConverted) {
+    const falconfix::SessionID sid("FIX4.4", "CP", "CC");
+
+    // MSVC rejects narrow paths longer than INT_MAX before reading any byte, so the
+    // constructor's catch handler resets the store to its default state.
+    const char dummy = 'x';
+    const std::string_view hugePath(&dummy, static_cast<std::size_t>(INT_MAX) + 1);
+
+    falconfix::FileMessageStore store(hugePath, sid);
+    EXPECT_EQ(store.nextSenderSeqNum(), 1);
+    EXPECT_EQ(store.nextTargetSeqNum(), 1);
+
+    std::vector<falconfix::StoredMessageView> out;
+    ASSERT_TRUE(store.getOutgoing(1, 10, out).ok());
+    EXPECT_TRUE(out.empty());
+}
+#endif
 
 TEST(MessageStoreFactoryTests, CreatesAllConfiguredStoreTypes) {
     falconfix::SessionConfig cfg{};

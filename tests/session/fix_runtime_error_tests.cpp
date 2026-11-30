@@ -15,6 +15,10 @@
 #include <support/app_test_support.h>
 #include <support/test_runtime_support.h>
 
+#if defined(FALCONFIX_ENABLE_FIX42) && defined(FALCONFIX_ENABLE_FIX44)
+#include <FIX4.2/messages/Heartbeat.h>
+#endif
+
 namespace {
 
 class NoopApp final : public falconfix::FIXApplication {
@@ -97,6 +101,67 @@ TEST(FIXRuntimeTests, SendAndLogoutToUnknownSessionFails) {
 	EXPECT_FALSE(engine.sendLogout(unknownSid, "no such session").ok());
 
 	EXPECT_EQ(engine.findSession(unknownSid), nullptr);
+
+	engine.stop();
+	socketEngine.stop();
+	spdlog::drop_all();
+}
+
+#if defined(FALCONFIX_ENABLE_FIX42) && defined(FALCONFIX_ENABLE_FIX44)
+TEST(FIXRuntimeTests, SendToTargetRejectsMessageFromDifferentProtocol) {
+	spdlog::drop_all();
+
+	const int port = falconfix::test::findFreeLoopbackPort();
+	ASSERT_GT(port, 0);
+
+	falconfix::socket::BoostSocketContext socketEngine;
+	ASSERT_TRUE(socketEngine.start(2));
+
+	NoopApp app;
+	auto settings = falconfix::SessionSettings::fromConfig(
+		falconfix::FIXConfig::parse(acceptorConfig(port)));
+
+	falconfix::FIXRuntime engine(app, std::move(settings), socketEngine);
+
+	FFStatus rc = engine.start();
+	ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+	// The session is FIX.4.4; a FIX.4.2 message must be rejected by the version check.
+	const falconfix::SessionID sid(app_test_support::beginString(), "SERVER", "CLIENT");
+	ASSERT_NE(engine.findSession(sid), nullptr);
+
+	fix42::messages::Heartbeat msg;
+	EXPECT_FALSE(engine.sendToTarget(msg, sid).ok());
+
+	engine.stop();
+	socketEngine.stop();
+	spdlog::drop_all();
+}
+#endif
+
+TEST(FIXRuntimeTests, DisconnectForTestClosesKnownSessionAndRejectsUnknown) {
+	spdlog::drop_all();
+
+	const int port = falconfix::test::findFreeLoopbackPort();
+	ASSERT_GT(port, 0);
+
+	falconfix::socket::BoostSocketContext socketEngine;
+	ASSERT_TRUE(socketEngine.start(2));
+
+	NoopApp app;
+	auto settings = falconfix::SessionSettings::fromConfig(
+		falconfix::FIXConfig::parse(acceptorConfig(port)));
+
+	falconfix::FIXRuntime engine(app, std::move(settings), socketEngine);
+
+	FFStatus rc = engine.start();
+	ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+	const falconfix::SessionID knownSid(app_test_support::beginString(), "SERVER", "CLIENT");
+	const falconfix::SessionID unknownSid(app_test_support::beginString(), "NOPE", "NADA");
+
+	EXPECT_TRUE(engine.disconnectForTest(knownSid).ok());
+	EXPECT_FALSE(engine.disconnectForTest(unknownSid).ok());
 
 	engine.stop();
 	socketEngine.stop();
