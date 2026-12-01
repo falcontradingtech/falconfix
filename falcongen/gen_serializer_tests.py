@@ -15,6 +15,7 @@ for FIX4.2, FIX4.3 and FIX4.4.
 """
 
 from pathlib import Path
+import sys
 
 from code.generator_components_tests import (
 	_generate_serializer_tests_content,
@@ -22,11 +23,16 @@ from code.generator_components_tests import (
 	_generate_datetime_tests_content,
 	ensure_engine_version_cmakelists,
 )
+import gen_header_trailer_tests
+import gen_message_tests
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VERSIONS = ["FIX4.2", "FIX4.3", "FIX4.4"]
 
-for version in VERSIONS:
+# Optional filter: python gen_serializer_tests.py FIX4.4 [FIX4.3 ...]
+selected = [a for a in sys.argv[1:] if a in VERSIONS] or VERSIONS
+
+for version in selected:
 	engine_dir = REPO_ROOT / "tests" / "engine"
 
 	out_dir = engine_dir / version / "utils"
@@ -45,3 +51,6 @@ for version in VERSIONS:
 	print(f"[ok] {datetime_file}")
 
 	ensure_engine_version_cmakelists(engine_dir / version, version)
+
+	gen_message_tests.generate_version(version)
+	gen_header_trailer_tests.generate_version(version)

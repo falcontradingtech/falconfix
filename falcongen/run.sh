@@ -28,6 +28,9 @@ falconfix_add_generated_protocols(falconfix_core src/engine/include/session/sess
 
 if(FALCONFIX_BUILD_TESTS)
     target_compile_definitions(falconfix_core PUBLIC FALCONFIX_ENABLE_TEST_API=1)
+    if(TARGET falconfix_generated_protocols)
+        target_compile_definitions(falconfix_generated_protocols PUBLIC FALCONFIX_ENABLE_TEST_API=1)
+    endif()
     message(STATUS "Building with FALCONFIX_ENABLE_TEST_API enabled")
 endif()
 EOF
@@ -115,6 +118,12 @@ if [[ -n "$MESSAGE_FILTER" ]]; then
 fi
 python3 falcon-gen.py "${GEN_ARGS[@]}"
 write_protocol_cmake "${OUTPUT_DIR}/cpp/${FIX_VERSION}"
+
+# Tests for this FIX version only (messages, Header/Trailer, utils). They read the
+# generated sources under ../src/engine, so run them only when generating in place.
+if [[ "$(cd "$OUTPUT_DIR" && pwd)" == "$(cd ../src/engine && pwd)" ]]; then
+	python3 gen_serializer_tests.py "${FIX_VERSION}"
+fi
 
 if [[ "$RUN_TESTS" -eq 1 ]]; then
 	echo "[tests] validating generated roundtrip artifacts for ${FIX_VERSION}"
