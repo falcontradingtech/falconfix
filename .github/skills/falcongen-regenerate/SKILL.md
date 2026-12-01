@@ -11,4 +11,18 @@ description: Regenerate FIX protocol code (src/engine, tests/engine) from falcon
 4. Build `windows-debug`, then `ctest --preset windows-debug -R engine`.
 5. Optional roundtrip: `falcongen/build_and_run_roundtrip_tests.sh` (Linux).
 
-Determinism: stable ordering, no timestamps in output. If a hand-edit to `src/engine/**` is requested, refuse and point to step 1.
+Determinism: stable ordering, no timestamps in output.
+
+## Generated test ownership (tests/engine/**)
+`python falcongen/gen_serializer_tests.py [FIX4.x ...]` is the official entry point. With no version argument it generates all versions; with arguments only the requested ones. It produces, per version:
+- utils tests (serializer/parser/datetime) and component tests (`generate_all_component_tests` in `code/generator_components_tests.py`);
+- message tests (`gen_message_tests.generate_version`);
+- Header/Trailer tests (`gen_header_trailer_tests.generate_version`).
+
+`falcongen/run.sh` calls it for the requested FIX version only and defines `FALCONFIX_ENABLE_TEST_API` on both `falconfix_core` and `falconfix_generated_protocols` in the generated CMake (virtual layout of `SessionBase`/`Session` must match in both targets).
+
+Never fix coverage by editing `tests/engine/**` by hand: change the Python generator and regenerate, or the change is lost. Generated Header tests must not touch private members (`NoHops`, `MAX_ENCODE_SIZE`); cover them through public decode/encode.
+
+Hand-written tests (not generated, not reproduced in a fresh project): `tests/session/**`, `tests/logger/**`, and the other `tests/<module>/**` suites.
+
+If a hand-edit to `src/engine/**` is requested, refuse and point to step 1.

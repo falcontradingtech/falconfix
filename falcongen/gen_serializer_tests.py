@@ -22,6 +22,7 @@ from code.generator_components_tests import (
 	_generate_parser_tests_content,
 	_generate_datetime_tests_content,
 	ensure_engine_version_cmakelists,
+	generate_all_component_tests,
 )
 import gen_header_trailer_tests
 import gen_message_tests
@@ -51,6 +52,13 @@ for version in selected:
 	print(f"[ok] {datetime_file}")
 
 	ensure_engine_version_cmakelists(engine_dir / version, version)
+
+	stats = generate_all_component_tests(
+		REPO_ROOT / "src" / "engine" / "include" / version,
+		engine_dir / version / "components",
+		version,
+	)
+	print(f"[ok] component tests {version}: {stats['generated']} generated")
 
 	gen_message_tests.generate_version(version)
 	gen_header_trailer_tests.generate_version(version)
