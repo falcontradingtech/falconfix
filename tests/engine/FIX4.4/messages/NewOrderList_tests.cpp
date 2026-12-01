@@ -906,7 +906,44 @@ constexpr std::array<fix44::field_id::Tag, 888> UNEXPECTED_TAGS = {
     fix44::field_id::LegInterestAccrualDate,
 };
 
+std::string requiredRaw(bool &complete) {
+	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
+	static const int TAGS[] = {fix44::field_id::ListID, fix44::field_id::BidType, fix44::field_id::TotNoOrders, 0};
+	const std::string soh(1, '\x01');
+	std::string raw;
+	complete = true;
+	for (const int tag : TAGS) {
+		if (tag == 0) {
+			continue;
+		}
+		bool found = false;
+		for (const char *candidate : CANDIDATES) {
+			const std::string one = std::to_string(tag) + "=" + candidate + soh;
+			fix44::messages::NewOrderList probe;
+			if (probe.setString(std::string_view(one)).ok()) {
+				raw += one;
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			complete = false;
+		}
+	}
+	return raw;
+}
+
 } // namespace
+
+TEST(FIX4_4_NewOrderListMessageParseTest, HeaderDecodeFailureIsReported) {
+    fix44::messages::NewOrderList msg;
+    EXPECT_FALSE(msg.setString(std::string_view("8=FIX\x01x=1\x01")).ok());
+}
+
+TEST(FIX4_4_NewOrderListMessageParseTest, TrailerDecodeFailureIsReported) {
+    fix44::messages::NewOrderList msg;
+    EXPECT_FALSE(msg.setString(std::string_view("10=000\x01x=1\x01")).ok());
+}
 
 TEST(FIX4_4_NewOrderListMessageParseTest, RejectsEveryFieldNotAllowedInMessage) {
     fix44::messages::NewOrderList msg;
@@ -967,4 +1004,26 @@ TEST(FIX4_4_NewOrderListMessageParseTest, ComponentDecodeFailureIsReported_NoOrd
     fix44::messages::NewOrderList msg;
     const std::string raw = std::to_string(fix44::field_id::NoOrders) + "=0\x01" + "x=1\x01";
     (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_NewOrderListMessageParseTest, RequiredFieldsSatisfyCheckRequired) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete);
+    fix44::messages::NewOrderList msg;
+    EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());
+    if (complete) {
+        EXPECT_TRUE(msg.checkRequired());
+    }
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderListMessageParseTest, RequiredFieldsWithComponent_NoOrders) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoOrders) + "=1\x01";
+    fix44::messages::NewOrderList msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }

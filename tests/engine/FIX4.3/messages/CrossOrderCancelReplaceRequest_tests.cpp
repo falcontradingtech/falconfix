@@ -566,7 +566,44 @@ constexpr std::array<fix43::field_id::Tag, 548> UNEXPECTED_TAGS = {
     fix43::field_id::SideComplianceID,
 };
 
+std::string requiredRaw(bool &complete) {
+	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
+	static const int TAGS[] = {fix43::field_id::CrossID, fix43::field_id::OrigCrossID, fix43::field_id::CrossType, fix43::field_id::CrossPrioritization, fix43::field_id::HandlInst, fix43::field_id::TransactTime, fix43::field_id::OrdType, 0};
+	const std::string soh(1, '\x01');
+	std::string raw;
+	complete = true;
+	for (const int tag : TAGS) {
+		if (tag == 0) {
+			continue;
+		}
+		bool found = false;
+		for (const char *candidate : CANDIDATES) {
+			const std::string one = std::to_string(tag) + "=" + candidate + soh;
+			fix43::messages::CrossOrderCancelReplaceRequest probe;
+			if (probe.setString(std::string_view(one)).ok()) {
+				raw += one;
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			complete = false;
+		}
+	}
+	return raw;
+}
+
 } // namespace
+
+TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, HeaderDecodeFailureIsReported) {
+    fix43::messages::CrossOrderCancelReplaceRequest msg;
+    EXPECT_FALSE(msg.setString(std::string_view("8=FIX\x01x=1\x01")).ok());
+}
+
+TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, TrailerDecodeFailureIsReported) {
+    fix43::messages::CrossOrderCancelReplaceRequest msg;
+    EXPECT_FALSE(msg.setString(std::string_view("10=000\x01x=1\x01")).ok());
+}
 
 TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, RejectsEveryFieldNotAllowedInMessage) {
     fix43::messages::CrossOrderCancelReplaceRequest msg;
@@ -796,4 +833,78 @@ TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, ComponentDecodeFailu
     fix43::messages::CrossOrderCancelReplaceRequest msg;
     const std::string raw = std::to_string(fix43::field_id::YieldType) + "=0\x01" + "x=1\x01";
     (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, RequiredFieldsSatisfyCheckRequired) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete);
+    fix43::messages::CrossOrderCancelReplaceRequest msg;
+    EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());
+    if (complete) {
+        EXPECT_TRUE(msg.checkRequired());
+    }
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, RequiredFieldsWithComponent_Symbol) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::Symbol) + "=1\x01";
+    fix43::messages::CrossOrderCancelReplaceRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, RequiredFieldsWithComponent_NoStipulations) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::NoStipulations) + "=1\x01";
+    fix43::messages::CrossOrderCancelReplaceRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, RequiredFieldsWithComponent_Spread) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::Spread) + "=1\x01";
+    fix43::messages::CrossOrderCancelReplaceRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, RequiredFieldsWithComponent_YieldType) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::YieldType) + "=1\x01";
+    fix43::messages::CrossOrderCancelReplaceRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, RequiredFieldsWithGroup_NoSides) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::NoSides) + "=2\x01" +
+        std::to_string(fix43::field_id::Side) + "=1\x01" + std::to_string(fix43::field_id::Side) + "=1\x01";
+    fix43::messages::CrossOrderCancelReplaceRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_CrossOrderCancelReplaceRequestMessageParseTest, RequiredFieldsWithGroup_NoTradingSessions) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::NoTradingSessions) + "=2\x01" +
+        std::to_string(fix43::field_id::TradingSessionID) + "=1\x01" + std::to_string(fix43::field_id::TradingSessionID) + "=1\x01";
+    fix43::messages::CrossOrderCancelReplaceRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }

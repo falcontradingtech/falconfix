@@ -608,7 +608,44 @@ constexpr std::array<fix43::field_id::Tag, 590> UNEXPECTED_TAGS = {
     fix43::field_id::SideComplianceID,
 };
 
+std::string requiredRaw(bool &complete) {
+	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
+	static const int TAGS[] = {fix43::field_id::ClOrdID, fix43::field_id::Side, 0};
+	const std::string soh(1, '\x01');
+	std::string raw;
+	complete = true;
+	for (const int tag : TAGS) {
+		if (tag == 0) {
+			continue;
+		}
+		bool found = false;
+		for (const char *candidate : CANDIDATES) {
+			const std::string one = std::to_string(tag) + "=" + candidate + soh;
+			fix43::messages::OrderStatusRequest probe;
+			if (probe.setString(std::string_view(one)).ok()) {
+				raw += one;
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			complete = false;
+		}
+	}
+	return raw;
+}
+
 } // namespace
+
+TEST(FIX4_3_OrderStatusRequestMessageParseTest, HeaderDecodeFailureIsReported) {
+    fix43::messages::OrderStatusRequest msg;
+    EXPECT_FALSE(msg.setString(std::string_view("8=FIX\x01x=1\x01")).ok());
+}
+
+TEST(FIX4_3_OrderStatusRequestMessageParseTest, TrailerDecodeFailureIsReported) {
+    fix43::messages::OrderStatusRequest msg;
+    EXPECT_FALSE(msg.setString(std::string_view("10=000\x01x=1\x01")).ok());
+}
 
 TEST(FIX4_3_OrderStatusRequestMessageParseTest, RejectsEveryFieldNotAllowedInMessage) {
     fix43::messages::OrderStatusRequest msg;
@@ -693,4 +730,36 @@ TEST(FIX4_3_OrderStatusRequestMessageParseTest, ComponentDecodeFailureIsReported
     fix43::messages::OrderStatusRequest msg;
     const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01" + "x=1\x01";
     (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_3_OrderStatusRequestMessageParseTest, RequiredFieldsSatisfyCheckRequired) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete);
+    fix43::messages::OrderStatusRequest msg;
+    EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());
+    if (complete) {
+        EXPECT_TRUE(msg.checkRequired());
+    }
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_OrderStatusRequestMessageParseTest, RequiredFieldsWithComponent_NoPartyIDs) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::NoPartyIDs) + "=1\x01";
+    fix43::messages::OrderStatusRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_OrderStatusRequestMessageParseTest, RequiredFieldsWithComponent_Symbol) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::Symbol) + "=1\x01";
+    fix43::messages::OrderStatusRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }

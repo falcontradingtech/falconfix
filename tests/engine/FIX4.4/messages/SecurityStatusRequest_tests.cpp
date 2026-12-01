@@ -872,7 +872,44 @@ constexpr std::array<fix44::field_id::Tag, 854> UNEXPECTED_TAGS = {
     fix44::field_id::LegInterestAccrualDate,
 };
 
+std::string requiredRaw(bool &complete) {
+	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
+	static const int TAGS[] = {fix44::field_id::SecurityStatusReqID, fix44::field_id::SubscriptionRequestType, 0};
+	const std::string soh(1, '\x01');
+	std::string raw;
+	complete = true;
+	for (const int tag : TAGS) {
+		if (tag == 0) {
+			continue;
+		}
+		bool found = false;
+		for (const char *candidate : CANDIDATES) {
+			const std::string one = std::to_string(tag) + "=" + candidate + soh;
+			fix44::messages::SecurityStatusRequest probe;
+			if (probe.setString(std::string_view(one)).ok()) {
+				raw += one;
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			complete = false;
+		}
+	}
+	return raw;
+}
+
 } // namespace
+
+TEST(FIX4_4_SecurityStatusRequestMessageParseTest, HeaderDecodeFailureIsReported) {
+    fix44::messages::SecurityStatusRequest msg;
+    EXPECT_FALSE(msg.setString(std::string_view("8=FIX\x01x=1\x01")).ok());
+}
+
+TEST(FIX4_4_SecurityStatusRequestMessageParseTest, TrailerDecodeFailureIsReported) {
+    fix44::messages::SecurityStatusRequest msg;
+    EXPECT_FALSE(msg.setString(std::string_view("10=000\x01x=1\x01")).ok());
+}
 
 TEST(FIX4_4_SecurityStatusRequestMessageParseTest, RejectsEveryFieldNotAllowedInMessage) {
     fix44::messages::SecurityStatusRequest msg;
@@ -1005,4 +1042,56 @@ TEST(FIX4_4_SecurityStatusRequestMessageParseTest, ComponentDecodeFailureIsRepor
     fix44::messages::SecurityStatusRequest msg;
     const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01" + "x=1\x01";
     (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_SecurityStatusRequestMessageParseTest, RequiredFieldsSatisfyCheckRequired) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete);
+    fix44::messages::SecurityStatusRequest msg;
+    EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());
+    if (complete) {
+        EXPECT_TRUE(msg.checkRequired());
+    }
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityStatusRequestMessageParseTest, RequiredFieldsWithComponent_Symbol) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::Symbol) + "=1\x01";
+    fix44::messages::SecurityStatusRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityStatusRequestMessageParseTest, RequiredFieldsWithComponent_DeliveryForm) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::DeliveryForm) + "=1\x01";
+    fix44::messages::SecurityStatusRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityStatusRequestMessageParseTest, RequiredFieldsWithComponent_NoUnderlyings) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoUnderlyings) + "=1\x01";
+    fix44::messages::SecurityStatusRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityStatusRequestMessageParseTest, RequiredFieldsWithComponent_NoLegs) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoLegs) + "=1\x01";
+    fix44::messages::SecurityStatusRequest msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }

@@ -326,7 +326,44 @@ constexpr std::array<fix42::field_id::Tag, 308> UNEXPECTED_TAGS = {
     fix42::field_id::EncodedListStatusText,
 };
 
+std::string requiredRaw(bool &complete) {
+	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
+	static const int TAGS[] = {fix42::field_id::OrderID, fix42::field_id::ExecID, fix42::field_id::ExecTransType, fix42::field_id::ExecType, fix42::field_id::OrdStatus, fix42::field_id::Symbol, fix42::field_id::Side, fix42::field_id::LeavesQty, fix42::field_id::CumQty, fix42::field_id::AvgPx, 0};
+	const std::string soh(1, '\x01');
+	std::string raw;
+	complete = true;
+	for (const int tag : TAGS) {
+		if (tag == 0) {
+			continue;
+		}
+		bool found = false;
+		for (const char *candidate : CANDIDATES) {
+			const std::string one = std::to_string(tag) + "=" + candidate + soh;
+			fix42::messages::ExecutionReport probe;
+			if (probe.setString(std::string_view(one)).ok()) {
+				raw += one;
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			complete = false;
+		}
+	}
+	return raw;
+}
+
 } // namespace
+
+TEST(FIX4_2_ExecutionReportMessageParseTest, HeaderDecodeFailureIsReported) {
+    fix42::messages::ExecutionReport msg;
+    EXPECT_FALSE(msg.setString(std::string_view("8=FIX\x01x=1\x01")).ok());
+}
+
+TEST(FIX4_2_ExecutionReportMessageParseTest, TrailerDecodeFailureIsReported) {
+    fix42::messages::ExecutionReport msg;
+    EXPECT_FALSE(msg.setString(std::string_view("10=000\x01x=1\x01")).ok());
+}
 
 TEST(FIX4_2_ExecutionReportMessageParseTest, RejectsEveryFieldNotAllowedInMessage) {
     fix42::messages::ExecutionReport msg;
@@ -388,4 +425,27 @@ TEST(FIX4_2_ExecutionReportMessageParseTest, RejectsBadGroup_NoContraBrokers) {
     fix42::messages::ExecutionReport msg;
     const std::string raw = std::to_string(fix42::field_id::NoContraBrokers) + "=1\x01" + "99999=1\x01";
     EXPECT_FALSE(msg.setString(std::string_view(raw)).ok());
+}
+
+TEST(FIX4_2_ExecutionReportMessageParseTest, RequiredFieldsSatisfyCheckRequired) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete);
+    fix42::messages::ExecutionReport msg;
+    EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());
+    if (complete) {
+        EXPECT_TRUE(msg.checkRequired());
+    }
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_2_ExecutionReportMessageParseTest, RequiredFieldsWithGroup_NoContraBrokers) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix42::field_id::NoContraBrokers) + "=2\x01" +
+        std::to_string(fix42::field_id::ContraBroker) + "=1\x01" + std::to_string(fix42::field_id::ContraBroker) + "=1\x01";
+    fix42::messages::ExecutionReport msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }

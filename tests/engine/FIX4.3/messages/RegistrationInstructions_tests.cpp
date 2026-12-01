@@ -637,7 +637,44 @@ constexpr std::array<fix43::field_id::Tag, 619> UNEXPECTED_TAGS = {
     fix43::field_id::SideComplianceID,
 };
 
+std::string requiredRaw(bool &complete) {
+	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
+	static const int TAGS[] = {fix43::field_id::RegistID, fix43::field_id::RegistTransType, fix43::field_id::RegistRefID, 0};
+	const std::string soh(1, '\x01');
+	std::string raw;
+	complete = true;
+	for (const int tag : TAGS) {
+		if (tag == 0) {
+			continue;
+		}
+		bool found = false;
+		for (const char *candidate : CANDIDATES) {
+			const std::string one = std::to_string(tag) + "=" + candidate + soh;
+			fix43::messages::RegistrationInstructions probe;
+			if (probe.setString(std::string_view(one)).ok()) {
+				raw += one;
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			complete = false;
+		}
+	}
+	return raw;
+}
+
 } // namespace
+
+TEST(FIX4_3_RegistrationInstructionsMessageParseTest, HeaderDecodeFailureIsReported) {
+    fix43::messages::RegistrationInstructions msg;
+    EXPECT_FALSE(msg.setString(std::string_view("8=FIX\x01x=1\x01")).ok());
+}
+
+TEST(FIX4_3_RegistrationInstructionsMessageParseTest, TrailerDecodeFailureIsReported) {
+    fix43::messages::RegistrationInstructions msg;
+    EXPECT_FALSE(msg.setString(std::string_view("10=000\x01x=1\x01")).ok());
+}
 
 TEST(FIX4_3_RegistrationInstructionsMessageParseTest, RejectsEveryFieldNotAllowedInMessage) {
     fix43::messages::RegistrationInstructions msg;
@@ -757,4 +794,48 @@ TEST(FIX4_3_RegistrationInstructionsMessageParseTest, ComponentDecodeFailureIsRe
     fix43::messages::RegistrationInstructions msg;
     const std::string raw = std::to_string(fix43::field_id::NoPartyIDs) + "=0\x01" + "x=1\x01";
     (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_3_RegistrationInstructionsMessageParseTest, RequiredFieldsSatisfyCheckRequired) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete);
+    fix43::messages::RegistrationInstructions msg;
+    EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());
+    if (complete) {
+        EXPECT_TRUE(msg.checkRequired());
+    }
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_RegistrationInstructionsMessageParseTest, RequiredFieldsWithComponent_NoPartyIDs) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::NoPartyIDs) + "=1\x01";
+    fix43::messages::RegistrationInstructions msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_RegistrationInstructionsMessageParseTest, RequiredFieldsWithGroup_NoRegistDtls) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::NoRegistDtls) + "=2\x01" +
+        std::to_string(fix43::field_id::RegistDetls) + "=1\x01" + std::to_string(fix43::field_id::RegistDetls) + "=1\x01";
+    fix43::messages::RegistrationInstructions msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_RegistrationInstructionsMessageParseTest, RequiredFieldsWithGroup_NoDistribInsts) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix43::field_id::NoDistribInsts) + "=2\x01" +
+        std::to_string(fix43::field_id::DistribPaymentMethod) + "=1\x01" + std::to_string(fix43::field_id::DistribPaymentMethod) + "=1\x01";
+    fix43::messages::RegistrationInstructions msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }

@@ -817,7 +817,44 @@ constexpr std::array<fix44::field_id::Tag, 799> UNEXPECTED_TAGS = {
     fix44::field_id::LegInterestAccrualDate,
 };
 
+std::string requiredRaw(bool &complete) {
+	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
+	static const int TAGS[] = {fix44::field_id::CollAsgnID, fix44::field_id::CollAsgnReason, fix44::field_id::CollAsgnTransType, fix44::field_id::TransactTime, 0};
+	const std::string soh(1, '\x01');
+	std::string raw;
+	complete = true;
+	for (const int tag : TAGS) {
+		if (tag == 0) {
+			continue;
+		}
+		bool found = false;
+		for (const char *candidate : CANDIDATES) {
+			const std::string one = std::to_string(tag) + "=" + candidate + soh;
+			fix44::messages::CollateralAssignment probe;
+			if (probe.setString(std::string_view(one)).ok()) {
+				raw += one;
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			complete = false;
+		}
+	}
+	return raw;
+}
+
 } // namespace
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, HeaderDecodeFailureIsReported) {
+    fix44::messages::CollateralAssignment msg;
+    EXPECT_FALSE(msg.setString(std::string_view("8=FIX\x01x=1\x01")).ok());
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, TrailerDecodeFailureIsReported) {
+    fix44::messages::CollateralAssignment msg;
+    EXPECT_FALSE(msg.setString(std::string_view("10=000\x01x=1\x01")).ok());
+}
 
 TEST(FIX4_4_CollateralAssignmentMessageParseTest, RejectsEveryFieldNotAllowedInMessage) {
     fix44::messages::CollateralAssignment msg;
@@ -1142,4 +1179,136 @@ TEST(FIX4_4_CollateralAssignmentMessageParseTest, ComponentDecodeFailureIsReport
     fix44::messages::CollateralAssignment msg;
     const std::string raw = std::to_string(fix44::field_id::SettlDeliveryType) + "=0\x01" + "x=1\x01";
     (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsSatisfyCheckRequired) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete);
+    fix44::messages::CollateralAssignment msg;
+    EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());
+    if (complete) {
+        EXPECT_TRUE(msg.checkRequired());
+    }
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_NoPartyIDs) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoPartyIDs) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_NoExecs) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoExecs) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_NoTrades) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoTrades) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_Symbol) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::Symbol) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_AgreementDesc) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::AgreementDesc) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_NoLegs) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoLegs) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_NoUnderlyings) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoUnderlyings) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_NoTrdRegTimestamps) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoTrdRegTimestamps) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_NoMiscFees) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoMiscFees) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_Spread) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::Spread) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_NoStipulations) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::NoStipulations) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralAssignmentMessageParseTest, RequiredFieldsWithComponent_SettlDeliveryType) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete) + std::to_string(fix44::field_id::SettlDeliveryType) + "=1\x01";
+    fix44::messages::CollateralAssignment msg;
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }

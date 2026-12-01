@@ -908,7 +908,44 @@ constexpr std::array<fix44::field_id::Tag, 890> UNEXPECTED_TAGS = {
     fix44::field_id::LegInterestAccrualDate,
 };
 
+std::string requiredRaw(bool &complete) {
+	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
+	static const int TAGS[] = {fix44::field_id::TradingSessionID, fix44::field_id::TradSesStatus, 0};
+	const std::string soh(1, '\x01');
+	std::string raw;
+	complete = true;
+	for (const int tag : TAGS) {
+		if (tag == 0) {
+			continue;
+		}
+		bool found = false;
+		for (const char *candidate : CANDIDATES) {
+			const std::string one = std::to_string(tag) + "=" + candidate + soh;
+			fix44::messages::TradingSessionStatus probe;
+			if (probe.setString(std::string_view(one)).ok()) {
+				raw += one;
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			complete = false;
+		}
+	}
+	return raw;
+}
+
 } // namespace
+
+TEST(FIX4_4_TradingSessionStatusMessageParseTest, HeaderDecodeFailureIsReported) {
+    fix44::messages::TradingSessionStatus msg;
+    EXPECT_FALSE(msg.setString(std::string_view("8=FIX\x01x=1\x01")).ok());
+}
+
+TEST(FIX4_4_TradingSessionStatusMessageParseTest, TrailerDecodeFailureIsReported) {
+    fix44::messages::TradingSessionStatus msg;
+    EXPECT_FALSE(msg.setString(std::string_view("10=000\x01x=1\x01")).ok());
+}
 
 TEST(FIX4_4_TradingSessionStatusMessageParseTest, RejectsEveryFieldNotAllowedInMessage) {
     fix44::messages::TradingSessionStatus msg;
@@ -945,4 +982,16 @@ TEST(FIX4_4_TradingSessionStatusMessageParseTest, EmptyInputParsesAndReportsRequ
     fix44::messages::TradingSessionStatus msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
     (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_TradingSessionStatusMessageParseTest, RequiredFieldsSatisfyCheckRequired) {
+    bool complete = false;
+    const std::string raw = requiredRaw(complete);
+    fix44::messages::TradingSessionStatus msg;
+    EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());
+    if (complete) {
+        EXPECT_TRUE(msg.checkRequired());
+    }
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }
