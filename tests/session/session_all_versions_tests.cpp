@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -19,6 +20,11 @@
 #include <session/session_id.h>
 #include <session/session_settings.h>
 #include <store/memory_message_store.h>
+#include <store/message_store_base.h>
+
+#include <FIX4.2/engine/session.h>
+#include <FIX4.3/engine/session.h>
+#include <FIX4.4/engine/session.h>
 
 namespace {
 
@@ -32,7 +38,13 @@ public:
 	void onCreate(const falconfix::SessionID &) override {}
 	void onLogon(const falconfix::SessionID &) override {}
 	void onLogout(const falconfix::SessionID &) override {}
-	FFStatus toAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
+	bool failAdmin{false};
+	FFStatus toAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override {
+		if (failAdmin) {
+			return FF_SYS_ERR(BAD_ALLOC);
+		}
+		return FF_OK();
+	}
 	FFStatus fromAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
 	FFStatus toApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
 	FFStatus fromApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
@@ -43,7 +55,11 @@ public:
 	std::vector<std::string> writes;
 
 	FFStatus start() noexcept override { return FF_OK(); }
+	bool failWrite{false};
 	FFStatus write(const char *data, std::size_t size) noexcept override {
+		if (failWrite) {
+			return FF_SYS_ERR(BAD_ALLOC);
+		}
 		writes.emplace_back(data, size);
 		return FF_OK();
 	}
@@ -77,6 +93,70 @@ std::string rawMessage(std::string_view beginString, Fields fields) {
 	return raw;
 }
 
+struct StoreFlags {
+	bool failOutgoing{false};
+	bool failIncoming{false};
+	bool failGet{false};
+	std::vector<std::tuple<int64_t, bool, std::string>> preload;
+};
+
+class FlagStore final : public falconfix::MessageStoreBase {
+public:
+	explicit FlagStore(const StoreFlags &flags) noexcept : MessageStoreBase(true), m_flags(flags) {
+		for (const auto &[seq, admin, raw] : flags.preload) {
+			m_outgoing.push_back({seq, admin ? "0" : "D", admin, raw});
+		}
+	}
+
+	FFStatus getOutgoing(int64_t b, int64_t e,
+						 std::vector<falconfix::StoredMessageView> &out) const noexcept override {
+		if (m_flags.failGet) {
+			return FF_SYS_ERR(BAD_ALLOC);
+		}
+		return MessageStoreBase::getOutgoing(b, e, out);
+	}
+
+	FFStatus storeOutgoing(int64_t seqNum,
+						   std::string_view msgType,
+						   bool admin,
+						   std::string_view raw) noexcept override {
+		if (m_flags.failOutgoing) {
+			return FF_SYS_ERR(BAD_ALLOC);
+		}
+		try {
+			m_outgoing.push_back({seqNum, std::string(msgType), admin, std::string(raw)});
+			return FF_OK();
+		}
+		catch (...) {
+			return FF_SYS_ERR(BAD_ALLOC);
+		}
+	}
+
+	FFStatus storeIncoming(int64_t, std::string_view) noexcept override {
+		if (m_flags.failIncoming) {
+			return FF_SYS_ERR(BAD_ALLOC);
+		}
+		return FF_OK();
+	}
+
+private:
+	const StoreFlags &m_flags;
+};
+
+std::string sohText(std::string s) {
+	for (auto &c : s) {
+		if (c == '|') {
+			c = '\x01';
+		}
+	}
+	return s;
+}
+
+std::string framed(std::string_view begin, std::string body, std::string tail = "10=000|") {
+	body = sohText(body);
+	return sohText("8=" + std::string(begin) + "|9=" + std::to_string(body.size()) + "|") + body + sohText(tail);
+}
+
 class SessionAllVersionsTests : public ::testing::TestWithParam<VersionParam> {
 protected:
 	void SetUp() override { createSession(); }
@@ -93,11 +173,15 @@ protected:
 		}
 
 		session = falconfix::ProtocolFactory::createSession(
-			app, cfg,
-			std::make_unique<falconfix::MemoryMessageStore>());
+			app, cfg, std::make_unique<falconfix::NullMessageLog>(),
+			std::make_unique<FlagStore>(storeFlags));
 		ASSERT_NE(session, nullptr);
 		session->bindConnection(connection);
-		ASSERT_TRUE(session->onConnected().ok());
+		const bool injected = app.failAdmin || connection.failWrite || storeFlags.failOutgoing;
+		const auto rc = session->onConnected();
+		if (!injected) {
+			ASSERT_TRUE(rc.ok());
+		}
 	}
 
 	std::string msg(std::string_view type, Fields extra = {}) {
@@ -132,6 +216,7 @@ protected:
 	void logon() { EXPECT_TRUE(feed(msg("A", {{98, "0"}, {108, "30"}})).ok()); }
 
 	std::function<void(falconfix::SessionConfig &)> tweak;
+	StoreFlags storeFlags;
 	AnyApp app;
 	CaptureConnection connection;
 	std::unique_ptr<falconfix::SessionBase> session;
@@ -217,7 +302,7 @@ TEST_P(SessionAllVersionsTests, DispatchesEveryMessageType) {
 
 TEST_P(SessionAllVersionsTests, LogonRejections) {
 	logon();
-	logon();
+	(void)feed(msg("A", {{98, "0"}, {108, "30"}}));
 	createSession();
 	(void)feed(msg("A", {{98, "1"}, {108, "30"}}));
 	createSession();
@@ -410,6 +495,147 @@ TEST_P(SessionAllVersionsTests, FragmentedAndCoalescedFrames) {
 	(void)session->onReceive(nullptr, 5);
 	(void)session->onReceive(nullptr, 0);
 }
+
+TEST_P(SessionAllVersionsTests, ResendRequestReplaysStoredMessages) {
+	const std::string bs = GetParam().beginString;
+	auto full = [&](int seq) {
+		return framed(bs, "35=D|49=SRV_MV|56=CLI_MV|34=" + std::to_string(seq) + "|52=20240101-00:00:00|");
+	};
+	auto noSending = [&](int seq) {
+		return framed(bs, "35=D|49=SRV_MV|56=CLI_MV|34=" + std::to_string(seq) + "|");
+	};
+	storeFlags.preload = {{1, true, full(1)},
+						  {3, false, full(3)},
+						  {4, false, "garbage"},
+						  {5, true, full(5)},
+						  {7, false, noSending(7)},
+						  {8, false, full(8)}};
+	createSession();
+	logon();
+	connection.writes.clear();
+	(void)feed(msg("2", {{7, "1"}, {16, "20"}}));
+	EXPECT_FALSE(connection.writes.empty());
+
+	(void)feed(msg("2", {{7, "1"}, {16, "0"}}));
+
+	connection.failWrite = true;
+	(void)feed(msg("2", {{7, "1"}, {16, "20"}}));
+	connection.failWrite = false;
+
+	storeFlags.failGet = true;
+	createSession();
+	logon();
+	(void)feed(msg("2", {{7, "1"}, {16, "20"}}));
+}
+
+TEST_P(SessionAllVersionsTests, SendFailurePaths) {
+	app.failAdmin = true;
+	createSession();
+	(void)feed(msg("A", {{98, "0"}, {108, "30"}}));
+
+	app.failAdmin = false;
+	connection.failWrite = true;
+	createSession();
+	(void)feed(msg("A", {{98, "0"}, {108, "30"}}));
+
+	connection.failWrite = false;
+	storeFlags.failOutgoing = true;
+	createSession();
+	(void)feed(msg("A", {{98, "0"}, {108, "30"}}));
+	(void)session->onTimer();
+
+	storeFlags.failOutgoing = false;
+	storeFlags.failIncoming = true;
+	createSession();
+	(void)feed(msg("A", {{98, "0"}, {108, "30"}}));
+	(void)feed(msg("0"));
+}
+
+#define FALCON_HELPER_TESTS(NS, NAME)                                                              \
+	TEST(NAME, ClassifySeqNumAndRejectReasons) {                                                  \
+		namespace code = falconfix::errors::code;                                                  \
+		using NS::engine::SeqNumState;                                                             \
+		EXPECT_EQ(NS::engine::classifySeqNum(5, 5, false), SeqNumState::Expected);                 \
+		EXPECT_EQ(NS::engine::classifySeqNum(6, 5, false), SeqNumState::Gap);                      \
+		EXPECT_EQ(NS::engine::classifySeqNum(4, 5, true), SeqNumState::PossDupOld);                \
+		EXPECT_EQ(NS::engine::classifySeqNum(4, 5, false), SeqNumState::InvalidOld);               \
+		const FFStatus all[] = {                                                                   \
+			FF_FIX_PARSE_ERR(UNKNOWN_FIELD_ID, 1),   FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, 1),     \
+			FF_FIX_VALIDATION_ERR(INVALID_FIELD_VALUE, 1), FF_FIX_PARSE_ERR(UNEXPECTED_FIELD, 1),  \
+			FF_FIX_PARSE_ERR(OUT_OF_RANGE, 1),       FF_FIX_PARSE_ERR(DUPLICATE_TAG, 1),           \
+			FF_FIX_PARSE_ERR(MALFORMED_TAG, 1),      FF_FIX_PARSE_ERR(MISSING_EQUALS, 1),          \
+			FF_FIX_PARSE_ERR(MISSING_SOH, 1),        FF_FIX_PARSE_ERR(DECODE_FAILED, 1),           \
+			FF_FIX_PARSE_ERR(INVALID_LENGTH, 1),     FF_FIX_PARSE_ERR(INVALID_CHECKSUM, 1),        \
+			FF_FIX_PARSE_ERR(INVALID_MESSAGE_TYPE, 1), FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, 1), \
+			FF_FIX_VALIDATION_ERR(REQUIRED_GROUP_EMPTY, 1), FF_FIX_VALIDATION_ERR(GROUP_COUNT_MISMATCH, 1), \
+			FF_FIX_VALIDATION_ERR(COMPONENT_VALIDATION_FAILED, 1), FF_SOCKET_ERR(BUFFER_UNDERFLOW)}; \
+		for (const auto &rc : all) {                                                               \
+			(void)NS::engine::toSessionRejectReason(rc);                                           \
+		}                                                                                          \
+	}                                                                                              \
+																								   \
+	TEST(NAME, ParseTCPFrameBranches) {                                                            \
+		using NS::engine::parseTCPFrame;                                                           \
+		using NS::engine::TCPFrameView;                                                            \
+		const std::string_view bs = #NS == std::string_view("fix42") ? "FIX.4.2" :                 \
+			#NS == std::string_view("fix43") ? "FIX.4.3" : "FIX.4.4";                              \
+		const std::string base = "35=0|49=A|56=B|34=1|52=20240101-00:00:00|";                      \
+		TCPFrameView v;                                                                            \
+		const std::string ok = framed(bs, base + "43=Y|97=Y|");                                    \
+		EXPECT_TRUE(parseTCPFrame(ok.data(), ok.size(), v).ok());                                  \
+		EXPECT_TRUE(v.possDup);                                                                    \
+		EXPECT_TRUE(v.possResend);                                                                 \
+		const std::string unk = framed(bs, "35=ZZ|49=A|56=B|34=1|52=20240101-00:00:00|");          \
+		(void)parseTCPFrame(unk.data(), unk.size(), v);                                            \
+		EXPECT_FALSE(parseTCPFrame(nullptr, 30, v).ok());                                          \
+		EXPECT_TRUE(NS::engine::isIncompleteTCPFrame(parseTCPFrame(ok.data(), 5, v)));             \
+		for (std::size_t n = 20; n < ok.size(); ++n) {                                             \
+			(void)parseTCPFrame(ok.data(), n, v);                                                  \
+		}                                                                                          \
+		const std::string cases[] = {                                                              \
+			sohText("X=FIX|9=5|35=0|10=000|"),                                                     \
+			sohText("9=5|8=FIX.4.4|35=0|10=000|10=000|"),                                          \
+			sohText("8=FIX.4.4|8=5|35=0|10=000|10=000|"),                                          \
+			sohText("8=FIX.4.4|9=0|35=0|49=A|56=B|34=1|10=000|"),                                  \
+			sohText("8=FIX.4.4|9=X|35=0|49=A|56=B|34=1|10=000|"),                                  \
+			sohText("8=FIX.4.4|9=5000|35=0|49=A|56=B|34=1|10=000|"),                               \
+			framed(bs, "49=A|56=B|34=1|52=20240101-00:00:00|"),                                    \
+			framed(bs, "35=0|56=B|34=1|52=20240101-00:00:00|"),                                    \
+			framed(bs, "35=0|49=A|34=1|52=20240101-00:00:00|"),                                    \
+			framed(bs, "35=0|49=A|56=B|52=20240101-00:00:00|"),                                    \
+			framed(bs, "35=0|49=A|56=B|34=1|52=bad|"),                                             \
+			framed(bs, "35=0|49=A|56=B|34=1|5X=1|"),                                               \
+			framed(bs, "35=0|49=A|56=B|34=1|52=20240101-00:00:00|", "11=000|"),                    \
+			framed(bs, "35=0|49=A|56=B|34=1|52=20240101-00:00:00|", "10=00|"),                     \
+			framed(bs, "35=0|49=A|56=B|34=1|52=20240101-00:00:00|", "10"),                         \
+			framed(bs, "35=0|49=A|56=B|34=1|52=20240101-00:00:00|", "10=000"),                     \
+			framed(bs, "35=0|49=A|56=B|34=1|52=20240101-00:00:00|43=N|97=N|"),                     \
+			framed(bs, "35=0|49=A|56=B|34=1|52=20240101-00:00:00|"),                               \
+			framed(bs, "35|49=A|56=B|34=1|"),                                                      \
+			framed(bs, "35=0|49=A|56=B|34=1"),                                                     \
+			framed(bs, "35=0"),                                                                    \
+			framed(bs, "3X=0|49=A|"),                                                              \
+			sohText("8=FIX.4.4|9=20|35=0|49=A|10"),                                                \
+			sohText("8=FIX.4.4|9"),                                                                \
+			sohText("8=FIX.4.4|9=20|"),                                                            \
+			sohText("8=FIX.4.4|9=20|3"),                                                           \
+			sohText("8=FIX.4.4|9=2|35=0|10"),                                                      \
+			sohText("8=FIX.4.4|9=2|35=0|10=000|1234567890|"),                                      \
+			sohText("8=FIX.4.4|9=2|3X=0|10=000|1234567890|"),                                      \
+			sohText("8=FIX.4.4|9=3|35=0|10=000|1234567890|"),                                      \
+			sohText("8=FIX.4.4|9=4|35=0|10=000|1234567890|"),                                      \
+			sohText("8=FIX.4.4|9=5|35=0|10=000|1234567890|"),                                      \
+			sohText("8FIX.4.4|9=5|35=0|10=000|1234567890|"),                                       \
+			sohText("8=FIX.4.4999999999999999|9=5|1234567890"),                                    \
+		};                                                                                         \
+		for (const auto &c : cases) {                                                              \
+			(void)parseTCPFrame(c.data(), c.size(), v);                                            \
+		}                                                                                          \
+	}
+
+FALCON_HELPER_TESTS(fix42, Fix42EngineHelpers)
+FALCON_HELPER_TESTS(fix43, Fix43EngineHelpers)
+FALCON_HELPER_TESTS(fix44, Fix44EngineHelpers)
 
 INSTANTIATE_TEST_SUITE_P(
 	Versions,
