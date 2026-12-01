@@ -528,6 +528,34 @@ TEST_P(SessionAllVersionsTests, ResendRequestReplaysStoredMessages) {
 	(void)feed(msg("2", {{7, "1"}, {16, "20"}}));
 }
 
+TEST_P(SessionAllVersionsTests, LogoutWhileAwaitingResendClosesWithoutSendingLogout) {
+	tweak = [](falconfix::SessionConfig &cfg) { cfg.connection.enableResendRequest = true; };
+	createSession();
+	logon();
+
+	const auto gapSeq = std::to_string(session->nextTargetSeqNumForTest() + 3);
+	const std::string gap = rawMessage(
+		GetParam().beginString, {{35, "0"}, {49, "CLI_MV"}, {56, "SRV_MV"}, {34, gapSeq}});
+	(void)feed(gap);
+
+	connection.writes.clear();
+	EXPECT_TRUE(session->doLogout("while awaiting resend").ok());
+	EXPECT_TRUE(connection.writes.empty());
+}
+
+TEST_P(SessionAllVersionsTests, LogonWithGapFromPendingBufferIsConsumed) {
+	tweak = [](falconfix::SessionConfig &cfg) { cfg.connection.enableResendRequest = true; };
+	createSession();
+
+	const std::string raw = rawMessage(
+		GetParam().beginString,
+		{{35, "A"}, {49, "CLI_MV"}, {56, "SRV_MV"}, {34, "5"}, {98, "0"}, {108, "30"}});
+	const auto half = raw.size() / 2;
+	EXPECT_TRUE(session->onReceive(raw.data(), half).ok());
+	(void)session->onReceive(raw.data() + half, raw.size() - half);
+	EXPECT_FALSE(connection.writes.empty());
+}
+
 TEST_P(SessionAllVersionsTests, SendFailurePaths) {
 	app.failAdmin = true;
 	createSession();

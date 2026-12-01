@@ -174,7 +174,99 @@ def _render_structured(ns: str, suite: str, message: str, groups, components, st
 	return lines
 
 
-def _render(version: str, message: str, unexpected: list[str], required_empty: bool, groups=(), components=(), structs=()) -> str:
+_P_INDEX_RE = re.compile(r"static constexpr std::size_t P_(\w+)\s*=\s*(\d+);")
+_REQUIRED_ARRAY_RE = re.compile(r"std::array<uint64_t,\s*NWORDS>\s*REQUIRED\{\{(.*?)\}\};", re.DOTALL)
+_REQUIRED_BITS_RE = re.compile(r"1ULL << (\d+)")
+
+_REQUIRED_HELPER = """std::string requiredRaw(bool &complete) {
+	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
+	static const int TAGS[] = {@TAGS@};
+	const std::string soh(1, '\\x01');
+	std::string raw;
+	complete = true;
+	for (const int tag : TAGS) {
+		if (tag == 0) {
+			continue;
+		}
+		bool found = false;
+		for (const char *candidate : CANDIDATES) {
+			const std::string one = std::to_string(tag) + "=" + candidate + soh;
+			@NS@::messages::@MSG@ probe;
+			if (probe.setString(std::string_view(one)).ok()) {
+				raw += one;
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			complete = false;
+		}
+	}
+	return raw;
+}"""
+
+
+def _required_tags(header_text: str) -> list[str]:
+	index_to_name = {}
+	for n, i in _P_INDEX_RE.findall(header_text):
+		index_to_name.setdefault(int(i), n)
+	array_match = _REQUIRED_ARRAY_RE.search(header_text)
+	if array_match:
+		words = array_match.group(1).split(",")
+		bits = [int(b) + 64 * w for w, text in enumerate(words) for b in _REQUIRED_BITS_RE.findall(text)]
+		return [index_to_name[b] for b in bits if b in index_to_name]
+	matches = _REQUIRED_RE.findall(header_text)
+	if not matches:
+		return []
+	return [index_to_name[int(b)] for b in _REQUIRED_BITS_RE.findall(matches[-1]) if int(b) in index_to_name]
+
+
+def _render_required(ns: str, suite: str, message: str, required_tags, groups, components) -> list[str]:
+	lines = [
+		f"TEST({suite}, RequiredFieldsSatisfyCheckRequired) {{",
+		"    bool complete = false;",
+		"    const std::string raw = requiredRaw(complete);",
+		f"    {ns}::messages::{message} msg;",
+		"    EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());",
+		"    if (complete) {",
+		"        EXPECT_TRUE(msg.checkRequired());",
+		"    }",
+		"    falconfix::FastBuffer out;",
+		"    (void)msg.toString(out);",
+		"}",
+		"",
+	]
+	for tag in components:
+		lines += [
+			f"TEST({suite}, RequiredFieldsWithComponent_{tag}) {{",
+			"    bool complete = false;",
+			f"    const std::string raw = requiredRaw(complete) + std::to_string({ns}::field_id::{tag}) + \"=1\\x01\";",
+			f"    {ns}::messages::{message} msg;",
+			"    (void)msg.setString(std::string_view(raw));",
+			"    (void)msg.checkRequired();",
+			"    falconfix::FastBuffer out;",
+			"    (void)msg.toString(out);",
+			"}",
+			"",
+		]
+	for counter, delim in groups:
+		lines += [
+			f"TEST({suite}, RequiredFieldsWithGroup_{counter}) {{",
+			"    bool complete = false;",
+			f"    const std::string raw = requiredRaw(complete) + std::to_string({ns}::field_id::{counter}) + \"=2\\x01\" +",
+			f"        std::to_string({ns}::field_id::{delim}) + \"=1\\x01\" + std::to_string({ns}::field_id::{delim}) + \"=1\\x01\";",
+			f"    {ns}::messages::{message} msg;",
+			"    (void)msg.setString(std::string_view(raw));",
+			"    (void)msg.checkRequired();",
+			"    falconfix::FastBuffer out;",
+			"    (void)msg.toString(out);",
+			"}",
+			"",
+		]
+	return lines
+
+
+def _render(version: str, message: str, unexpected: list[str], required_empty: bool, groups=(), components=(), structs=(), required_tags=()) -> str:
 	ns = _ns(version)
 	suite = f"{version.replace('.', '_')}_{message}MessageParseTest"
 	lines = [
@@ -202,10 +294,23 @@ def _render(version: str, message: str, unexpected: list[str], required_empty: b
 			lines.append(f"    {ns}::field_id::{name},")
 	else:
 		lines.append("    0,")
+	tag_list = ", ".join([f"{ns}::field_id::{t}" for t in required_tags] + ["0"])
 	lines += [
 		"};",
 		"",
+		_REQUIRED_HELPER.replace("@TAGS@", tag_list).replace("@NS@", ns).replace("@MSG@", message),
+		"",
 		"} // namespace",
+		"",
+		f"TEST({suite}, HeaderDecodeFailureIsReported) {{",
+		f"    {ns}::messages::{message} msg;",
+		"    EXPECT_FALSE(msg.setString(std::string_view(\"8=FIX\\x01x=1\\x01\")).ok());",
+		"}",
+		"",
+		f"TEST({suite}, TrailerDecodeFailureIsReported) {{",
+		f"    {ns}::messages::{message} msg;",
+		"    EXPECT_FALSE(msg.setString(std::string_view(\"10=000\\x01x=1\\x01\")).ok());",
+		"}",
 		"",
 		f"TEST({suite}, RejectsEveryFieldNotAllowedInMessage) {{",
 		f"    {ns}::messages::{message} msg;",
@@ -246,6 +351,7 @@ def _render(version: str, message: str, unexpected: list[str], required_empty: b
 		"",
 	]
 	lines += _render_structured(ns, suite, message, groups, components, structs)
+	lines += _render_required(ns, suite, message, required_tags, groups, components)
 	return "\n".join(lines)
 
 
@@ -259,7 +365,8 @@ def generate(version: str, message: str) -> Path:
 	hdr = REPO_ROOT / "src" / "engine" / "include" / version / "messages" / f"{message}.h"
 	matches = _REQUIRED_RE.findall(hdr.read_text(encoding="utf-8"))
 	required_empty = bool(matches) and matches[-1].strip() in ("0ULL", "0", "0ull")
-	content = _render(version, message, unexpected, required_empty, _group_delims(cpp, message), _components(cpp), _group_structs(cpp, message))
+	content = _render(version, message, unexpected, required_empty, _group_delims(cpp, message), _components(cpp), _group_structs(cpp, message),
+					  _required_tags(hdr.read_text(encoding="utf-8")))
 	if not out.exists() or out.read_text(encoding="utf-8") != content:
 		out.write_text(content, encoding="utf-8")
 		print(f"[ok] {out}")
