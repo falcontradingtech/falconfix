@@ -647,6 +647,33 @@ TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, EmptyInputParsesAndReportsR
     EXPECT_EQ(msg.checkRequired(), false);
 }
 
+TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, GroupEntryApi_NoSides) {
+    fix43::messages::CrossOrderCancelRequest msg;
+    auto &entry = msg.getRefNoSidesGroup().emplace_back();
+    entry.reset();
+    (void)entry.checkRequired();
+    (void)msg.checkRequired();
+    EXPECT_EQ(msg.getRefNoSidesGroup().size(), 1u);
+}
+
+TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, GroupNestedComponent_NoSides_NoPartyIDs) {
+    fix43::messages::CrossOrderCancelRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::NoSides) + "=1\x01" +
+        std::to_string(fix43::field_id::Side) + "=1\x01" + std::to_string(fix43::field_id::NoPartyIDs) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, GroupNestedComponent_NoSides_OrderQty) {
+    fix43::messages::CrossOrderCancelRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::NoSides) + "=1\x01" +
+        std::to_string(fix43::field_id::Side) + "=1\x01" + std::to_string(fix43::field_id::OrderQty) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
 TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, ParsesAndEncodesGroup_NoSides) {
     fix43::messages::CrossOrderCancelRequest msg;
     const std::string raw = std::to_string(fix43::field_id::NoSides) + "=2\x01" +

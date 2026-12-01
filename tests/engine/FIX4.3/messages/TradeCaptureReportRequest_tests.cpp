@@ -639,6 +639,15 @@ TEST(FIX4_3_TradeCaptureReportRequestMessageParseTest, EmptyInputParsesAndReport
     EXPECT_EQ(msg.checkRequired(), false);
 }
 
+TEST(FIX4_3_TradeCaptureReportRequestMessageParseTest, GroupEntryApi_NoDates) {
+    fix43::messages::TradeCaptureReportRequest msg;
+    auto &entry = msg.getRefNoDatesGroup().emplace_back();
+    entry.reset();
+    (void)entry.checkRequired();
+    (void)msg.checkRequired();
+    EXPECT_EQ(msg.getRefNoDatesGroup().size(), 1u);
+}
+
 TEST(FIX4_3_TradeCaptureReportRequestMessageParseTest, ParsesAndEncodesGroup_NoDates) {
     fix43::messages::TradeCaptureReportRequest msg;
     const std::string raw = std::to_string(fix43::field_id::NoDates) + "=2\x01" +

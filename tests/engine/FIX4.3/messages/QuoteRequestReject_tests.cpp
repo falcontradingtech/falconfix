@@ -680,6 +680,51 @@ TEST(FIX4_3_QuoteRequestRejectMessageParseTest, EmptyInputParsesAndReportsRequir
     EXPECT_EQ(msg.checkRequired(), false);
 }
 
+TEST(FIX4_3_QuoteRequestRejectMessageParseTest, GroupEntryApi_NoRelatedSym) {
+    fix43::messages::QuoteRequestReject msg;
+    auto &entry = msg.getRefNoRelatedSymGroup().emplace_back();
+    entry.reset();
+    (void)entry.checkRequired();
+    (void)msg.checkRequired();
+    EXPECT_EQ(msg.getRefNoRelatedSymGroup().size(), 1u);
+}
+
+TEST(FIX4_3_QuoteRequestRejectMessageParseTest, GroupNestedComponent_NoRelatedSym_Symbol) {
+    fix43::messages::QuoteRequestReject msg;
+    const std::string raw = std::to_string(fix43::field_id::NoRelatedSym) + "=1\x01" +
+        std::to_string(fix43::field_id::Symbol) + "=1\x01" + std::to_string(fix43::field_id::Symbol) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_QuoteRequestRejectMessageParseTest, GroupNestedComponent_NoRelatedSym_NoStipulations) {
+    fix43::messages::QuoteRequestReject msg;
+    const std::string raw = std::to_string(fix43::field_id::NoRelatedSym) + "=1\x01" +
+        std::to_string(fix43::field_id::Symbol) + "=1\x01" + std::to_string(fix43::field_id::NoStipulations) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_QuoteRequestRejectMessageParseTest, GroupNestedComponent_NoRelatedSym_Spread) {
+    fix43::messages::QuoteRequestReject msg;
+    const std::string raw = std::to_string(fix43::field_id::NoRelatedSym) + "=1\x01" +
+        std::to_string(fix43::field_id::Symbol) + "=1\x01" + std::to_string(fix43::field_id::Spread) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_QuoteRequestRejectMessageParseTest, GroupNestedComponent_NoRelatedSym_YieldType) {
+    fix43::messages::QuoteRequestReject msg;
+    const std::string raw = std::to_string(fix43::field_id::NoRelatedSym) + "=1\x01" +
+        std::to_string(fix43::field_id::Symbol) + "=1\x01" + std::to_string(fix43::field_id::YieldType) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
 TEST(FIX4_3_QuoteRequestRejectMessageParseTest, ParsesAndEncodesGroup_NoRelatedSym) {
     fix43::messages::QuoteRequestReject msg;
     const std::string raw = std::to_string(fix43::field_id::NoRelatedSym) + "=2\x01" +

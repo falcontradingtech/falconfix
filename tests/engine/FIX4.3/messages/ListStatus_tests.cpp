@@ -676,6 +676,15 @@ TEST(FIX4_3_ListStatusMessageParseTest, EmptyInputParsesAndReportsRequiredState)
     EXPECT_EQ(msg.checkRequired(), false);
 }
 
+TEST(FIX4_3_ListStatusMessageParseTest, GroupEntryApi_NoOrders) {
+    fix43::messages::ListStatus msg;
+    auto &entry = msg.getRefNoOrdersGroup().emplace_back();
+    entry.reset();
+    (void)entry.checkRequired();
+    (void)msg.checkRequired();
+    EXPECT_EQ(msg.getRefNoOrdersGroup().size(), 1u);
+}
+
 TEST(FIX4_3_ListStatusMessageParseTest, ParsesAndEncodesGroup_NoOrders) {
     fix43::messages::ListStatus msg;
     const std::string raw = std::to_string(fix43::field_id::NoOrders) + "=2\x01" +
