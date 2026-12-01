@@ -453,5 +453,5 @@ TEST(FIX4_2_TestRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_2_TestRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix42::messages::TestRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }

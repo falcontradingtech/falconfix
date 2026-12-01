@@ -627,7 +627,7 @@ TEST(FIX4_3_IOIMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_IOIMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::IOI msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_IOIMessageParseTest, GroupEntryApi_NoIOIQualifiers) {

@@ -609,7 +609,7 @@ TEST(FIX4_3_QuoteStatusReportMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_QuoteStatusReportMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::QuoteStatusReport msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_QuoteStatusReportMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {

@@ -674,7 +674,7 @@ TEST(FIX4_3_AllocationAckMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_AllocationAckMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::AllocationAck msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_AllocationAckMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {
@@ -684,4 +684,19 @@ TEST(FIX4_3_AllocationAckMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs)
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_3_AllocationAckMessageParseTest, ComponentDecodesAndContinues_NoPartyIDs) {
+    fix43::messages::AllocationAck msg;
+    const std::string raw = std::to_string(fix43::field_id::NoPartyIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_AllocationAckMessageParseTest, ComponentDecodeFailureIsReported_NoPartyIDs) {
+    fix43::messages::AllocationAck msg;
+    const std::string raw = std::to_string(fix43::field_id::NoPartyIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

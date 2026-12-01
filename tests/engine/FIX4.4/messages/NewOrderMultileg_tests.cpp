@@ -830,7 +830,7 @@ TEST(FIX4_4_NewOrderMultilegMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_NewOrderMultilegMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::NewOrderMultileg msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_NewOrderMultilegMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {

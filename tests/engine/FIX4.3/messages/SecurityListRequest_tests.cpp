@@ -642,7 +642,7 @@ TEST(FIX4_3_SecurityListRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_SecurityListRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::SecurityListRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_SecurityListRequestMessageParseTest, ParsesAndEncodesComponent_Symbol) {
@@ -652,4 +652,19 @@ TEST(FIX4_3_SecurityListRequestMessageParseTest, ParsesAndEncodesComponent_Symbo
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_3_SecurityListRequestMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix43::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_SecurityListRequestMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix43::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

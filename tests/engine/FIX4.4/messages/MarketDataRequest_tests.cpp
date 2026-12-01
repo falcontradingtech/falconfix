@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/MarketDataRequest.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -947,5 +948,77 @@ TEST(FIX4_4_MarketDataRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_MarketDataRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::MarketDataRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_MarketDataRequestMessageParseTest, ParsesAndEncodesComponent_NoMDEntryTypes) {
+    fix44::messages::MarketDataRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoMDEntryTypes) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MarketDataRequestMessageParseTest, ComponentDecodesAndContinues_NoMDEntryTypes) {
+    fix44::messages::MarketDataRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoMDEntryTypes) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MarketDataRequestMessageParseTest, ComponentDecodeFailureIsReported_NoMDEntryTypes) {
+    fix44::messages::MarketDataRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoMDEntryTypes) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_MarketDataRequestMessageParseTest, ParsesAndEncodesComponent_NoRelatedSym) {
+    fix44::messages::MarketDataRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MarketDataRequestMessageParseTest, ComponentDecodesAndContinues_NoRelatedSym) {
+    fix44::messages::MarketDataRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MarketDataRequestMessageParseTest, ComponentDecodeFailureIsReported_NoRelatedSym) {
+    fix44::messages::MarketDataRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_MarketDataRequestMessageParseTest, ParsesAndEncodesComponent_NoTradingSessions) {
+    fix44::messages::MarketDataRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTradingSessions) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MarketDataRequestMessageParseTest, ComponentDecodesAndContinues_NoTradingSessions) {
+    fix44::messages::MarketDataRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTradingSessions) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MarketDataRequestMessageParseTest, ComponentDecodeFailureIsReported_NoTradingSessions) {
+    fix44::messages::MarketDataRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTradingSessions) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

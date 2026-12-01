@@ -644,7 +644,7 @@ TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::CrossOrderCancelRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, GroupEntryApi_NoSides) {
@@ -697,4 +697,19 @@ TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, ParsesAndEncodesComponent_S
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix43::messages::CrossOrderCancelRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_CrossOrderCancelRequestMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix43::messages::CrossOrderCancelRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

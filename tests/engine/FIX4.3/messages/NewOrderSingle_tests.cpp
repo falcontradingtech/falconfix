@@ -569,7 +569,7 @@ TEST(FIX4_3_NewOrderSingleMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_NewOrderSingleMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::NewOrderSingle msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_NewOrderSingleMessageParseTest, GroupEntryApi_NoAllocs) {

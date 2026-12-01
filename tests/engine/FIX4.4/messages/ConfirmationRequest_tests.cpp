@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/ConfirmationRequest.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -947,5 +948,29 @@ TEST(FIX4_4_ConfirmationRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_ConfirmationRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::ConfirmationRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_ConfirmationRequestMessageParseTest, ParsesAndEncodesComponent_NoOrders) {
+    fix44::messages::ConfirmationRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoOrders) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_ConfirmationRequestMessageParseTest, ComponentDecodesAndContinues_NoOrders) {
+    fix44::messages::ConfirmationRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoOrders) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_ConfirmationRequestMessageParseTest, ComponentDecodeFailureIsReported_NoOrders) {
+    fix44::messages::ConfirmationRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoOrders) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

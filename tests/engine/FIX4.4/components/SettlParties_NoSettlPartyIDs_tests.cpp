@@ -117,6 +117,32 @@ TEST_F(FIX4_4_SettlParties_NoSettlPartyIDsComponentTest, FullyPopulatedRoundtrip
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_SettlParties_NoSettlPartyIDsComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[4096];
+    component.setSettlPartyID(std::string_view{"AAA"});
+    component.setSettlPartyIDSource('X');
+    component.setSettlPartyRole(12345);
+    component.getRefSettlPtysSubGrp().getRefNoSettlPartySubIDsGroup().emplace_back();
+    component.getRefSettlPtysSubGrp().getRefNoSettlPartySubIDsGroup().back().setSettlPartySubID(std::string_view{"AAA"});
+    component.getRefSettlPtysSubGrp().getRefNoSettlPartySubIDsGroup().back().setSettlPartySubIDType(12345);
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    SettlParties::NoSettlPartyIDs decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_4_SettlParties_NoSettlPartyIDsComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_TRUE(component.checkRequired());
 }

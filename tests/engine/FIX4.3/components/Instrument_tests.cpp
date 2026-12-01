@@ -95,6 +95,21 @@ TEST_F(FIX4_3_InstrumentComponentTest, PopulatedGroupLoopRoundtrip) {
     
     // setField on the container is a no-op sink (returns false).
     EXPECT_FALSE(other.setField(0, nullptr, nullptr));
+    
+    // Repeated count tag with stop_on_repetition stops before the second group.
+    const std::string twice = std::string(buffer, p) + std::string(buffer, p);
+    const int32_t countTag = std::atoi(buffer);
+    Instrument rep;
+    const char *rq = twice.data();
+    EXPECT_TRUE(rep.decode(rq, twice.data() + twice.size(), countTag, true));
+    
+    // An unknown tag inside a group entry ends that entry without being consumed.
+    Instrument unkOwner;
+    Instrument::NoSecurityAltID entryOnly;
+    const std::string unkEntry = "9999=1\x01";
+    const char *uq = unkEntry.data();
+    EXPECT_FALSE(entryOnly.decode(uq, unkEntry.data() + unkEntry.size()));
+    (void)unkOwner;
 }
 
 TEST_F(FIX4_3_InstrumentComponentTest, FullyPopulatedRoundtrip) {

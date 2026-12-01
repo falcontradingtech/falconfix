@@ -159,6 +159,79 @@ TEST_F(FIX4_4_PosUndInstrmtGrp_NoUnderlyingsComponentTest, FullyPopulatedRoundtr
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_PosUndInstrmtGrp_NoUnderlyingsComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[4096];
+    component.getRefUnderlyingInstrument().setUnderlyingSymbol(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingSymbolSfx(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingSecurityID(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingSecurityIDSource(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().getRefUndSecAltIDGrp().getRefNoUnderlyingSecurityAltIDGroup().emplace_back();
+    component.getRefUnderlyingInstrument().getRefUndSecAltIDGrp().getRefNoUnderlyingSecurityAltIDGroup().back().setUnderlyingSecurityAltID(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().getRefUndSecAltIDGrp().getRefNoUnderlyingSecurityAltIDGroup().back().setUnderlyingSecurityAltIDSource(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingProduct(12345);
+    component.getRefUnderlyingInstrument().setUnderlyingCFICode(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingSecurityType(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingSecuritySubType(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingMaturityMonthYear(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingMaturityDate(12345);
+    component.getRefUnderlyingInstrument().setUnderlyingPutOrCall(12345);
+    component.getRefUnderlyingInstrument().setUnderlyingCouponPaymentDate(12345);
+    component.getRefUnderlyingInstrument().setUnderlyingIssueDate(12345);
+    component.getRefUnderlyingInstrument().setUnderlyingRepoCollateralSecurityType(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingRepurchaseTerm(12345);
+    component.getRefUnderlyingInstrument().setUnderlyingRepurchaseRate(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingFactor(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingCreditRating(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingInstrRegistry(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingCountryOfIssue(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingStateOrProvinceOfIssue(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingLocaleOfIssue(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingRedemptionDate(12345);
+    component.getRefUnderlyingInstrument().setUnderlyingStrikePrice(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingStrikeCurrency(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingOptAttribute('X');
+    component.getRefUnderlyingInstrument().setUnderlyingContractMultiplier(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingCouponRate(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingSecurityExchange(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingIssuer(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setEncodedUnderlyingIssuerLen(12345);
+    component.getRefUnderlyingInstrument().setEncodedUnderlyingIssuer(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingSecurityDesc(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setEncodedUnderlyingSecurityDescLen(12345);
+    component.getRefUnderlyingInstrument().setEncodedUnderlyingSecurityDesc(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingCPProgram(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingCPRegType(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingCurrency(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().setUnderlyingQty(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingPx(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingDirtyPrice(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingEndPrice(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingStartValue(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingCurrentValue(123.456);
+    component.getRefUnderlyingInstrument().setUnderlyingEndValue(123.456);
+    component.getRefUnderlyingInstrument().getRefUnderlyingStipulations().getRefNoUnderlyingStipsGroup().emplace_back();
+    component.getRefUnderlyingInstrument().getRefUnderlyingStipulations().getRefNoUnderlyingStipsGroup().back().setUnderlyingStipType(std::string_view{"AAA"});
+    component.getRefUnderlyingInstrument().getRefUnderlyingStipulations().getRefNoUnderlyingStipsGroup().back().setUnderlyingStipValue(std::string_view{"AAA"});
+    component.setUnderlyingSettlPrice(123.456);
+    component.setUnderlyingSettlPriceType(12345);
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    PosUndInstrmtGrp::NoUnderlyings decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_4_PosUndInstrmtGrp_NoUnderlyingsComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_FALSE(component.checkRequired());
 }

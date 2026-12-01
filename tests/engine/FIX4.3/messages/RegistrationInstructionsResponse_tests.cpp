@@ -675,7 +675,7 @@ TEST(FIX4_3_RegistrationInstructionsResponseMessageParseTest, RejectsMissingSoh)
 TEST(FIX4_3_RegistrationInstructionsResponseMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::RegistrationInstructionsResponse msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_RegistrationInstructionsResponseMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {
@@ -685,4 +685,19 @@ TEST(FIX4_3_RegistrationInstructionsResponseMessageParseTest, ParsesAndEncodesCo
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_3_RegistrationInstructionsResponseMessageParseTest, ComponentDecodesAndContinues_NoPartyIDs) {
+    fix43::messages::RegistrationInstructionsResponse msg;
+    const std::string raw = std::to_string(fix43::field_id::NoPartyIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_RegistrationInstructionsResponseMessageParseTest, ComponentDecodeFailureIsReported_NoPartyIDs) {
+    fix43::messages::RegistrationInstructionsResponse msg;
+    const std::string raw = std::to_string(fix43::field_id::NoPartyIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

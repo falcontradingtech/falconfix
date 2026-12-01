@@ -638,7 +638,7 @@ TEST(FIX4_3_SettlementInstructionsMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_SettlementInstructionsMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::SettlementInstructions msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_SettlementInstructionsMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {

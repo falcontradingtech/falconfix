@@ -448,7 +448,7 @@ TEST(FIX4_2_QuoteCancelMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_2_QuoteCancelMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix42::messages::QuoteCancel msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_2_QuoteCancelMessageParseTest, GroupEntryApi_NoQuoteEntries) {

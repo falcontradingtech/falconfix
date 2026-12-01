@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/MassQuote.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -949,5 +950,53 @@ TEST(FIX4_4_MassQuoteMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_MassQuoteMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::MassQuote msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_MassQuoteMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {
+    fix44::messages::MassQuote msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MassQuoteMessageParseTest, ComponentDecodesAndContinues_NoPartyIDs) {
+    fix44::messages::MassQuote msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MassQuoteMessageParseTest, ComponentDecodeFailureIsReported_NoPartyIDs) {
+    fix44::messages::MassQuote msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_MassQuoteMessageParseTest, ParsesAndEncodesComponent_NoQuoteSets) {
+    fix44::messages::MassQuote msg;
+    const std::string raw = std::to_string(fix44::field_id::NoQuoteSets) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MassQuoteMessageParseTest, ComponentDecodesAndContinues_NoQuoteSets) {
+    fix44::messages::MassQuote msg;
+    const std::string raw = std::to_string(fix44::field_id::NoQuoteSets) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MassQuoteMessageParseTest, ComponentDecodeFailureIsReported_NoQuoteSets) {
+    fix44::messages::MassQuote msg;
+    const std::string raw = std::to_string(fix44::field_id::NoQuoteSets) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

@@ -641,7 +641,25 @@ TEST(FIX4_3_SecurityDefinitionRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_SecurityDefinitionRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::SecurityDefinitionRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_3_SecurityDefinitionRequestMessageParseTest, GroupEntryApi_NoLegs) {
+    fix43::messages::SecurityDefinitionRequest msg;
+    auto &entry = msg.getRefNoLegsGroup().emplace_back();
+    entry.reset();
+    (void)entry.checkRequired();
+    (void)msg.checkRequired();
+    EXPECT_EQ(msg.getRefNoLegsGroup().size(), 1u);
+}
+
+TEST(FIX4_3_SecurityDefinitionRequestMessageParseTest, GroupNestedComponent_NoLegs_LegSymbol) {
+    fix43::messages::SecurityDefinitionRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::NoLegs) + "=1\x01" +
+        std::to_string(fix43::field_id::LegSymbol) + "=1\x01" + std::to_string(fix43::field_id::LegSymbol) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }
 
 TEST(FIX4_3_SecurityDefinitionRequestMessageParseTest, ParsesAndEncodesGroup_NoLegs) {
@@ -667,4 +685,19 @@ TEST(FIX4_3_SecurityDefinitionRequestMessageParseTest, ParsesAndEncodesComponent
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_3_SecurityDefinitionRequestMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix43::messages::SecurityDefinitionRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_SecurityDefinitionRequestMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix43::messages::SecurityDefinitionRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

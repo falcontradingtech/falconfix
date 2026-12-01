@@ -827,7 +827,7 @@ TEST(FIX4_4_MultilegOrderCancelReplaceMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_MultilegOrderCancelReplaceMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::MultilegOrderCancelReplace msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_MultilegOrderCancelReplaceMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {

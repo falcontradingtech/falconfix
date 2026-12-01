@@ -196,6 +196,12 @@ def _render_samples_validation_cpp(
     lines.append("    }")
     lines.append("}")
     lines.append("")
+    lines.append(f"TEST_F({suite_name}, SampleMapLookupByNameAndIndex) {{")
+    lines.append(f"    const auto first = {namespace}::samples::map_samples_data[0].first;")
+    lines.append(f"    EXPECT_FALSE({namespace}::samples::map_samples[first].empty());")
+    lines.append(f"    EXPECT_TRUE({namespace}::samples::map_samples[\"__missing_sample__\"].empty());")
+    lines.append("}")
+    lines.append("")
     if has_mdr:
         lines.append(f"TEST_F({suite_name}, MarketDataRequestRespectsConfiguredGroupRepetitionsInFixString) {{")
         lines.append(f"    constexpr int reps = {group_repetitions};")

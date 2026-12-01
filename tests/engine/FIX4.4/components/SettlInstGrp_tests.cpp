@@ -95,6 +95,21 @@ TEST_F(FIX4_4_SettlInstGrpComponentTest, PopulatedGroupLoopRoundtrip) {
     
     // setField on the container is a no-op sink (returns false).
     EXPECT_FALSE(other.setField(0, nullptr, nullptr));
+    
+    // Repeated count tag with stop_on_repetition stops before the second group.
+    const std::string twice = std::string(buffer, p) + std::string(buffer, p);
+    const int32_t countTag = std::atoi(buffer);
+    SettlInstGrp rep;
+    const char *rq = twice.data();
+    EXPECT_TRUE(rep.decode(rq, twice.data() + twice.size(), countTag, true));
+    
+    // An unknown tag inside a group entry ends that entry without being consumed.
+    SettlInstGrp unkOwner;
+    SettlInstGrp::NoSettlInst entryOnly;
+    const std::string unkEntry = "9999=1\x01";
+    const char *uq = unkEntry.data();
+    EXPECT_FALSE(entryOnly.decode(uq, unkEntry.data() + unkEntry.size()));
+    (void)unkOwner;
 }
 
 TEST_F(FIX4_4_SettlInstGrpComponentTest, FullyPopulatedRoundtrip) {
@@ -154,6 +169,66 @@ TEST_F(FIX4_4_SettlInstGrpComponentTest, FullyPopulatedRoundtrip) {
     const std::size_t encoded_size2 = static_cast<std::size_t>(p2 - buffer2);
     ASSERT_EQ(encoded_size, encoded_size2);
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
+}
+
+TEST_F(FIX4_4_SettlInstGrpComponentTest, DecodeStopsOnRepeatedAnchor) {
+    char buffer[4096];
+    component.getRefNoSettlInstGroup().emplace_back();
+    component.getRefNoSettlInstGroup().back().setSettlInstID(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().setSettlInstTransType('X');
+    component.getRefNoSettlInstGroup().back().setSettlInstRefID(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().getRefParties().getRefNoPartyIDsGroup().emplace_back();
+    component.getRefNoSettlInstGroup().back().getRefParties().getRefNoPartyIDsGroup().back().setPartyID(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().getRefParties().getRefNoPartyIDsGroup().back().setPartyIDSource('X');
+    component.getRefNoSettlInstGroup().back().getRefParties().getRefNoPartyIDsGroup().back().setPartyRole(12345);
+    component.getRefNoSettlInstGroup().back().getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().emplace_back();
+    component.getRefNoSettlInstGroup().back().getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().back().setPartySubID(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().back().setPartySubIDType(12345);
+    component.getRefNoSettlInstGroup().back().setSide('X');
+    component.getRefNoSettlInstGroup().back().setProduct(12345);
+    component.getRefNoSettlInstGroup().back().setSecurityType(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().setCFICode(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().setEffectiveTime(12345);
+    component.getRefNoSettlInstGroup().back().setExpireTime(12345);
+    component.getRefNoSettlInstGroup().back().setLastUpdateTime(12345);
+    component.getRefNoSettlInstGroup().back().getRefSettlInstructionsData().setSettlDeliveryType(12345);
+    component.getRefNoSettlInstGroup().back().getRefSettlInstructionsData().setStandInstDbType(12345);
+    component.getRefNoSettlInstGroup().back().getRefSettlInstructionsData().setStandInstDbName(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().getRefSettlInstructionsData().setStandInstDbID(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().getRefSettlInstructionsData().getRefDlvyInstGrp().getRefNoDlvyInstGroup().emplace_back();
+    component.getRefNoSettlInstGroup().back().getRefSettlInstructionsData().getRefDlvyInstGrp().getRefNoDlvyInstGroup().back().setSettlInstSource('X');
+    component.getRefNoSettlInstGroup().back().getRefSettlInstructionsData().getRefDlvyInstGrp().getRefNoDlvyInstGroup().back().setDlvyInstType('X');
+    component.getRefNoSettlInstGroup().back().setPaymentMethod(12345);
+    component.getRefNoSettlInstGroup().back().setPaymentRef(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().setCardHolderName(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().setCardNumber(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().setCardStartDate(12345);
+    component.getRefNoSettlInstGroup().back().setCardExpDate(12345);
+    component.getRefNoSettlInstGroup().back().setCardIssNum(std::string_view{"AAA"});
+    component.getRefNoSettlInstGroup().back().setPaymentDate(12345);
+    component.getRefNoSettlInstGroup().back().setPaymentRemitterID(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Parse the leading (anchor) tag directly from the encoded bytes,
+    // so this test needs no knowledge of the component's field ids.
+    int32_t anchor = 0;
+    for (const char *s = buffer; s < p && *s != '='; ++s) {
+        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');
+    }
+    
+    char twice[8192];
+    std::memcpy(twice, buffer, one);
+    std::memcpy(twice + one, buffer, one);
+    
+    SettlInstGrp decoded;
+    const char *q = twice;
+    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));
+    // stop_on_repetition must halt parsing at the second copy's anchor.
+    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);
 }
 
 TEST_F(FIX4_4_SettlInstGrpComponentTest, CheckRequiredWhenEmpty) {

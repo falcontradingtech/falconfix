@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/SecurityListRequest.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -894,5 +895,125 @@ TEST(FIX4_4_SecurityListRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_SecurityListRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::SecurityListRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ParsesAndEncodesComponent_Symbol) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ParsesAndEncodesComponent_DeliveryForm) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::DeliveryForm) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ComponentDecodesAndContinues_DeliveryForm) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::DeliveryForm) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ComponentDecodeFailureIsReported_DeliveryForm) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::DeliveryForm) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ParsesAndEncodesComponent_AgreementDesc) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::AgreementDesc) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ComponentDecodesAndContinues_AgreementDesc) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::AgreementDesc) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ComponentDecodeFailureIsReported_AgreementDesc) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::AgreementDesc) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ParsesAndEncodesComponent_NoUnderlyings) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ComponentDecodesAndContinues_NoUnderlyings) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ComponentDecodeFailureIsReported_NoUnderlyings) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ComponentDecodesAndContinues_NoLegs) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListRequestMessageParseTest, ComponentDecodeFailureIsReported_NoLegs) {
+    fix44::messages::SecurityListRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

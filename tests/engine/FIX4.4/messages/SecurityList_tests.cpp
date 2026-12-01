@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/SecurityList.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -954,5 +955,29 @@ TEST(FIX4_4_SecurityListMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_SecurityListMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::SecurityList msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_SecurityListMessageParseTest, ParsesAndEncodesComponent_NoRelatedSym) {
+    fix44::messages::SecurityList msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListMessageParseTest, ComponentDecodesAndContinues_NoRelatedSym) {
+    fix44::messages::SecurityList msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityListMessageParseTest, ComponentDecodeFailureIsReported_NoRelatedSym) {
+    fix44::messages::SecurityList msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

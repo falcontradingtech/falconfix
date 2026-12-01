@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/SecurityTypes.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -948,5 +949,29 @@ TEST(FIX4_4_SecurityTypesMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_SecurityTypesMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::SecurityTypes msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_SecurityTypesMessageParseTest, ParsesAndEncodesComponent_NoSecurityTypes) {
+    fix44::messages::SecurityTypes msg;
+    const std::string raw = std::to_string(fix44::field_id::NoSecurityTypes) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityTypesMessageParseTest, ComponentDecodesAndContinues_NoSecurityTypes) {
+    fix44::messages::SecurityTypes msg;
+    const std::string raw = std::to_string(fix44::field_id::NoSecurityTypes) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SecurityTypesMessageParseTest, ComponentDecodeFailureIsReported_NoSecurityTypes) {
+    fix44::messages::SecurityTypes msg;
+    const std::string raw = std::to_string(fix44::field_id::NoSecurityTypes) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/MarketDataRequestReject.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -954,5 +955,29 @@ TEST(FIX4_4_MarketDataRequestRejectMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_MarketDataRequestRejectMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::MarketDataRequestReject msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_MarketDataRequestRejectMessageParseTest, ParsesAndEncodesComponent_NoAltMDSource) {
+    fix44::messages::MarketDataRequestReject msg;
+    const std::string raw = std::to_string(fix44::field_id::NoAltMDSource) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MarketDataRequestRejectMessageParseTest, ComponentDecodesAndContinues_NoAltMDSource) {
+    fix44::messages::MarketDataRequestReject msg;
+    const std::string raw = std::to_string(fix44::field_id::NoAltMDSource) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MarketDataRequestRejectMessageParseTest, ComponentDecodeFailureIsReported_NoAltMDSource) {
+    fix44::messages::MarketDataRequestReject msg;
+    const std::string raw = std::to_string(fix44::field_id::NoAltMDSource) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

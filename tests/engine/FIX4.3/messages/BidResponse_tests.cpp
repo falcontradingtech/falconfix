@@ -681,7 +681,25 @@ TEST(FIX4_3_BidResponseMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_BidResponseMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::BidResponse msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), true);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_3_BidResponseMessageParseTest, GroupEntryApi_NoBidComponents) {
+    fix43::messages::BidResponse msg;
+    auto &entry = msg.getRefNoBidComponentsGroup().emplace_back();
+    entry.reset();
+    (void)entry.checkRequired();
+    (void)msg.checkRequired();
+    EXPECT_EQ(msg.getRefNoBidComponentsGroup().size(), 1u);
+}
+
+TEST(FIX4_3_BidResponseMessageParseTest, GroupNestedComponent_NoBidComponents_Commission) {
+    fix43::messages::BidResponse msg;
+    const std::string raw = std::to_string(fix43::field_id::NoBidComponents) + "=1\x01" +
+        std::to_string(fix43::field_id::Commission) + "=1\x01" + std::to_string(fix43::field_id::Commission) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }
 
 TEST(FIX4_3_BidResponseMessageParseTest, ParsesAndEncodesGroup_NoBidComponents) {

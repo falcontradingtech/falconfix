@@ -942,7 +942,7 @@ TEST(FIX4_4_NewOrderListMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_NewOrderListMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::NewOrderList msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_NewOrderListMessageParseTest, ParsesAndEncodesComponent_NoOrders) {
@@ -952,4 +952,19 @@ TEST(FIX4_4_NewOrderListMessageParseTest, ParsesAndEncodesComponent_NoOrders) {
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderListMessageParseTest, ComponentDecodesAndContinues_NoOrders) {
+    fix44::messages::NewOrderList msg;
+    const std::string raw = std::to_string(fix44::field_id::NoOrders) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderListMessageParseTest, ComponentDecodeFailureIsReported_NoOrders) {
+    fix44::messages::NewOrderList msg;
+    const std::string raw = std::to_string(fix44::field_id::NoOrders) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

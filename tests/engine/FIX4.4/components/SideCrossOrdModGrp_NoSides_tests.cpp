@@ -297,6 +297,81 @@ TEST_F(FIX4_4_SideCrossOrdModGrp_NoSidesComponentTest, FullyPopulatedRoundtrip) 
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_SideCrossOrdModGrp_NoSidesComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[5232];
+    component.setSide('X');
+    component.setClOrdID(std::string_view{"AAA"});
+    component.setSecondaryClOrdID(std::string_view{"AAA"});
+    component.setClOrdLinkID(std::string_view{"AAA"});
+    component.getRefParties().getRefNoPartyIDsGroup().emplace_back();
+    component.getRefParties().getRefNoPartyIDsGroup().back().setPartyID(std::string_view{"AAA"});
+    component.getRefParties().getRefNoPartyIDsGroup().back().setPartyIDSource('X');
+    component.getRefParties().getRefNoPartyIDsGroup().back().setPartyRole(12345);
+    component.getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().emplace_back();
+    component.getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().back().setPartySubID(std::string_view{"AAA"});
+    component.getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().back().setPartySubIDType(12345);
+    component.setTradeOriginationDate(12345);
+    component.setTradeDate(12345);
+    component.setAccount(std::string_view{"AAA"});
+    component.setAcctIDSource(12345);
+    component.setAccountType(12345);
+    component.setDayBookingInst('X');
+    component.setBookingUnit('X');
+    component.setPreallocMethod('X');
+    component.setAllocID(std::string_view{"AAA"});
+    component.getRefPreAllocGrp().getRefNoAllocsGroup().emplace_back();
+    component.getRefPreAllocGrp().getRefNoAllocsGroup().back().setAllocAccount(std::string_view{"AAA"});
+    component.getRefPreAllocGrp().getRefNoAllocsGroup().back().setAllocAcctIDSource(12345);
+    component.getRefPreAllocGrp().getRefNoAllocsGroup().back().setAllocSettlCurrency(std::string_view{"AAA"});
+    component.getRefPreAllocGrp().getRefNoAllocsGroup().back().setIndividualAllocID(std::string_view{"AAA"});
+    component.getRefPreAllocGrp().getRefNoAllocsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().emplace_back();
+    component.getRefPreAllocGrp().getRefNoAllocsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().setNestedPartyID(std::string_view{"AAA"});
+    component.getRefPreAllocGrp().getRefNoAllocsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().setNestedPartyIDSource('X');
+    component.getRefPreAllocGrp().getRefNoAllocsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().setNestedPartyRole(12345);
+    component.getRefPreAllocGrp().getRefNoAllocsGroup().back().setAllocQty(123.456);
+    component.setQtyType(12345);
+    component.getRefOrderQtyData().setOrderQty(123.456);
+    component.getRefOrderQtyData().setCashOrderQty(123.456);
+    component.getRefOrderQtyData().setOrderPercent(123.456);
+    component.getRefOrderQtyData().setRoundingDirection('X');
+    component.getRefOrderQtyData().setRoundingModulus(123.456);
+    component.getRefCommissionData().setCommission(123.456);
+    component.getRefCommissionData().setCommType('X');
+    component.getRefCommissionData().setCommCurrency(std::string_view{"AAA"});
+    component.getRefCommissionData().setFundRenewWaiv('X');
+    component.setOrderCapacity('X');
+    component.setOrderRestrictions(std::string_view{"AAA"});
+    component.setCustOrderCapacity(12345);
+    component.setForexReq(true);
+    component.setSettlCurrency(std::string_view{"AAA"});
+    component.setBookingType(12345);
+    component.setText(std::string_view{"AAA"});
+    component.setEncodedTextLen(12345);
+    component.setEncodedText(std::string_view{"AAA"});
+    component.setPositionEffect('X');
+    component.setCoveredOrUncovered(12345);
+    component.setCashMargin('X');
+    component.setClearingFeeIndicator(std::string_view{"AAA"});
+    component.setSolicitedFlag(true);
+    component.setSideComplianceID(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    SideCrossOrdModGrp::NoSides decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_4_SideCrossOrdModGrp_NoSidesComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_FALSE(component.checkRequired());
 }

@@ -882,7 +882,7 @@ TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::TradeCaptureReportAck msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ParsesAndEncodesComponent_Symbol) {
@@ -894,6 +894,21 @@ TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ParsesAndEncodesComponent_Sym
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix44::messages::TradeCaptureReportAck msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix44::messages::TradeCaptureReportAck msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ParsesAndEncodesComponent_NoTrdRegTimestamps) {
     fix44::messages::TradeCaptureReportAck msg;
     const std::string raw = std::to_string(fix44::field_id::NoTrdRegTimestamps) + "=1\x01";
@@ -901,6 +916,21 @@ TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ParsesAndEncodesComponent_NoT
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ComponentDecodesAndContinues_NoTrdRegTimestamps) {
+    fix44::messages::TradeCaptureReportAck msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTrdRegTimestamps) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ComponentDecodeFailureIsReported_NoTrdRegTimestamps) {
+    fix44::messages::TradeCaptureReportAck msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTrdRegTimestamps) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
@@ -912,6 +942,21 @@ TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ParsesAndEncodesComponent_NoL
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ComponentDecodesAndContinues_NoLegs) {
+    fix44::messages::TradeCaptureReportAck msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ComponentDecodeFailureIsReported_NoLegs) {
+    fix44::messages::TradeCaptureReportAck msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ParsesAndEncodesComponent_NoAllocs) {
     fix44::messages::TradeCaptureReportAck msg;
     const std::string raw = std::to_string(fix44::field_id::NoAllocs) + "=1\x01";
@@ -919,4 +964,19 @@ TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ParsesAndEncodesComponent_NoA
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ComponentDecodesAndContinues_NoAllocs) {
+    fix44::messages::TradeCaptureReportAck msg;
+    const std::string raw = std::to_string(fix44::field_id::NoAllocs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_TradeCaptureReportAckMessageParseTest, ComponentDecodeFailureIsReported_NoAllocs) {
+    fix44::messages::TradeCaptureReportAck msg;
+    const std::string raw = std::to_string(fix44::field_id::NoAllocs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

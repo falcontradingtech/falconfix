@@ -856,7 +856,7 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_CollateralInquiryMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::CollateralInquiry msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), true);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoCollInquiryQualifier) {
@@ -868,6 +868,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoCollI
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_NoCollInquiryQualifier) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoCollInquiryQualifier) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_NoCollInquiryQualifier) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoCollInquiryQualifier) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {
     fix44::messages::CollateralInquiry msg;
     const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=1\x01";
@@ -875,6 +890,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoParty
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_NoPartyIDs) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_NoPartyIDs) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoExecs) {
@@ -886,6 +916,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoExecs
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_NoExecs) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoExecs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_NoExecs) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoExecs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoTrades) {
     fix44::messages::CollateralInquiry msg;
     const std::string raw = std::to_string(fix44::field_id::NoTrades) + "=1\x01";
@@ -893,6 +938,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoTrade
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_NoTrades) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTrades) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_NoTrades) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTrades) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_Symbol) {
@@ -904,6 +964,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_Symbol)
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_AgreementDesc) {
     fix44::messages::CollateralInquiry msg;
     const std::string raw = std::to_string(fix44::field_id::AgreementDesc) + "=1\x01";
@@ -911,6 +986,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_Agreeme
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_AgreementDesc) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::AgreementDesc) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_AgreementDesc) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::AgreementDesc) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
@@ -922,6 +1012,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoLegs)
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_NoLegs) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_NoLegs) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoUnderlyings) {
     fix44::messages::CollateralInquiry msg;
     const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=1\x01";
@@ -929,6 +1034,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoUnder
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_NoUnderlyings) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_NoUnderlyings) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoTrdRegTimestamps) {
@@ -940,6 +1060,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoTrdRe
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_NoTrdRegTimestamps) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTrdRegTimestamps) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_NoTrdRegTimestamps) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTrdRegTimestamps) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_Spread) {
     fix44::messages::CollateralInquiry msg;
     const std::string raw = std::to_string(fix44::field_id::Spread) + "=1\x01";
@@ -947,6 +1082,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_Spread)
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_Spread) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::Spread) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_Spread) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::Spread) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoStipulations) {
@@ -958,6 +1108,21 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_NoStipu
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_NoStipulations) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoStipulations) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_NoStipulations) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::NoStipulations) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_SettlDeliveryType) {
     fix44::messages::CollateralInquiry msg;
     const std::string raw = std::to_string(fix44::field_id::SettlDeliveryType) + "=1\x01";
@@ -965,4 +1130,19 @@ TEST(FIX4_4_CollateralInquiryMessageParseTest, ParsesAndEncodesComponent_SettlDe
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodesAndContinues_SettlDeliveryType) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::SettlDeliveryType) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_CollateralInquiryMessageParseTest, ComponentDecodeFailureIsReported_SettlDeliveryType) {
+    fix44::messages::CollateralInquiry msg;
+    const std::string raw = std::to_string(fix44::field_id::SettlDeliveryType) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

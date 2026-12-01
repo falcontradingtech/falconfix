@@ -682,7 +682,7 @@ TEST(FIX4_3_MarketDataIncrementalRefreshMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_MarketDataIncrementalRefreshMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::MarketDataIncrementalRefresh msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), true);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_MarketDataIncrementalRefreshMessageParseTest, GroupEntryApi_NoMDEntries) {

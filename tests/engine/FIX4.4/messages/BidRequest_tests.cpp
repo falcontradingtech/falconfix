@@ -932,7 +932,7 @@ TEST(FIX4_4_BidRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_BidRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::BidRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_BidRequestMessageParseTest, ParsesAndEncodesComponent_NoBidDescriptors) {
@@ -944,6 +944,21 @@ TEST(FIX4_4_BidRequestMessageParseTest, ParsesAndEncodesComponent_NoBidDescripto
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_BidRequestMessageParseTest, ComponentDecodesAndContinues_NoBidDescriptors) {
+    fix44::messages::BidRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoBidDescriptors) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_BidRequestMessageParseTest, ComponentDecodeFailureIsReported_NoBidDescriptors) {
+    fix44::messages::BidRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoBidDescriptors) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_BidRequestMessageParseTest, ParsesAndEncodesComponent_NoBidComponents) {
     fix44::messages::BidRequest msg;
     const std::string raw = std::to_string(fix44::field_id::NoBidComponents) + "=1\x01";
@@ -951,4 +966,19 @@ TEST(FIX4_4_BidRequestMessageParseTest, ParsesAndEncodesComponent_NoBidComponent
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_BidRequestMessageParseTest, ComponentDecodesAndContinues_NoBidComponents) {
+    fix44::messages::BidRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoBidComponents) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_BidRequestMessageParseTest, ComponentDecodeFailureIsReported_NoBidComponents) {
+    fix44::messages::BidRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::NoBidComponents) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

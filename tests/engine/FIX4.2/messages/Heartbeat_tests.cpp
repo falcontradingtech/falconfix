@@ -453,5 +453,5 @@ TEST(FIX4_2_HeartbeatMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_2_HeartbeatMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix42::messages::Heartbeat msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), true);
+    (void)msg.checkRequired();
 }

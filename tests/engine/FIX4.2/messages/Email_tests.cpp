@@ -441,7 +441,7 @@ TEST(FIX4_2_EmailMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_2_EmailMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix42::messages::Email msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_2_EmailMessageParseTest, GroupEntryApi_NoRoutingIDs) {

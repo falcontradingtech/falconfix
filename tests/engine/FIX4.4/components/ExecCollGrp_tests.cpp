@@ -95,6 +95,21 @@ TEST_F(FIX4_4_ExecCollGrpComponentTest, PopulatedGroupLoopRoundtrip) {
     
     // setField on the container is a no-op sink (returns false).
     EXPECT_FALSE(other.setField(0, nullptr, nullptr));
+    
+    // Repeated count tag with stop_on_repetition stops before the second group.
+    const std::string twice = std::string(buffer, p) + std::string(buffer, p);
+    const int32_t countTag = std::atoi(buffer);
+    ExecCollGrp rep;
+    const char *rq = twice.data();
+    EXPECT_TRUE(rep.decode(rq, twice.data() + twice.size(), countTag, true));
+    
+    // An unknown tag inside a group entry ends that entry without being consumed.
+    ExecCollGrp unkOwner;
+    ExecCollGrp::NoExecs entryOnly;
+    const std::string unkEntry = "9999=1\x01";
+    const char *uq = unkEntry.data();
+    EXPECT_FALSE(entryOnly.decode(uq, unkEntry.data() + unkEntry.size()));
+    (void)unkOwner;
 }
 
 TEST_F(FIX4_4_ExecCollGrpComponentTest, FullyPopulatedRoundtrip) {
@@ -124,6 +139,39 @@ TEST_F(FIX4_4_ExecCollGrpComponentTest, FullyPopulatedRoundtrip) {
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_ExecCollGrpComponentTest, DecodeStopsOnRepeatedAnchor) {
+    char buffer[4096];
+    component.getRefNoExecsGroup().emplace_back();
+    component.getRefNoExecsGroup().back().setExecID(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Parse the leading (anchor) tag directly from the encoded bytes,
+    // so this test needs no knowledge of the component's field ids.
+    int32_t anchor = 0;
+    for (const char *s = buffer; s < p && *s != '='; ++s) {
+        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');
+    }
+    
+    char twice[8192];
+    std::memcpy(twice, buffer, one);
+    std::memcpy(twice + one, buffer, one);
+    
+    ExecCollGrp decoded;
+    const char *q = twice;
+    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));
+    // stop_on_repetition must halt parsing at the second copy's anchor.
+    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);
+}
+
 TEST_F(FIX4_4_ExecCollGrpComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_TRUE(component.checkRequired());
+}
+
+TEST_F(FIX4_4_ExecCollGrpComponentTest, SetFieldUnknownTagReturnsFalse) {
+    const char *v = "X";
+    EXPECT_FALSE(component.setField(0, v, v + 1));
 }

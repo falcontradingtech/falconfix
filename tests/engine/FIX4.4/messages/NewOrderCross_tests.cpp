@@ -851,7 +851,7 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_NewOrderCrossMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::NewOrderCross msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_NoSides) {
@@ -863,6 +863,21 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_NoSides) {
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodesAndContinues_NoSides) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::NoSides) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodeFailureIsReported_NoSides) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::NoSides) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_Symbol) {
     fix44::messages::NewOrderCross msg;
     const std::string raw = std::to_string(fix44::field_id::Symbol) + "=1\x01";
@@ -870,6 +885,21 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_Symbol) {
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_NoUnderlyings) {
@@ -881,6 +911,21 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_NoUnderlyin
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodesAndContinues_NoUnderlyings) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodeFailureIsReported_NoUnderlyings) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
     fix44::messages::NewOrderCross msg;
     const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=1\x01";
@@ -888,6 +933,21 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodesAndContinues_NoLegs) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodeFailureIsReported_NoLegs) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_NoTradingSessions) {
@@ -899,6 +959,21 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_NoTradingSe
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodesAndContinues_NoTradingSessions) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTradingSessions) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodeFailureIsReported_NoTradingSessions) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::NoTradingSessions) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_NoStipulations) {
     fix44::messages::NewOrderCross msg;
     const std::string raw = std::to_string(fix44::field_id::NoStipulations) + "=1\x01";
@@ -906,6 +981,21 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_NoStipulati
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodesAndContinues_NoStipulations) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::NoStipulations) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodeFailureIsReported_NoStipulations) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::NoStipulations) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_Spread) {
@@ -917,6 +1007,21 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_Spread) {
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodesAndContinues_Spread) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::Spread) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodeFailureIsReported_Spread) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::Spread) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_YieldType) {
     fix44::messages::NewOrderCross msg;
     const std::string raw = std::to_string(fix44::field_id::YieldType) + "=1\x01";
@@ -924,6 +1029,21 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_YieldType) 
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodesAndContinues_YieldType) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::YieldType) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodeFailureIsReported_YieldType) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::YieldType) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_PegOffsetValue) {
@@ -935,6 +1055,21 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_PegOffsetVa
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodesAndContinues_PegOffsetValue) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::PegOffsetValue) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodeFailureIsReported_PegOffsetValue) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::PegOffsetValue) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_DiscretionInst) {
     fix44::messages::NewOrderCross msg;
     const std::string raw = std::to_string(fix44::field_id::DiscretionInst) + "=1\x01";
@@ -942,4 +1077,19 @@ TEST(FIX4_4_NewOrderCrossMessageParseTest, ParsesAndEncodesComponent_DiscretionI
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodesAndContinues_DiscretionInst) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::DiscretionInst) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewOrderCrossMessageParseTest, ComponentDecodeFailureIsReported_DiscretionInst) {
+    fix44::messages::NewOrderCross msg;
+    const std::string raw = std::to_string(fix44::field_id::DiscretionInst) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

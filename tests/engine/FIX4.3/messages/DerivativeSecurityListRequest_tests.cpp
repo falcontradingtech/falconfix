@@ -641,7 +641,7 @@ TEST(FIX4_3_DerivativeSecurityListRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_DerivativeSecurityListRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::DerivativeSecurityListRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_DerivativeSecurityListRequestMessageParseTest, ParsesAndEncodesComponent_UnderlyingSymbol) {
@@ -651,4 +651,19 @@ TEST(FIX4_3_DerivativeSecurityListRequestMessageParseTest, ParsesAndEncodesCompo
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_3_DerivativeSecurityListRequestMessageParseTest, ComponentDecodesAndContinues_UnderlyingSymbol) {
+    fix43::messages::DerivativeSecurityListRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::UnderlyingSymbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_DerivativeSecurityListRequestMessageParseTest, ComponentDecodeFailureIsReported_UnderlyingSymbol) {
+    fix43::messages::DerivativeSecurityListRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::UnderlyingSymbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

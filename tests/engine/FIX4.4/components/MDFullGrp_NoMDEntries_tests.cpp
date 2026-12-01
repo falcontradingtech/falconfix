@@ -281,6 +281,59 @@ TEST_F(FIX4_4_MDFullGrp_NoMDEntriesComponentTest, FullyPopulatedRoundtrip) {
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_MDFullGrp_NoMDEntriesComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[7656];
+    component.setMDEntryType('X');
+    component.setMDEntryPx(123.456);
+    component.setCurrency(std::string_view{"AAA"});
+    component.setMDEntrySize(123.456);
+    component.setMDEntryDate(12345);
+    component.setMDEntryTime(12345);
+    component.setTickDirection('X');
+    component.setMDMkt(std::string_view{"AAA"});
+    component.setTradingSessionID(std::string_view{"AAA"});
+    component.setTradingSessionSubID(std::string_view{"AAA"});
+    component.setQuoteCondition(std::string_view{"AAA"});
+    component.setTradeCondition(std::string_view{"AAA"});
+    component.setMDEntryOriginator(std::string_view{"AAA"});
+    component.setLocationID(std::string_view{"AAA"});
+    component.setDeskID(std::string_view{"AAA"});
+    component.setOpenCloseSettlFlag(std::string_view{"AAA"});
+    component.setTimeInForce('X');
+    component.setExpireDate(12345);
+    component.setExpireTime(12345);
+    component.setMinQty(123.456);
+    component.setExecInst(std::string_view{"AAA"});
+    component.setSellerDays(12345);
+    component.setOrderID(std::string_view{"AAA"});
+    component.setQuoteEntryID(std::string_view{"AAA"});
+    component.setMDEntryBuyer(std::string_view{"AAA"});
+    component.setMDEntrySeller(std::string_view{"AAA"});
+    component.setNumberOfOrders(12345);
+    component.setMDEntryPositionNo(12345);
+    component.setScope(std::string_view{"AAA"});
+    component.setPriceDelta(123.456);
+    component.setText(std::string_view{"AAA"});
+    component.setEncodedTextLen(12345);
+    component.setEncodedText(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    MDFullGrp::NoMDEntries decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_4_MDFullGrp_NoMDEntriesComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_FALSE(component.checkRequired());
 }

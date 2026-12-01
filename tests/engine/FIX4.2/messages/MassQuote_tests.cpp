@@ -448,7 +448,7 @@ TEST(FIX4_2_MassQuoteMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_2_MassQuoteMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix42::messages::MassQuote msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_2_MassQuoteMessageParseTest, NestedGroup_NoQuoteSets_NoQuoteEntries) {

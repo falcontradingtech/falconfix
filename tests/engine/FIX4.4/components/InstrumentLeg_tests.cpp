@@ -317,6 +317,140 @@ TEST_F(FIX4_4_InstrumentLegComponentTest, FullyPopulatedRoundtrip) {
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_InstrumentLegComponentTest, DecodeStopsOnRepeatedAnchor) {
+    char buffer[9720];
+    component.setLegSymbol(std::string_view{"AAA"});
+    component.setLegSymbolSfx(std::string_view{"AAA"});
+    component.setLegSecurityID(std::string_view{"AAA"});
+    component.setLegSecurityIDSource(std::string_view{"AAA"});
+    component.getRefLegSecAltIDGrp().getRefNoLegSecurityAltIDGroup().emplace_back();
+    component.getRefLegSecAltIDGrp().getRefNoLegSecurityAltIDGroup().back().setLegSecurityAltID(std::string_view{"AAA"});
+    component.getRefLegSecAltIDGrp().getRefNoLegSecurityAltIDGroup().back().setLegSecurityAltIDSource(std::string_view{"AAA"});
+    component.setLegProduct(12345);
+    component.setLegCFICode(std::string_view{"AAA"});
+    component.setLegSecurityType(std::string_view{"AAA"});
+    component.setLegSecuritySubType(std::string_view{"AAA"});
+    component.setLegMaturityMonthYear(std::string_view{"AAA"});
+    component.setLegMaturityDate(12345);
+    component.setLegCouponPaymentDate(12345);
+    component.setLegIssueDate(12345);
+    component.setLegRepoCollateralSecurityType(std::string_view{"AAA"});
+    component.setLegRepurchaseTerm(12345);
+    component.setLegRepurchaseRate(123.456);
+    component.setLegFactor(123.456);
+    component.setLegCreditRating(std::string_view{"AAA"});
+    component.setLegInstrRegistry(std::string_view{"AAA"});
+    component.setLegCountryOfIssue(std::string_view{"AAA"});
+    component.setLegStateOrProvinceOfIssue(std::string_view{"AAA"});
+    component.setLegLocaleOfIssue(std::string_view{"AAA"});
+    component.setLegRedemptionDate(12345);
+    component.setLegStrikePrice(123.456);
+    component.setLegStrikeCurrency(std::string_view{"AAA"});
+    component.setLegOptAttribute('X');
+    component.setLegContractMultiplier(123.456);
+    component.setLegCouponRate(123.456);
+    component.setLegSecurityExchange(std::string_view{"AAA"});
+    component.setLegIssuer(std::string_view{"AAA"});
+    component.setEncodedLegIssuerLen(12345);
+    component.setEncodedLegIssuer(std::string_view{"AAA"});
+    component.setLegSecurityDesc(std::string_view{"AAA"});
+    component.setEncodedLegSecurityDescLen(12345);
+    component.setEncodedLegSecurityDesc(std::string_view{"AAA"});
+    component.setLegRatioQty(123.456);
+    component.setLegSide('X');
+    component.setLegCurrency(std::string_view{"AAA"});
+    component.setLegPool(std::string_view{"AAA"});
+    component.setLegDatedDate(12345);
+    component.setLegContractSettlMonth(std::string_view{"AAA"});
+    component.setLegInterestAccrualDate(12345);
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Parse the leading (anchor) tag directly from the encoded bytes,
+    // so this test needs no knowledge of the component's field ids.
+    int32_t anchor = 0;
+    for (const char *s = buffer; s < p && *s != '='; ++s) {
+        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');
+    }
+    
+    char twice[19440];
+    std::memcpy(twice, buffer, one);
+    std::memcpy(twice + one, buffer, one);
+    
+    InstrumentLeg decoded;
+    const char *q = twice;
+    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));
+    // stop_on_repetition must halt parsing at the second copy's anchor.
+    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);
+}
+
+TEST_F(FIX4_4_InstrumentLegComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[9720];
+    component.setLegSymbol(std::string_view{"AAA"});
+    component.setLegSymbolSfx(std::string_view{"AAA"});
+    component.setLegSecurityID(std::string_view{"AAA"});
+    component.setLegSecurityIDSource(std::string_view{"AAA"});
+    component.getRefLegSecAltIDGrp().getRefNoLegSecurityAltIDGroup().emplace_back();
+    component.getRefLegSecAltIDGrp().getRefNoLegSecurityAltIDGroup().back().setLegSecurityAltID(std::string_view{"AAA"});
+    component.getRefLegSecAltIDGrp().getRefNoLegSecurityAltIDGroup().back().setLegSecurityAltIDSource(std::string_view{"AAA"});
+    component.setLegProduct(12345);
+    component.setLegCFICode(std::string_view{"AAA"});
+    component.setLegSecurityType(std::string_view{"AAA"});
+    component.setLegSecuritySubType(std::string_view{"AAA"});
+    component.setLegMaturityMonthYear(std::string_view{"AAA"});
+    component.setLegMaturityDate(12345);
+    component.setLegCouponPaymentDate(12345);
+    component.setLegIssueDate(12345);
+    component.setLegRepoCollateralSecurityType(std::string_view{"AAA"});
+    component.setLegRepurchaseTerm(12345);
+    component.setLegRepurchaseRate(123.456);
+    component.setLegFactor(123.456);
+    component.setLegCreditRating(std::string_view{"AAA"});
+    component.setLegInstrRegistry(std::string_view{"AAA"});
+    component.setLegCountryOfIssue(std::string_view{"AAA"});
+    component.setLegStateOrProvinceOfIssue(std::string_view{"AAA"});
+    component.setLegLocaleOfIssue(std::string_view{"AAA"});
+    component.setLegRedemptionDate(12345);
+    component.setLegStrikePrice(123.456);
+    component.setLegStrikeCurrency(std::string_view{"AAA"});
+    component.setLegOptAttribute('X');
+    component.setLegContractMultiplier(123.456);
+    component.setLegCouponRate(123.456);
+    component.setLegSecurityExchange(std::string_view{"AAA"});
+    component.setLegIssuer(std::string_view{"AAA"});
+    component.setEncodedLegIssuerLen(12345);
+    component.setEncodedLegIssuer(std::string_view{"AAA"});
+    component.setLegSecurityDesc(std::string_view{"AAA"});
+    component.setEncodedLegSecurityDescLen(12345);
+    component.setEncodedLegSecurityDesc(std::string_view{"AAA"});
+    component.setLegRatioQty(123.456);
+    component.setLegSide('X');
+    component.setLegCurrency(std::string_view{"AAA"});
+    component.setLegPool(std::string_view{"AAA"});
+    component.setLegDatedDate(12345);
+    component.setLegContractSettlMonth(std::string_view{"AAA"});
+    component.setLegInterestAccrualDate(12345);
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    InstrumentLeg decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_4_InstrumentLegComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_TRUE(component.checkRequired());
 }

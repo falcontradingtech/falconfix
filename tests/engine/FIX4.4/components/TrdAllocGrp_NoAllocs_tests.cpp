@@ -131,6 +131,38 @@ TEST_F(FIX4_4_TrdAllocGrp_NoAllocsComponentTest, FullyPopulatedRoundtrip) {
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_TrdAllocGrp_NoAllocsComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[4096];
+    component.setAllocAccount(std::string_view{"AAA"});
+    component.setAllocAcctIDSource(12345);
+    component.setAllocSettlCurrency(std::string_view{"AAA"});
+    component.setIndividualAllocID(std::string_view{"AAA"});
+    component.getRefNestedParties2().getRefNoNested2PartyIDsGroup().emplace_back();
+    component.getRefNestedParties2().getRefNoNested2PartyIDsGroup().back().setNested2PartyID(std::string_view{"AAA"});
+    component.getRefNestedParties2().getRefNoNested2PartyIDsGroup().back().setNested2PartyIDSource('X');
+    component.getRefNestedParties2().getRefNoNested2PartyIDsGroup().back().setNested2PartyRole(12345);
+    component.getRefNestedParties2().getRefNoNested2PartyIDsGroup().back().getRefNstdPtys2SubGrp().getRefNoNested2PartySubIDsGroup().emplace_back();
+    component.getRefNestedParties2().getRefNoNested2PartyIDsGroup().back().getRefNstdPtys2SubGrp().getRefNoNested2PartySubIDsGroup().back().setNested2PartySubID(std::string_view{"AAA"});
+    component.getRefNestedParties2().getRefNoNested2PartyIDsGroup().back().getRefNstdPtys2SubGrp().getRefNoNested2PartySubIDsGroup().back().setNested2PartySubIDType(12345);
+    component.setAllocQty(123.456);
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    TrdAllocGrp::NoAllocs decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_4_TrdAllocGrp_NoAllocsComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_TRUE(component.checkRequired());
 }

@@ -212,6 +212,63 @@ TEST_F(FIX4_4_SettlInstGrp_NoSettlInstComponentTest, FullyPopulatedRoundtrip) {
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_SettlInstGrp_NoSettlInstComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[4096];
+    component.setSettlInstID(std::string_view{"AAA"});
+    component.setSettlInstTransType('X');
+    component.setSettlInstRefID(std::string_view{"AAA"});
+    component.getRefParties().getRefNoPartyIDsGroup().emplace_back();
+    component.getRefParties().getRefNoPartyIDsGroup().back().setPartyID(std::string_view{"AAA"});
+    component.getRefParties().getRefNoPartyIDsGroup().back().setPartyIDSource('X');
+    component.getRefParties().getRefNoPartyIDsGroup().back().setPartyRole(12345);
+    component.getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().emplace_back();
+    component.getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().back().setPartySubID(std::string_view{"AAA"});
+    component.getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().back().setPartySubIDType(12345);
+    component.setSide('X');
+    component.setProduct(12345);
+    component.setSecurityType(std::string_view{"AAA"});
+    component.setCFICode(std::string_view{"AAA"});
+    component.setEffectiveTime(12345);
+    component.setExpireTime(12345);
+    component.setLastUpdateTime(12345);
+    component.getRefSettlInstructionsData().setSettlDeliveryType(12345);
+    component.getRefSettlInstructionsData().setStandInstDbType(12345);
+    component.getRefSettlInstructionsData().setStandInstDbName(std::string_view{"AAA"});
+    component.getRefSettlInstructionsData().setStandInstDbID(std::string_view{"AAA"});
+    component.getRefSettlInstructionsData().getRefDlvyInstGrp().getRefNoDlvyInstGroup().emplace_back();
+    component.getRefSettlInstructionsData().getRefDlvyInstGrp().getRefNoDlvyInstGroup().back().setSettlInstSource('X');
+    component.getRefSettlInstructionsData().getRefDlvyInstGrp().getRefNoDlvyInstGroup().back().setDlvyInstType('X');
+    component.getRefSettlInstructionsData().getRefDlvyInstGrp().getRefNoDlvyInstGroup().back().getRefSettlParties().getRefNoSettlPartyIDsGroup().emplace_back();
+    component.getRefSettlInstructionsData().getRefDlvyInstGrp().getRefNoDlvyInstGroup().back().getRefSettlParties().getRefNoSettlPartyIDsGroup().back().setSettlPartyID(std::string_view{"AAA"});
+    component.getRefSettlInstructionsData().getRefDlvyInstGrp().getRefNoDlvyInstGroup().back().getRefSettlParties().getRefNoSettlPartyIDsGroup().back().setSettlPartyIDSource('X');
+    component.getRefSettlInstructionsData().getRefDlvyInstGrp().getRefNoDlvyInstGroup().back().getRefSettlParties().getRefNoSettlPartyIDsGroup().back().setSettlPartyRole(12345);
+    component.setPaymentMethod(12345);
+    component.setPaymentRef(std::string_view{"AAA"});
+    component.setCardHolderName(std::string_view{"AAA"});
+    component.setCardNumber(std::string_view{"AAA"});
+    component.setCardStartDate(12345);
+    component.setCardExpDate(12345);
+    component.setCardIssNum(std::string_view{"AAA"});
+    component.setPaymentDate(12345);
+    component.setPaymentRemitterID(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    SettlInstGrp::NoSettlInst decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_4_SettlInstGrp_NoSettlInstComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_TRUE(component.checkRequired());
 }

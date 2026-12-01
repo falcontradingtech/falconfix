@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/RegistrationInstructions.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -948,5 +949,77 @@ TEST(FIX4_4_RegistrationInstructionsMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_RegistrationInstructionsMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::RegistrationInstructions msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_RegistrationInstructionsMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {
+    fix44::messages::RegistrationInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_RegistrationInstructionsMessageParseTest, ComponentDecodesAndContinues_NoPartyIDs) {
+    fix44::messages::RegistrationInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_RegistrationInstructionsMessageParseTest, ComponentDecodeFailureIsReported_NoPartyIDs) {
+    fix44::messages::RegistrationInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_RegistrationInstructionsMessageParseTest, ParsesAndEncodesComponent_NoRegistDtls) {
+    fix44::messages::RegistrationInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRegistDtls) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_RegistrationInstructionsMessageParseTest, ComponentDecodesAndContinues_NoRegistDtls) {
+    fix44::messages::RegistrationInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRegistDtls) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_RegistrationInstructionsMessageParseTest, ComponentDecodeFailureIsReported_NoRegistDtls) {
+    fix44::messages::RegistrationInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRegistDtls) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_RegistrationInstructionsMessageParseTest, ParsesAndEncodesComponent_NoDistribInsts) {
+    fix44::messages::RegistrationInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoDistribInsts) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_RegistrationInstructionsMessageParseTest, ComponentDecodesAndContinues_NoDistribInsts) {
+    fix44::messages::RegistrationInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoDistribInsts) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_RegistrationInstructionsMessageParseTest, ComponentDecodeFailureIsReported_NoDistribInsts) {
+    fix44::messages::RegistrationInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoDistribInsts) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

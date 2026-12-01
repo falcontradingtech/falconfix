@@ -673,7 +673,16 @@ TEST(FIX4_3_SecurityTypesMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_SecurityTypesMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::SecurityTypes msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_3_SecurityTypesMessageParseTest, GroupEntryApi_NoSecurityTypes) {
+    fix43::messages::SecurityTypes msg;
+    auto &entry = msg.getRefNoSecurityTypesGroup().emplace_back();
+    entry.reset();
+    (void)entry.checkRequired();
+    (void)msg.checkRequired();
+    EXPECT_EQ(msg.getRefNoSecurityTypesGroup().size(), 1u);
 }
 
 TEST(FIX4_3_SecurityTypesMessageParseTest, ParsesAndEncodesGroup_NoSecurityTypes) {

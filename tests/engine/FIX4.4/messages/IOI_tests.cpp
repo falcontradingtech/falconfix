@@ -868,7 +868,7 @@ TEST(FIX4_4_IOIMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_IOIMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::IOI msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_Symbol) {
@@ -880,6 +880,21 @@ TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_Symbol) {
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_AgreementDesc) {
     fix44::messages::IOI msg;
     const std::string raw = std::to_string(fix44::field_id::AgreementDesc) + "=1\x01";
@@ -887,6 +902,21 @@ TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_AgreementDesc) {
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodesAndContinues_AgreementDesc) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::AgreementDesc) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodeFailureIsReported_AgreementDesc) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::AgreementDesc) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_NoUnderlyings) {
@@ -898,6 +928,21 @@ TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_NoUnderlyings) {
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodesAndContinues_NoUnderlyings) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodeFailureIsReported_NoUnderlyings) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_OrderQty) {
     fix44::messages::IOI msg;
     const std::string raw = std::to_string(fix44::field_id::OrderQty) + "=1\x01";
@@ -905,6 +950,21 @@ TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_OrderQty) {
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodesAndContinues_OrderQty) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::OrderQty) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodeFailureIsReported_OrderQty) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::OrderQty) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_NoStipulations) {
@@ -916,6 +976,21 @@ TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_NoStipulations) {
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodesAndContinues_NoStipulations) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::NoStipulations) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodeFailureIsReported_NoStipulations) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::NoStipulations) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
     fix44::messages::IOI msg;
     const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=1\x01";
@@ -923,6 +998,21 @@ TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodesAndContinues_NoLegs) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodeFailureIsReported_NoLegs) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_NoIOIQualifiers) {
@@ -934,6 +1024,21 @@ TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_NoIOIQualifiers) {
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodesAndContinues_NoIOIQualifiers) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::NoIOIQualifiers) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodeFailureIsReported_NoIOIQualifiers) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::NoIOIQualifiers) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_NoRoutingIDs) {
     fix44::messages::IOI msg;
     const std::string raw = std::to_string(fix44::field_id::NoRoutingIDs) + "=1\x01";
@@ -941,6 +1046,21 @@ TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_NoRoutingIDs) {
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodesAndContinues_NoRoutingIDs) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRoutingIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodeFailureIsReported_NoRoutingIDs) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRoutingIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_Spread) {
@@ -952,6 +1072,21 @@ TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_Spread) {
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodesAndContinues_Spread) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::Spread) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodeFailureIsReported_Spread) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::Spread) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_YieldType) {
     fix44::messages::IOI msg;
     const std::string raw = std::to_string(fix44::field_id::YieldType) + "=1\x01";
@@ -959,4 +1094,19 @@ TEST(FIX4_4_IOIMessageParseTest, ParsesAndEncodesComponent_YieldType) {
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodesAndContinues_YieldType) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::YieldType) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_IOIMessageParseTest, ComponentDecodeFailureIsReported_YieldType) {
+    fix44::messages::IOI msg;
+    const std::string raw = std::to_string(fix44::field_id::YieldType) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

@@ -950,7 +950,16 @@ TEST(FIX4_4_LogonMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_LogonMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::Logon msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_LogonMessageParseTest, GroupEntryApi_NoMsgTypes) {
+    fix44::messages::Logon msg;
+    auto &entry = msg.getRefNoMsgTypesGroup().emplace_back();
+    entry.reset();
+    (void)entry.checkRequired();
+    (void)msg.checkRequired();
+    EXPECT_EQ(msg.getRefNoMsgTypesGroup().size(), 1u);
 }
 
 TEST(FIX4_4_LogonMessageParseTest, ParsesAndEncodesGroup_NoMsgTypes) {

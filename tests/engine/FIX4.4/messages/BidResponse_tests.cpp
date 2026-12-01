@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/BidResponse.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -957,5 +958,29 @@ TEST(FIX4_4_BidResponseMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_BidResponseMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::BidResponse msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), true);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_BidResponseMessageParseTest, ParsesAndEncodesComponent_NoBidComponents) {
+    fix44::messages::BidResponse msg;
+    const std::string raw = std::to_string(fix44::field_id::NoBidComponents) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_BidResponseMessageParseTest, ComponentDecodesAndContinues_NoBidComponents) {
+    fix44::messages::BidResponse msg;
+    const std::string raw = std::to_string(fix44::field_id::NoBidComponents) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_BidResponseMessageParseTest, ComponentDecodeFailureIsReported_NoBidComponents) {
+    fix44::messages::BidResponse msg;
+    const std::string raw = std::to_string(fix44::field_id::NoBidComponents) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

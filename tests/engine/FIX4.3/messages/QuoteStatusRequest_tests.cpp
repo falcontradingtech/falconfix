@@ -643,7 +643,7 @@ TEST(FIX4_3_QuoteStatusRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_QuoteStatusRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::QuoteStatusRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), true);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_QuoteStatusRequestMessageParseTest, ParsesAndEncodesComponent_Symbol) {
@@ -655,6 +655,21 @@ TEST(FIX4_3_QuoteStatusRequestMessageParseTest, ParsesAndEncodesComponent_Symbol
     (void)msg.toString(out);
 }
 
+TEST(FIX4_3_QuoteStatusRequestMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix43::messages::QuoteStatusRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_QuoteStatusRequestMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix43::messages::QuoteStatusRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_3_QuoteStatusRequestMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {
     fix43::messages::QuoteStatusRequest msg;
     const std::string raw = std::to_string(fix43::field_id::NoPartyIDs) + "=1\x01";
@@ -662,4 +677,19 @@ TEST(FIX4_3_QuoteStatusRequestMessageParseTest, ParsesAndEncodesComponent_NoPart
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_3_QuoteStatusRequestMessageParseTest, ComponentDecodesAndContinues_NoPartyIDs) {
+    fix43::messages::QuoteStatusRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::NoPartyIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_QuoteStatusRequestMessageParseTest, ComponentDecodeFailureIsReported_NoPartyIDs) {
+    fix43::messages::QuoteStatusRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::NoPartyIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

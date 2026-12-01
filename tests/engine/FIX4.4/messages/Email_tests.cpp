@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/Email.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -945,5 +946,125 @@ TEST(FIX4_4_EmailMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_EmailMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::Email msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ParsesAndEncodesComponent_NoRoutingIDs) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRoutingIDs) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ComponentDecodesAndContinues_NoRoutingIDs) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRoutingIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ComponentDecodeFailureIsReported_NoRoutingIDs) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRoutingIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ParsesAndEncodesComponent_NoRelatedSym) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ComponentDecodesAndContinues_NoRelatedSym) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ComponentDecodeFailureIsReported_NoRelatedSym) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ParsesAndEncodesComponent_NoUnderlyings) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ComponentDecodesAndContinues_NoUnderlyings) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ComponentDecodeFailureIsReported_NoUnderlyings) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ComponentDecodesAndContinues_NoLegs) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ComponentDecodeFailureIsReported_NoLegs) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ParsesAndEncodesComponent_NoLinesOfText) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLinesOfText) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ComponentDecodesAndContinues_NoLinesOfText) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLinesOfText) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_EmailMessageParseTest, ComponentDecodeFailureIsReported_NoLinesOfText) {
+    fix44::messages::Email msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLinesOfText) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

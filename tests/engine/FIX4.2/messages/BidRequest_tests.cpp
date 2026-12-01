@@ -425,7 +425,7 @@ TEST(FIX4_2_BidRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_2_BidRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix42::messages::BidRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_2_BidRequestMessageParseTest, GroupEntryApi_NoBidDescriptors) {

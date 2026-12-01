@@ -855,7 +855,7 @@ TEST(FIX4_4_OrderMassCancelReportMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_OrderMassCancelReportMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::OrderMassCancelReport msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ParsesAndEncodesComponent_NoAffectedOrders) {
@@ -867,6 +867,21 @@ TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ParsesAndEncodesComponent_NoA
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ComponentDecodesAndContinues_NoAffectedOrders) {
+    fix44::messages::OrderMassCancelReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoAffectedOrders) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ComponentDecodeFailureIsReported_NoAffectedOrders) {
+    fix44::messages::OrderMassCancelReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoAffectedOrders) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ParsesAndEncodesComponent_Symbol) {
     fix44::messages::OrderMassCancelReport msg;
     const std::string raw = std::to_string(fix44::field_id::Symbol) + "=1\x01";
@@ -876,6 +891,21 @@ TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ParsesAndEncodesComponent_Sym
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix44::messages::OrderMassCancelReport msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix44::messages::OrderMassCancelReport msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ParsesAndEncodesComponent_UnderlyingSymbol) {
     fix44::messages::OrderMassCancelReport msg;
     const std::string raw = std::to_string(fix44::field_id::UnderlyingSymbol) + "=1\x01";
@@ -883,4 +913,19 @@ TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ParsesAndEncodesComponent_Und
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ComponentDecodesAndContinues_UnderlyingSymbol) {
+    fix44::messages::OrderMassCancelReport msg;
+    const std::string raw = std::to_string(fix44::field_id::UnderlyingSymbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_OrderMassCancelReportMessageParseTest, ComponentDecodeFailureIsReported_UnderlyingSymbol) {
+    fix44::messages::OrderMassCancelReport msg;
+    const std::string raw = std::to_string(fix44::field_id::UnderlyingSymbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

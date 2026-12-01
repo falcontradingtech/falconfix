@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/News.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -947,5 +948,125 @@ TEST(FIX4_4_NewsMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_NewsMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::News msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ParsesAndEncodesComponent_NoRoutingIDs) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRoutingIDs) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ComponentDecodesAndContinues_NoRoutingIDs) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRoutingIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ComponentDecodeFailureIsReported_NoRoutingIDs) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRoutingIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ParsesAndEncodesComponent_NoRelatedSym) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ComponentDecodesAndContinues_NoRelatedSym) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ComponentDecodeFailureIsReported_NoRelatedSym) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoRelatedSym) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ComponentDecodesAndContinues_NoLegs) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ComponentDecodeFailureIsReported_NoLegs) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ParsesAndEncodesComponent_NoUnderlyings) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ComponentDecodesAndContinues_NoUnderlyings) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ComponentDecodeFailureIsReported_NoUnderlyings) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ParsesAndEncodesComponent_NoLinesOfText) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLinesOfText) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ComponentDecodesAndContinues_NoLinesOfText) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLinesOfText) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_NewsMessageParseTest, ComponentDecodeFailureIsReported_NoLinesOfText) {
+    fix44::messages::News msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLinesOfText) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

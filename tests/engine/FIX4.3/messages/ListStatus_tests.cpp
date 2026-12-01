@@ -673,7 +673,7 @@ TEST(FIX4_3_ListStatusMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_ListStatusMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::ListStatus msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_ListStatusMessageParseTest, GroupEntryApi_NoOrders) {

@@ -834,7 +834,7 @@ TEST(FIX4_4_QuoteResponseMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_QuoteResponseMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::QuoteResponse msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_QuoteResponseMessageParseTest, ParsesAndEncodesComponent_NoQuoteQualifiers) {

@@ -135,6 +135,75 @@ TEST_F(FIX4_4_InstrmtStrkPxGrp_NoStrikesComponentTest, FullyPopulatedRoundtrip) 
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_InstrmtStrkPxGrp_NoStrikesComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[4096];
+    component.getRefInstrument().setSymbol(std::string_view{"AAA"});
+    component.getRefInstrument().setSymbolSfx(std::string_view{"AAA"});
+    component.getRefInstrument().setSecurityID(std::string_view{"AAA"});
+    component.getRefInstrument().setSecurityIDSource(std::string_view{"AAA"});
+    component.getRefInstrument().getRefSecAltIDGrp().getRefNoSecurityAltIDGroup().emplace_back();
+    component.getRefInstrument().getRefSecAltIDGrp().getRefNoSecurityAltIDGroup().back().setSecurityAltID(std::string_view{"AAA"});
+    component.getRefInstrument().getRefSecAltIDGrp().getRefNoSecurityAltIDGroup().back().setSecurityAltIDSource(std::string_view{"AAA"});
+    component.getRefInstrument().setProduct(12345);
+    component.getRefInstrument().setCFICode(std::string_view{"AAA"});
+    component.getRefInstrument().setSecurityType(std::string_view{"AAA"});
+    component.getRefInstrument().setSecuritySubType(std::string_view{"AAA"});
+    component.getRefInstrument().setMaturityMonthYear(std::string_view{"AAA"});
+    component.getRefInstrument().setMaturityDate(12345);
+    component.getRefInstrument().setPutOrCall(12345);
+    component.getRefInstrument().setCouponPaymentDate(12345);
+    component.getRefInstrument().setIssueDate(12345);
+    component.getRefInstrument().setRepoCollateralSecurityType(std::string_view{"AAA"});
+    component.getRefInstrument().setRepurchaseTerm(12345);
+    component.getRefInstrument().setRepurchaseRate(123.456);
+    component.getRefInstrument().setFactor(123.456);
+    component.getRefInstrument().setCreditRating(std::string_view{"AAA"});
+    component.getRefInstrument().setInstrRegistry(std::string_view{"AAA"});
+    component.getRefInstrument().setCountryOfIssue(std::string_view{"AAA"});
+    component.getRefInstrument().setStateOrProvinceOfIssue(std::string_view{"AAA"});
+    component.getRefInstrument().setLocaleOfIssue(std::string_view{"AAA"});
+    component.getRefInstrument().setRedemptionDate(12345);
+    component.getRefInstrument().setStrikePrice(123.456);
+    component.getRefInstrument().setStrikeCurrency(std::string_view{"AAA"});
+    component.getRefInstrument().setOptAttribute('X');
+    component.getRefInstrument().setContractMultiplier(123.456);
+    component.getRefInstrument().setCouponRate(123.456);
+    component.getRefInstrument().setSecurityExchange(std::string_view{"AAA"});
+    component.getRefInstrument().setIssuer(std::string_view{"AAA"});
+    component.getRefInstrument().setEncodedIssuerLen(12345);
+    component.getRefInstrument().setEncodedIssuer(std::string_view{"AAA"});
+    component.getRefInstrument().setSecurityDesc(std::string_view{"AAA"});
+    component.getRefInstrument().setEncodedSecurityDescLen(12345);
+    component.getRefInstrument().setEncodedSecurityDesc(std::string_view{"AAA"});
+    component.getRefInstrument().setPool(std::string_view{"AAA"});
+    component.getRefInstrument().setContractSettlMonth(std::string_view{"AAA"});
+    component.getRefInstrument().setCPProgram(12345);
+    component.getRefInstrument().setCPRegType(std::string_view{"AAA"});
+    component.getRefInstrument().getRefEvntGrp().getRefNoEventsGroup().emplace_back();
+    component.getRefInstrument().getRefEvntGrp().getRefNoEventsGroup().back().setEventType(12345);
+    component.getRefInstrument().getRefEvntGrp().getRefNoEventsGroup().back().setEventDate(12345);
+    component.getRefInstrument().getRefEvntGrp().getRefNoEventsGroup().back().setEventPx(123.456);
+    component.getRefInstrument().getRefEvntGrp().getRefNoEventsGroup().back().setEventText(std::string_view{"AAA"});
+    component.getRefInstrument().setDatedDate(12345);
+    component.getRefInstrument().setInterestAccrualDate(12345);
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    InstrmtStrkPxGrp::NoStrikes decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_4_InstrmtStrkPxGrp_NoStrikesComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_TRUE(component.checkRequired());
 }

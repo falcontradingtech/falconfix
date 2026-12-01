@@ -95,6 +95,21 @@ TEST_F(FIX4_4_SideCrossOrdModGrpComponentTest, PopulatedGroupLoopRoundtrip) {
     
     // setField on the container is a no-op sink (returns false).
     EXPECT_FALSE(other.setField(0, nullptr, nullptr));
+    
+    // Repeated count tag with stop_on_repetition stops before the second group.
+    const std::string twice = std::string(buffer, p) + std::string(buffer, p);
+    const int32_t countTag = std::atoi(buffer);
+    SideCrossOrdModGrp rep;
+    const char *rq = twice.data();
+    EXPECT_TRUE(rep.decode(rq, twice.data() + twice.size(), countTag, true));
+    
+    // An unknown tag inside a group entry ends that entry without being consumed.
+    SideCrossOrdModGrp unkOwner;
+    SideCrossOrdModGrp::NoSides entryOnly;
+    const std::string unkEntry = "9999=1\x01";
+    const char *uq = unkEntry.data();
+    EXPECT_FALSE(entryOnly.decode(uq, unkEntry.data() + unkEntry.size()));
+    (void)unkOwner;
 }
 
 TEST_F(FIX4_4_SideCrossOrdModGrpComponentTest, FullyPopulatedRoundtrip) {
@@ -176,6 +191,88 @@ TEST_F(FIX4_4_SideCrossOrdModGrpComponentTest, FullyPopulatedRoundtrip) {
     const std::size_t encoded_size2 = static_cast<std::size_t>(p2 - buffer2);
     ASSERT_EQ(encoded_size, encoded_size2);
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
+}
+
+TEST_F(FIX4_4_SideCrossOrdModGrpComponentTest, DecodeStopsOnRepeatedAnchor) {
+    char buffer[4096];
+    component.getRefNoSidesGroup().emplace_back();
+    component.getRefNoSidesGroup().back().setSide('X');
+    component.getRefNoSidesGroup().back().setClOrdID(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().setSecondaryClOrdID(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().setClOrdLinkID(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().getRefParties().getRefNoPartyIDsGroup().emplace_back();
+    component.getRefNoSidesGroup().back().getRefParties().getRefNoPartyIDsGroup().back().setPartyID(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().getRefParties().getRefNoPartyIDsGroup().back().setPartyIDSource('X');
+    component.getRefNoSidesGroup().back().getRefParties().getRefNoPartyIDsGroup().back().setPartyRole(12345);
+    component.getRefNoSidesGroup().back().getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().emplace_back();
+    component.getRefNoSidesGroup().back().getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().back().setPartySubID(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().getRefParties().getRefNoPartyIDsGroup().back().getRefPtysSubGrp().getRefNoPartySubIDsGroup().back().setPartySubIDType(12345);
+    component.getRefNoSidesGroup().back().setTradeOriginationDate(12345);
+    component.getRefNoSidesGroup().back().setTradeDate(12345);
+    component.getRefNoSidesGroup().back().setAccount(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().setAcctIDSource(12345);
+    component.getRefNoSidesGroup().back().setAccountType(12345);
+    component.getRefNoSidesGroup().back().setDayBookingInst('X');
+    component.getRefNoSidesGroup().back().setBookingUnit('X');
+    component.getRefNoSidesGroup().back().setPreallocMethod('X');
+    component.getRefNoSidesGroup().back().setAllocID(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().getRefPreAllocGrp().getRefNoAllocsGroup().emplace_back();
+    component.getRefNoSidesGroup().back().getRefPreAllocGrp().getRefNoAllocsGroup().back().setAllocAccount(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().getRefPreAllocGrp().getRefNoAllocsGroup().back().setAllocAcctIDSource(12345);
+    component.getRefNoSidesGroup().back().getRefPreAllocGrp().getRefNoAllocsGroup().back().setAllocSettlCurrency(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().getRefPreAllocGrp().getRefNoAllocsGroup().back().setIndividualAllocID(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().getRefPreAllocGrp().getRefNoAllocsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().emplace_back();
+    component.getRefNoSidesGroup().back().getRefPreAllocGrp().getRefNoAllocsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().setNestedPartyID(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().getRefPreAllocGrp().getRefNoAllocsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().setNestedPartyIDSource('X');
+    component.getRefNoSidesGroup().back().getRefPreAllocGrp().getRefNoAllocsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().setNestedPartyRole(12345);
+    component.getRefNoSidesGroup().back().getRefPreAllocGrp().getRefNoAllocsGroup().back().setAllocQty(123.456);
+    component.getRefNoSidesGroup().back().setQtyType(12345);
+    component.getRefNoSidesGroup().back().getRefOrderQtyData().setOrderQty(123.456);
+    component.getRefNoSidesGroup().back().getRefOrderQtyData().setCashOrderQty(123.456);
+    component.getRefNoSidesGroup().back().getRefOrderQtyData().setOrderPercent(123.456);
+    component.getRefNoSidesGroup().back().getRefOrderQtyData().setRoundingDirection('X');
+    component.getRefNoSidesGroup().back().getRefOrderQtyData().setRoundingModulus(123.456);
+    component.getRefNoSidesGroup().back().getRefCommissionData().setCommission(123.456);
+    component.getRefNoSidesGroup().back().getRefCommissionData().setCommType('X');
+    component.getRefNoSidesGroup().back().getRefCommissionData().setCommCurrency(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().getRefCommissionData().setFundRenewWaiv('X');
+    component.getRefNoSidesGroup().back().setOrderCapacity('X');
+    component.getRefNoSidesGroup().back().setOrderRestrictions(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().setCustOrderCapacity(12345);
+    component.getRefNoSidesGroup().back().setForexReq(true);
+    component.getRefNoSidesGroup().back().setSettlCurrency(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().setBookingType(12345);
+    component.getRefNoSidesGroup().back().setText(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().setEncodedTextLen(12345);
+    component.getRefNoSidesGroup().back().setEncodedText(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().setPositionEffect('X');
+    component.getRefNoSidesGroup().back().setCoveredOrUncovered(12345);
+    component.getRefNoSidesGroup().back().setCashMargin('X');
+    component.getRefNoSidesGroup().back().setClearingFeeIndicator(std::string_view{"AAA"});
+    component.getRefNoSidesGroup().back().setSolicitedFlag(true);
+    component.getRefNoSidesGroup().back().setSideComplianceID(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Parse the leading (anchor) tag directly from the encoded bytes,
+    // so this test needs no knowledge of the component's field ids.
+    int32_t anchor = 0;
+    for (const char *s = buffer; s < p && *s != '='; ++s) {
+        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');
+    }
+    
+    char twice[8192];
+    std::memcpy(twice, buffer, one);
+    std::memcpy(twice + one, buffer, one);
+    
+    SideCrossOrdModGrp decoded;
+    const char *q = twice;
+    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));
+    // stop_on_repetition must halt parsing at the second copy's anchor.
+    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);
 }
 
 TEST_F(FIX4_4_SideCrossOrdModGrpComponentTest, CheckRequiredWhenEmpty) {

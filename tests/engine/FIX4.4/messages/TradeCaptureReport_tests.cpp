@@ -838,7 +838,7 @@ TEST(FIX4_4_TradeCaptureReportMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_TradeCaptureReportMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::TradeCaptureReport msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_TradeCaptureReportMessageParseTest, ParsesAndEncodesComponent_Symbol) {

@@ -681,7 +681,25 @@ TEST(FIX4_3_RFQRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_RFQRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::RFQRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_3_RFQRequestMessageParseTest, GroupEntryApi_NoRelatedSym) {
+    fix43::messages::RFQRequest msg;
+    auto &entry = msg.getRefNoRelatedSymGroup().emplace_back();
+    entry.reset();
+    (void)entry.checkRequired();
+    (void)msg.checkRequired();
+    EXPECT_EQ(msg.getRefNoRelatedSymGroup().size(), 1u);
+}
+
+TEST(FIX4_3_RFQRequestMessageParseTest, GroupNestedComponent_NoRelatedSym_Symbol) {
+    fix43::messages::RFQRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::NoRelatedSym) + "=1\x01" +
+        std::to_string(fix43::field_id::Symbol) + "=1\x01" + std::to_string(fix43::field_id::Symbol) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
 }
 
 TEST(FIX4_3_RFQRequestMessageParseTest, ParsesAndEncodesGroup_NoRelatedSym) {

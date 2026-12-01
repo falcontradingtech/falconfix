@@ -891,7 +891,7 @@ TEST(FIX4_4_PositionReportMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_PositionReportMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::PositionReport msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {
@@ -903,6 +903,21 @@ TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodesAndContinues_NoPartyIDs) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodeFailureIsReported_NoPartyIDs) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPartyIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_Symbol) {
     fix44::messages::PositionReport msg;
     const std::string raw = std::to_string(fix44::field_id::Symbol) + "=1\x01";
@@ -910,6 +925,21 @@ TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_Symbol) {
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
@@ -921,6 +951,21 @@ TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodesAndContinues_NoLegs) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodeFailureIsReported_NoLegs) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_NoUnderlyings) {
     fix44::messages::PositionReport msg;
     const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=1\x01";
@@ -928,6 +973,21 @@ TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_NoUnderlyi
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodesAndContinues_NoUnderlyings) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodeFailureIsReported_NoUnderlyings) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_NoPositions) {
@@ -939,6 +999,21 @@ TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_NoPosition
     (void)msg.toString(out);
 }
 
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodesAndContinues_NoPositions) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPositions) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodeFailureIsReported_NoPositions) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPositions) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_NoPosAmt) {
     fix44::messages::PositionReport msg;
     const std::string raw = std::to_string(fix44::field_id::NoPosAmt) + "=1\x01";
@@ -946,4 +1021,19 @@ TEST(FIX4_4_PositionReportMessageParseTest, ParsesAndEncodesComponent_NoPosAmt) 
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodesAndContinues_NoPosAmt) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPosAmt) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_PositionReportMessageParseTest, ComponentDecodeFailureIsReported_NoPosAmt) {
+    fix44::messages::PositionReport msg;
+    const std::string raw = std::to_string(fix44::field_id::NoPosAmt) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

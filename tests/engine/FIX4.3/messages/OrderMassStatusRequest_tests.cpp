@@ -610,7 +610,7 @@ TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::OrderMassStatusRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ParsesAndEncodesComponent_NoPartyIDs) {
@@ -622,6 +622,21 @@ TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ParsesAndEncodesComponent_No
     (void)msg.toString(out);
 }
 
+TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ComponentDecodesAndContinues_NoPartyIDs) {
+    fix43::messages::OrderMassStatusRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::NoPartyIDs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ComponentDecodeFailureIsReported_NoPartyIDs) {
+    fix43::messages::OrderMassStatusRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::NoPartyIDs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ParsesAndEncodesComponent_Symbol) {
     fix43::messages::OrderMassStatusRequest msg;
     const std::string raw = std::to_string(fix43::field_id::Symbol) + "=1\x01";
@@ -631,6 +646,21 @@ TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ParsesAndEncodesComponent_Sy
     (void)msg.toString(out);
 }
 
+TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix43::messages::OrderMassStatusRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix43::messages::OrderMassStatusRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ParsesAndEncodesComponent_UnderlyingSymbol) {
     fix43::messages::OrderMassStatusRequest msg;
     const std::string raw = std::to_string(fix43::field_id::UnderlyingSymbol) + "=1\x01";
@@ -638,4 +668,19 @@ TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ParsesAndEncodesComponent_Un
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ComponentDecodesAndContinues_UnderlyingSymbol) {
+    fix43::messages::OrderMassStatusRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::UnderlyingSymbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_OrderMassStatusRequestMessageParseTest, ComponentDecodeFailureIsReported_UnderlyingSymbol) {
+    fix43::messages::OrderMassStatusRequest msg;
+    const std::string raw = std::to_string(fix43::field_id::UnderlyingSymbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

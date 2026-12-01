@@ -95,6 +95,21 @@ TEST_F(FIX4_4_RgstDtlsGrpComponentTest, PopulatedGroupLoopRoundtrip) {
     
     // setField on the container is a no-op sink (returns false).
     EXPECT_FALSE(other.setField(0, nullptr, nullptr));
+    
+    // Repeated count tag with stop_on_repetition stops before the second group.
+    const std::string twice = std::string(buffer, p) + std::string(buffer, p);
+    const int32_t countTag = std::atoi(buffer);
+    RgstDtlsGrp rep;
+    const char *rq = twice.data();
+    EXPECT_TRUE(rep.decode(rq, twice.data() + twice.size(), countTag, true));
+    
+    // An unknown tag inside a group entry ends that entry without being consumed.
+    RgstDtlsGrp unkOwner;
+    RgstDtlsGrp::NoRegistDtls entryOnly;
+    const std::string unkEntry = "9999=1\x01";
+    const char *uq = unkEntry.data();
+    EXPECT_FALSE(entryOnly.decode(uq, unkEntry.data() + unkEntry.size()));
+    (void)unkOwner;
 }
 
 TEST_F(FIX4_4_RgstDtlsGrpComponentTest, FullyPopulatedRoundtrip) {
@@ -135,6 +150,47 @@ TEST_F(FIX4_4_RgstDtlsGrpComponentTest, FullyPopulatedRoundtrip) {
     const std::size_t encoded_size2 = static_cast<std::size_t>(p2 - buffer2);
     ASSERT_EQ(encoded_size, encoded_size2);
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
+}
+
+TEST_F(FIX4_4_RgstDtlsGrpComponentTest, DecodeStopsOnRepeatedAnchor) {
+    char buffer[4096];
+    component.getRefNoRegistDtlsGroup().emplace_back();
+    component.getRefNoRegistDtlsGroup().back().setRegistDtls(std::string_view{"AAA"});
+    component.getRefNoRegistDtlsGroup().back().setRegistEmail(std::string_view{"AAA"});
+    component.getRefNoRegistDtlsGroup().back().setMailingDtls(std::string_view{"AAA"});
+    component.getRefNoRegistDtlsGroup().back().setMailingInst(std::string_view{"AAA"});
+    component.getRefNoRegistDtlsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().emplace_back();
+    component.getRefNoRegistDtlsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().setNestedPartyID(std::string_view{"AAA"});
+    component.getRefNoRegistDtlsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().setNestedPartyIDSource('X');
+    component.getRefNoRegistDtlsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().setNestedPartyRole(12345);
+    component.getRefNoRegistDtlsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().getRefNstdPtysSubGrp().getRefNoNestedPartySubIDsGroup().emplace_back();
+    component.getRefNoRegistDtlsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().getRefNstdPtysSubGrp().getRefNoNestedPartySubIDsGroup().back().setNestedPartySubID(std::string_view{"AAA"});
+    component.getRefNoRegistDtlsGroup().back().getRefNestedParties().getRefNoNestedPartyIDsGroup().back().getRefNstdPtysSubGrp().getRefNoNestedPartySubIDsGroup().back().setNestedPartySubIDType(12345);
+    component.getRefNoRegistDtlsGroup().back().setOwnerType(12345);
+    component.getRefNoRegistDtlsGroup().back().setDateOfBirth(12345);
+    component.getRefNoRegistDtlsGroup().back().setInvestorCountryOfResidence(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Parse the leading (anchor) tag directly from the encoded bytes,
+    // so this test needs no knowledge of the component's field ids.
+    int32_t anchor = 0;
+    for (const char *s = buffer; s < p && *s != '='; ++s) {
+        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');
+    }
+    
+    char twice[8192];
+    std::memcpy(twice, buffer, one);
+    std::memcpy(twice + one, buffer, one);
+    
+    RgstDtlsGrp decoded;
+    const char *q = twice;
+    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));
+    // stop_on_repetition must halt parsing at the second copy's anchor.
+    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);
 }
 
 TEST_F(FIX4_4_RgstDtlsGrpComponentTest, CheckRequiredWhenEmpty) {

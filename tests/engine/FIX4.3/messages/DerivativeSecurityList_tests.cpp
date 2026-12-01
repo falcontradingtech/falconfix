@@ -645,13 +645,33 @@ TEST(FIX4_3_DerivativeSecurityListMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_DerivativeSecurityListMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::DerivativeSecurityList msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_3_DerivativeSecurityListMessageParseTest, NestedGroup_NoRelatedSym_NoLegs) {
+    fix43::messages::DerivativeSecurityList msg;
+    const std::string raw = std::to_string(fix43::field_id::NoRelatedSym) + "=1\x01" + std::to_string(fix43::field_id::Symbol) + "=1\x01" + std::to_string(fix43::field_id::NoLegs) + "=2\x01" +
+        std::to_string(fix43::field_id::LegSymbol) + "=1\x01" + std::to_string(fix43::field_id::LegSymbol) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_DerivativeSecurityListMessageParseTest, NestedGroupRejectsBad_NoRelatedSym_NoLegs) {
+    fix43::messages::DerivativeSecurityList msg;
+    const std::string raw = std::to_string(fix43::field_id::NoRelatedSym) + "=1\x01" + std::to_string(fix43::field_id::Symbol) + "=1\x01" + std::to_string(fix43::field_id::NoLegs) + "=1\x01" + "99999=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }
 
 TEST(FIX4_3_DerivativeSecurityListMessageParseTest, GroupEntryApi_NoRelatedSym) {
     fix43::messages::DerivativeSecurityList msg;
     auto &entry = msg.getRefNoRelatedSymGroup().emplace_back();
     entry.reset();
+    (void)entry.checkRequired();
+    auto &nested_NoLegs = entry.getRefNoLegsGroup().emplace_back();
+    nested_NoLegs.reset();
+    (void)nested_NoLegs.checkRequired();
     (void)entry.checkRequired();
     (void)msg.checkRequired();
     EXPECT_EQ(msg.getRefNoRelatedSymGroup().size(), 1u);

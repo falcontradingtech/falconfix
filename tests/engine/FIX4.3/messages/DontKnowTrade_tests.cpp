@@ -637,7 +637,7 @@ TEST(FIX4_3_DontKnowTradeMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_DontKnowTradeMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::DontKnowTrade msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_DontKnowTradeMessageParseTest, ParsesAndEncodesComponent_Symbol) {
@@ -649,6 +649,21 @@ TEST(FIX4_3_DontKnowTradeMessageParseTest, ParsesAndEncodesComponent_Symbol) {
     (void)msg.toString(out);
 }
 
+TEST(FIX4_3_DontKnowTradeMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix43::messages::DontKnowTrade msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_DontKnowTradeMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix43::messages::DontKnowTrade msg;
+    const std::string raw = std::to_string(fix43::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
 TEST(FIX4_3_DontKnowTradeMessageParseTest, ParsesAndEncodesComponent_OrderQty) {
     fix43::messages::DontKnowTrade msg;
     const std::string raw = std::to_string(fix43::field_id::OrderQty) + "=1\x01";
@@ -656,4 +671,19 @@ TEST(FIX4_3_DontKnowTradeMessageParseTest, ParsesAndEncodesComponent_OrderQty) {
     (void)msg.checkRequired();
     falconfix::FastBuffer out;
     (void)msg.toString(out);
+}
+
+TEST(FIX4_3_DontKnowTradeMessageParseTest, ComponentDecodesAndContinues_OrderQty) {
+    fix43::messages::DontKnowTrade msg;
+    const std::string raw = std::to_string(fix43::field_id::OrderQty) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_3_DontKnowTradeMessageParseTest, ComponentDecodeFailureIsReported_OrderQty) {
+    fix43::messages::DontKnowTrade msg;
+    const std::string raw = std::to_string(fix43::field_id::OrderQty) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

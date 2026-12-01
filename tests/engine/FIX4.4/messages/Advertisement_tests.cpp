@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/Advertisement.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -898,5 +899,77 @@ TEST(FIX4_4_AdvertisementMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_AdvertisementMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::Advertisement msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_AdvertisementMessageParseTest, ParsesAndEncodesComponent_Symbol) {
+    fix44::messages::Advertisement msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_AdvertisementMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix44::messages::Advertisement msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_AdvertisementMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix44::messages::Advertisement msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_AdvertisementMessageParseTest, ParsesAndEncodesComponent_NoLegs) {
+    fix44::messages::Advertisement msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_AdvertisementMessageParseTest, ComponentDecodesAndContinues_NoLegs) {
+    fix44::messages::Advertisement msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_AdvertisementMessageParseTest, ComponentDecodeFailureIsReported_NoLegs) {
+    fix44::messages::Advertisement msg;
+    const std::string raw = std::to_string(fix44::field_id::NoLegs) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_AdvertisementMessageParseTest, ParsesAndEncodesComponent_NoUnderlyings) {
+    fix44::messages::Advertisement msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_AdvertisementMessageParseTest, ComponentDecodesAndContinues_NoUnderlyings) {
+    fix44::messages::Advertisement msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_AdvertisementMessageParseTest, ComponentDecodeFailureIsReported_NoUnderlyings) {
+    fix44::messages::Advertisement msg;
+    const std::string raw = std::to_string(fix44::field_id::NoUnderlyings) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

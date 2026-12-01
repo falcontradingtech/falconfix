@@ -139,6 +139,17 @@ TEST(fix44_HeaderGenTest, HopsGroupRejectsBadEntry) {
     EXPECT_FALSE(decodeText(h, "627=1|6x=1|"));
 }
 
+TEST(fix44_HeaderGenTest, HopsCheckRequiredLoop) {
+    Header h;
+    EXPECT_TRUE(decodeText(h, "8=A|9=1|35=A|49=A|56=A|115=A|128=A|90=1|91=A|34=1|50=A|142=A|57=A|143=A|116=A|144=A|129=A|145=A|43=Y|97=Y|52=20240101-12:00:00.000|122=20240101-12:00:00.000|212=1|213=A|347=A|369=1|627=1|628=H1|"));
+    (void)h.checkRequired();
+    EXPECT_TRUE(decodeText(h, "8=A|9=1|35=A|49=A|56=A|115=A|128=A|90=1|91=A|34=1|50=A|142=A|57=A|143=A|116=A|144=A|129=A|145=A|43=Y|97=Y|52=20240101-12:00:00.000|122=20240101-12:00:00.000|212=1|213=A|347=A|369=1|627=2|628=H1|629=20240101-12:00:00.000|630=7|628=H2|"));
+    (void)h.checkRequired();
+    Header empty;
+    EXPECT_TRUE(decodeText(empty, "627=1|628=H1|"));
+    EXPECT_FALSE(empty.checkRequired());
+}
+
 TEST(fix44_HeaderGenTest, HopsEntryVariants) {
     std::array<char, 8192> buf{};
     {

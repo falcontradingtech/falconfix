@@ -95,6 +95,21 @@ TEST_F(FIX4_4_BidCompRspGrpComponentTest, PopulatedGroupLoopRoundtrip) {
     
     // setField on the container is a no-op sink (returns false).
     EXPECT_FALSE(other.setField(0, nullptr, nullptr));
+    
+    // Repeated count tag with stop_on_repetition stops before the second group.
+    const std::string twice = std::string(buffer, p) + std::string(buffer, p);
+    const int32_t countTag = std::atoi(buffer);
+    BidCompRspGrp rep;
+    const char *rq = twice.data();
+    EXPECT_TRUE(rep.decode(rq, twice.data() + twice.size(), countTag, true));
+    
+    // An unknown tag inside a group entry ends that entry without being consumed.
+    BidCompRspGrp unkOwner;
+    BidCompRspGrp::NoBidComponents entryOnly;
+    const std::string unkEntry = "9999=1\x01";
+    const char *uq = unkEntry.data();
+    EXPECT_FALSE(entryOnly.decode(uq, unkEntry.data() + unkEntry.size()));
+    (void)unkOwner;
 }
 
 TEST_F(FIX4_4_BidCompRspGrpComponentTest, FullyPopulatedRoundtrip) {
@@ -139,6 +154,51 @@ TEST_F(FIX4_4_BidCompRspGrpComponentTest, FullyPopulatedRoundtrip) {
     const std::size_t encoded_size2 = static_cast<std::size_t>(p2 - buffer2);
     ASSERT_EQ(encoded_size, encoded_size2);
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
+}
+
+TEST_F(FIX4_4_BidCompRspGrpComponentTest, DecodeStopsOnRepeatedAnchor) {
+    char buffer[4096];
+    component.getRefNoBidComponentsGroup().emplace_back();
+    component.getRefNoBidComponentsGroup().back().getRefCommissionData().setCommission(123.456);
+    component.getRefNoBidComponentsGroup().back().getRefCommissionData().setCommType('X');
+    component.getRefNoBidComponentsGroup().back().getRefCommissionData().setCommCurrency(std::string_view{"AAA"});
+    component.getRefNoBidComponentsGroup().back().getRefCommissionData().setFundRenewWaiv('X');
+    component.getRefNoBidComponentsGroup().back().setListID(std::string_view{"AAA"});
+    component.getRefNoBidComponentsGroup().back().setCountry(std::string_view{"AAA"});
+    component.getRefNoBidComponentsGroup().back().setSide('X');
+    component.getRefNoBidComponentsGroup().back().setPrice(123.456);
+    component.getRefNoBidComponentsGroup().back().setPriceType(12345);
+    component.getRefNoBidComponentsGroup().back().setFairValue(123.456);
+    component.getRefNoBidComponentsGroup().back().setNetGrossInd(12345);
+    component.getRefNoBidComponentsGroup().back().setSettlType('X');
+    component.getRefNoBidComponentsGroup().back().setSettlDate(12345);
+    component.getRefNoBidComponentsGroup().back().setTradingSessionID(std::string_view{"AAA"});
+    component.getRefNoBidComponentsGroup().back().setTradingSessionSubID(std::string_view{"AAA"});
+    component.getRefNoBidComponentsGroup().back().setText(std::string_view{"AAA"});
+    component.getRefNoBidComponentsGroup().back().setEncodedTextLen(12345);
+    component.getRefNoBidComponentsGroup().back().setEncodedText(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Parse the leading (anchor) tag directly from the encoded bytes,
+    // so this test needs no knowledge of the component's field ids.
+    int32_t anchor = 0;
+    for (const char *s = buffer; s < p && *s != '='; ++s) {
+        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');
+    }
+    
+    char twice[8192];
+    std::memcpy(twice, buffer, one);
+    std::memcpy(twice + one, buffer, one);
+    
+    BidCompRspGrp decoded;
+    const char *q = twice;
+    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));
+    // stop_on_repetition must halt parsing at the second copy's anchor.
+    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);
 }
 
 TEST_F(FIX4_4_BidCompRspGrpComponentTest, CheckRequiredWhenEmpty) {

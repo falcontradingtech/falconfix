@@ -168,6 +168,38 @@ TEST_F(FIX4_4_OrdListStatGrp_NoOrdersComponentTest, FullyPopulatedRoundtrip) {
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_OrdListStatGrp_NoOrdersComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[4096];
+    component.setClOrdID(std::string_view{"AAA"});
+    component.setSecondaryClOrdID(std::string_view{"AAA"});
+    component.setCumQty(123.456);
+    component.setOrdStatus('X');
+    component.setWorkingIndicator(true);
+    component.setLeavesQty(123.456);
+    component.setCxlQty(123.456);
+    component.setAvgPx(123.456);
+    component.setOrdRejReason(12345);
+    component.setText(std::string_view{"AAA"});
+    component.setEncodedTextLen(12345);
+    component.setEncodedText(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    OrdListStatGrp::NoOrders decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_4_OrdListStatGrp_NoOrdersComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_FALSE(component.checkRequired());
 }

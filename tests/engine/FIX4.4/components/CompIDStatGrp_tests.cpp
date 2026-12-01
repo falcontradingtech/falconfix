@@ -95,6 +95,21 @@ TEST_F(FIX4_4_CompIDStatGrpComponentTest, PopulatedGroupLoopRoundtrip) {
     
     // setField on the container is a no-op sink (returns false).
     EXPECT_FALSE(other.setField(0, nullptr, nullptr));
+    
+    // Repeated count tag with stop_on_repetition stops before the second group.
+    const std::string twice = std::string(buffer, p) + std::string(buffer, p);
+    const int32_t countTag = std::atoi(buffer);
+    CompIDStatGrp rep;
+    const char *rq = twice.data();
+    EXPECT_TRUE(rep.decode(rq, twice.data() + twice.size(), countTag, true));
+    
+    // An unknown tag inside a group entry ends that entry without being consumed.
+    CompIDStatGrp unkOwner;
+    CompIDStatGrp::NoCompIDs entryOnly;
+    const std::string unkEntry = "9999=1\x01";
+    const char *uq = unkEntry.data();
+    EXPECT_FALSE(entryOnly.decode(uq, unkEntry.data() + unkEntry.size()));
+    (void)unkOwner;
 }
 
 TEST_F(FIX4_4_CompIDStatGrpComponentTest, FullyPopulatedRoundtrip) {
@@ -127,6 +142,39 @@ TEST_F(FIX4_4_CompIDStatGrpComponentTest, FullyPopulatedRoundtrip) {
     const std::size_t encoded_size2 = static_cast<std::size_t>(p2 - buffer2);
     ASSERT_EQ(encoded_size, encoded_size2);
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
+}
+
+TEST_F(FIX4_4_CompIDStatGrpComponentTest, DecodeStopsOnRepeatedAnchor) {
+    char buffer[4096];
+    component.getRefNoCompIDsGroup().emplace_back();
+    component.getRefNoCompIDsGroup().back().setRefCompID(std::string_view{"AAA"});
+    component.getRefNoCompIDsGroup().back().setRefSubID(std::string_view{"AAA"});
+    component.getRefNoCompIDsGroup().back().setLocationID(std::string_view{"AAA"});
+    component.getRefNoCompIDsGroup().back().setDeskID(std::string_view{"AAA"});
+    component.getRefNoCompIDsGroup().back().setStatusValue(12345);
+    component.getRefNoCompIDsGroup().back().setStatusText(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Parse the leading (anchor) tag directly from the encoded bytes,
+    // so this test needs no knowledge of the component's field ids.
+    int32_t anchor = 0;
+    for (const char *s = buffer; s < p && *s != '='; ++s) {
+        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');
+    }
+    
+    char twice[8192];
+    std::memcpy(twice, buffer, one);
+    std::memcpy(twice + one, buffer, one);
+    
+    CompIDStatGrp decoded;
+    const char *q = twice;
+    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));
+    // stop_on_repetition must halt parsing at the second copy's anchor.
+    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);
 }
 
 TEST_F(FIX4_4_CompIDStatGrpComponentTest, CheckRequiredWhenEmpty) {

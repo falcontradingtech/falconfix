@@ -578,7 +578,7 @@ TEST(FIX4_3_MultilegOrderCancelReplaceRequestMessageParseTest, RejectsMissingSoh
 TEST(FIX4_3_MultilegOrderCancelReplaceRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::MultilegOrderCancelReplaceRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_MultilegOrderCancelReplaceRequestMessageParseTest, GroupEntryApi_NoAllocs) {

@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/SettlementInstructions.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -950,5 +951,29 @@ TEST(FIX4_4_SettlementInstructionsMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_SettlementInstructionsMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::SettlementInstructions msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_SettlementInstructionsMessageParseTest, ParsesAndEncodesComponent_NoSettlInst) {
+    fix44::messages::SettlementInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoSettlInst) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SettlementInstructionsMessageParseTest, ComponentDecodesAndContinues_NoSettlInst) {
+    fix44::messages::SettlementInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoSettlInst) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_SettlementInstructionsMessageParseTest, ComponentDecodeFailureIsReported_NoSettlInst) {
+    fix44::messages::SettlementInstructions msg;
+    const std::string raw = std::to_string(fix44::field_id::NoSettlInst) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

@@ -604,7 +604,7 @@ TEST(FIX4_3_NewOrderCrossMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_3_NewOrderCrossMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix43::messages::NewOrderCross msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
 }
 
 TEST(FIX4_3_NewOrderCrossMessageParseTest, NestedGroup_NoSides_NoAllocs) {

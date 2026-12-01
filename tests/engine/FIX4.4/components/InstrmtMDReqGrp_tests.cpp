@@ -95,6 +95,21 @@ TEST_F(FIX4_4_InstrmtMDReqGrpComponentTest, PopulatedGroupLoopRoundtrip) {
     
     // setField on the container is a no-op sink (returns false).
     EXPECT_FALSE(other.setField(0, nullptr, nullptr));
+    
+    // Repeated count tag with stop_on_repetition stops before the second group.
+    const std::string twice = std::string(buffer, p) + std::string(buffer, p);
+    const int32_t countTag = std::atoi(buffer);
+    InstrmtMDReqGrp rep;
+    const char *rq = twice.data();
+    EXPECT_TRUE(rep.decode(rq, twice.data() + twice.size(), countTag, true));
+    
+    // An unknown tag inside a group entry ends that entry without being consumed.
+    InstrmtMDReqGrp unkOwner;
+    InstrmtMDReqGrp::NoRelatedSym entryOnly;
+    const std::string unkEntry = "9999=1\x01";
+    const char *uq = unkEntry.data();
+    EXPECT_FALSE(entryOnly.decode(uq, unkEntry.data() + unkEntry.size()));
+    (void)unkOwner;
 }
 
 TEST_F(FIX4_4_InstrmtMDReqGrpComponentTest, FullyPopulatedRoundtrip) {
@@ -258,6 +273,170 @@ TEST_F(FIX4_4_InstrmtMDReqGrpComponentTest, FullyPopulatedRoundtrip) {
     const std::size_t encoded_size2 = static_cast<std::size_t>(p2 - buffer2);
     ASSERT_EQ(encoded_size, encoded_size2);
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
+}
+
+TEST_F(FIX4_4_InstrmtMDReqGrpComponentTest, DecodeStopsOnRepeatedAnchor) {
+    char buffer[4096];
+    component.getRefNoRelatedSymGroup().emplace_back();
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setSymbol(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setSymbolSfx(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setSecurityID(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setSecurityIDSource(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().getRefSecAltIDGrp().getRefNoSecurityAltIDGroup().emplace_back();
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().getRefSecAltIDGrp().getRefNoSecurityAltIDGroup().back().setSecurityAltID(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().getRefSecAltIDGrp().getRefNoSecurityAltIDGroup().back().setSecurityAltIDSource(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setProduct(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setCFICode(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setSecurityType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setSecuritySubType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setMaturityMonthYear(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setMaturityDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setPutOrCall(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setCouponPaymentDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setIssueDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setRepoCollateralSecurityType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setRepurchaseTerm(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setRepurchaseRate(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setFactor(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setCreditRating(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setInstrRegistry(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setCountryOfIssue(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setStateOrProvinceOfIssue(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setLocaleOfIssue(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setRedemptionDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setStrikePrice(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setStrikeCurrency(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setOptAttribute('X');
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setContractMultiplier(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setCouponRate(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setSecurityExchange(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setIssuer(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setEncodedIssuerLen(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setEncodedIssuer(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setSecurityDesc(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setEncodedSecurityDescLen(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setEncodedSecurityDesc(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setPool(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setContractSettlMonth(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setCPProgram(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setCPRegType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().getRefEvntGrp().getRefNoEventsGroup().emplace_back();
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().getRefEvntGrp().getRefNoEventsGroup().back().setEventType(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().getRefEvntGrp().getRefNoEventsGroup().back().setEventDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().getRefEvntGrp().getRefNoEventsGroup().back().setEventPx(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().getRefEvntGrp().getRefNoEventsGroup().back().setEventText(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setDatedDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrument().setInterestAccrualDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().emplace_back();
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingSymbol(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingSymbolSfx(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingSecurityID(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingSecurityIDSource(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingProduct(12345);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingCFICode(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingSecurityType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingSecuritySubType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingMaturityMonthYear(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingMaturityDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingPutOrCall(12345);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingCouponPaymentDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingIssueDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingRepoCollateralSecurityType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingRepurchaseTerm(12345);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingRepurchaseRate(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingFactor(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingCreditRating(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingInstrRegistry(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingCountryOfIssue(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingStateOrProvinceOfIssue(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingLocaleOfIssue(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingRedemptionDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingStrikePrice(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingStrikeCurrency(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingOptAttribute('X');
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingContractMultiplier(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingCouponRate(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingSecurityExchange(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingIssuer(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setEncodedUnderlyingIssuerLen(12345);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setEncodedUnderlyingIssuer(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingSecurityDesc(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setEncodedUnderlyingSecurityDescLen(12345);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setEncodedUnderlyingSecurityDesc(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingCPProgram(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingCPRegType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingCurrency(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingQty(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingPx(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingDirtyPrice(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingEndPrice(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingStartValue(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingCurrentValue(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefUndInstrmtGrp().getRefNoUnderlyingsGroup().back().getRefUnderlyingInstrument().setUnderlyingEndValue(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().emplace_back();
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegSymbol(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegSymbolSfx(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegSecurityID(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegSecurityIDSource(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegProduct(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegCFICode(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegSecurityType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegSecuritySubType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegMaturityMonthYear(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegMaturityDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegCouponPaymentDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegIssueDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegRepoCollateralSecurityType(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegRepurchaseTerm(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegRepurchaseRate(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegFactor(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegCreditRating(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegInstrRegistry(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegCountryOfIssue(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegStateOrProvinceOfIssue(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegLocaleOfIssue(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegRedemptionDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegStrikePrice(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegStrikeCurrency(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegOptAttribute('X');
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegContractMultiplier(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegCouponRate(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegSecurityExchange(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegIssuer(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setEncodedLegIssuerLen(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setEncodedLegIssuer(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegSecurityDesc(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setEncodedLegSecurityDescLen(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setEncodedLegSecurityDesc(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegRatioQty(123.456);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegSide('X');
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegCurrency(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegPool(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegDatedDate(12345);
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegContractSettlMonth(std::string_view{"AAA"});
+    component.getRefNoRelatedSymGroup().back().getRefInstrmtLegGrp().getRefNoLegsGroup().back().getRefInstrumentLeg().setLegInterestAccrualDate(12345);
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Parse the leading (anchor) tag directly from the encoded bytes,
+    // so this test needs no knowledge of the component's field ids.
+    int32_t anchor = 0;
+    for (const char *s = buffer; s < p && *s != '='; ++s) {
+        anchor = anchor * 10 + static_cast<int32_t>(*s - '0');
+    }
+    
+    char twice[8192];
+    std::memcpy(twice, buffer, one);
+    std::memcpy(twice + one, buffer, one);
+    
+    InstrmtMDReqGrp decoded;
+    const char *q = twice;
+    EXPECT_TRUE(decoded.decode(q, twice + one * 2, anchor, true));
+    // stop_on_repetition must halt parsing at the second copy's anchor.
+    EXPECT_EQ(static_cast<std::size_t>(q - twice), one);
 }
 
 TEST_F(FIX4_4_InstrmtMDReqGrpComponentTest, CheckRequiredWhenEmpty) {

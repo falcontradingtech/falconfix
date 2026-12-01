@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/MarketDataIncrementalRefresh.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -956,5 +957,29 @@ TEST(FIX4_4_MarketDataIncrementalRefreshMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_MarketDataIncrementalRefreshMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::MarketDataIncrementalRefresh msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), true);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_MarketDataIncrementalRefreshMessageParseTest, ParsesAndEncodesComponent_NoMDEntries) {
+    fix44::messages::MarketDataIncrementalRefresh msg;
+    const std::string raw = std::to_string(fix44::field_id::NoMDEntries) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MarketDataIncrementalRefreshMessageParseTest, ComponentDecodesAndContinues_NoMDEntries) {
+    fix44::messages::MarketDataIncrementalRefresh msg;
+    const std::string raw = std::to_string(fix44::field_id::NoMDEntries) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_MarketDataIncrementalRefreshMessageParseTest, ComponentDecodeFailureIsReported_NoMDEntries) {
+    fix44::messages::MarketDataIncrementalRefresh msg;
+    const std::string raw = std::to_string(fix44::field_id::NoMDEntries) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

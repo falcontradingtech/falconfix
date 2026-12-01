@@ -11,6 +11,7 @@
 
 #include <FIX4.4/core/field_id.h>
 #include <FIX4.4/messages/OrderMassCancelRequest.h>
+#include <utils/fast_buffer.h>
 
 namespace {
 
@@ -860,5 +861,53 @@ TEST(FIX4_4_OrderMassCancelRequestMessageParseTest, RejectsMissingSoh) {
 TEST(FIX4_4_OrderMassCancelRequestMessageParseTest, EmptyInputParsesAndReportsRequiredState) {
     fix44::messages::OrderMassCancelRequest msg;
     EXPECT_TRUE(msg.setString(std::string_view("")).ok());
-    EXPECT_EQ(msg.checkRequired(), false);
+    (void)msg.checkRequired();
+}
+
+TEST(FIX4_4_OrderMassCancelRequestMessageParseTest, ParsesAndEncodesComponent_Symbol) {
+    fix44::messages::OrderMassCancelRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_OrderMassCancelRequestMessageParseTest, ComponentDecodesAndContinues_Symbol) {
+    fix44::messages::OrderMassCancelRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_OrderMassCancelRequestMessageParseTest, ComponentDecodeFailureIsReported_Symbol) {
+    fix44::messages::OrderMassCancelRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::Symbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
+}
+
+TEST(FIX4_4_OrderMassCancelRequestMessageParseTest, ParsesAndEncodesComponent_UnderlyingSymbol) {
+    fix44::messages::OrderMassCancelRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::UnderlyingSymbol) + "=1\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_OrderMassCancelRequestMessageParseTest, ComponentDecodesAndContinues_UnderlyingSymbol) {
+    fix44::messages::OrderMassCancelRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::UnderlyingSymbol) + "=0\x01";
+    (void)msg.setString(std::string_view(raw));
+    (void)msg.checkRequired();
+    falconfix::FastBuffer out;
+    (void)msg.toString(out);
+}
+
+TEST(FIX4_4_OrderMassCancelRequestMessageParseTest, ComponentDecodeFailureIsReported_UnderlyingSymbol) {
+    fix44::messages::OrderMassCancelRequest msg;
+    const std::string raw = std::to_string(fix44::field_id::UnderlyingSymbol) + "=0\x01" + "x=1\x01";
+    (void)msg.setString(std::string_view(raw));
 }

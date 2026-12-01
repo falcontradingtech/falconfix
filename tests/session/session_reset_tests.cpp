@@ -93,6 +93,10 @@ void expectBaselineSeqNums(falconfix::FIXRuntime& engine, const falconfix::Sessi
 #ifdef FALCONFIX_ENABLE_TEST_API
     auto *session = engine.findSession(sid);
     ASSERT_NE(session, nullptr);
+    waitUntilWithRetries([&] {
+        return session->nextSenderSeqNumForTest() == 2 &&
+               session->nextTargetSeqNumForTest() == 2;
+    }, std::chrono::milliseconds(2000));
     EXPECT_EQ(session->nextSenderSeqNumForTest(), 2);
     EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
 #else

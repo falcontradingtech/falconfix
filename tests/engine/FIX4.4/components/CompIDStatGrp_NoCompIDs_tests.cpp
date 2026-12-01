@@ -126,6 +126,32 @@ TEST_F(FIX4_4_CompIDStatGrp_NoCompIDsComponentTest, FullyPopulatedRoundtrip) {
     EXPECT_EQ(0, std::memcmp(buffer, buffer2, encoded_size));
 }
 
+TEST_F(FIX4_4_CompIDStatGrp_NoCompIDsComponentTest, DecodeStopsOnUnknownTag) {
+    char buffer[4096];
+    component.setRefCompID(std::string_view{"AAA"});
+    component.setRefSubID(std::string_view{"AAA"});
+    component.setLocationID(std::string_view{"AAA"});
+    component.setDeskID(std::string_view{"AAA"});
+    component.setStatusValue(12345);
+    component.setStatusText(std::string_view{"AAA"});
+    
+    char *p = component.encode(buffer, true);
+    ASSERT_NE(p, nullptr);
+    const std::size_t one = static_cast<std::size_t>(p - buffer);
+    ASSERT_GT(one, 0u);
+    
+    // Append a tag that no plain component handles (99999).
+    const char unknown[] = "99999=Z\x01";
+    const std::size_t ulen = sizeof(unknown) - 1;
+    std::memcpy(p, unknown, ulen);
+    
+    CompIDStatGrp::NoCompIDs decoded;
+    const char *q = buffer;
+    (void)decoded.decode(q, p + ulen);
+    // Parsing stops at the unknown tag; only the valid prefix is read.
+    EXPECT_EQ(static_cast<std::size_t>(q - buffer), one);
+}
+
 TEST_F(FIX4_4_CompIDStatGrp_NoCompIDsComponentTest, CheckRequiredWhenEmpty) {
     EXPECT_TRUE(component.checkRequired());
 }
