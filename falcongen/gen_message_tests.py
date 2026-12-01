@@ -50,8 +50,81 @@ def _components(cpp: str) -> list[str]:
 	return out
 
 
-def _render_structured(ns: str, suite: str, message: str, groups, components) -> list[str]:
+def _group_structs(cpp: str, message: str) -> list:
+	"""(struct, counter, delimiter, nested component first tags) for top-level groups."""
+	result = []
+	for struct, counter in _GROUP_RE.findall(cpp):
+		body = re.search(rf"bool {message}::{struct}::decode\(.*?\n\}}", cpp, re.S)
+		if not body:
+			continue
+		delim = re.search(r"consumed && tag == field_id::(\w+)", body.group(0))
+		if not delim:
+			continue
+		nested = re.findall(r"case field_id::(\w+):\s*p = tag_start;\s*if \(!m_\w+\.decode\(p, end, field_id::", body.group(0))
+		ngroups = []
+		for nc in re.findall(r"case field_id::(\w+): \{\s*const std::size_t count", body.group(0)):
+			nd = re.search(rf"bool {message}::{struct}::{nc}::decode\(.*?consumed && tag == field_id::(\w+)", cpp, re.S)
+			if nd:
+				ngroups.append((nc, nd.group(1)))
+		if all(r[0] != struct for r in result):
+			result.append((struct, counter, delim.group(1), list(dict.fromkeys(nested)), ngroups))
+	return result
+
+
+def _render_structured(ns: str, suite: str, message: str, groups, components, structs=()) -> list[str]:
 	lines = []
+	for struct, counter, delim, nested, ngroups in structs:
+		for nc, nd in ngroups:
+			pre = (f"std::to_string({ns}::field_id::{counter}) + \"=1\\x01\" + "
+				   f"std::to_string({ns}::field_id::{delim}) + \"=1\\x01\" + "
+				   f"std::to_string({ns}::field_id::{nc}) + ")
+			ent = f"std::to_string({ns}::field_id::{nd}) + \"=1\\x01\""
+			lines += [
+				f"TEST({suite}, NestedGroup_{struct}_{nc}) {{",
+				f"    {ns}::messages::{message} msg;",
+				f"    const std::string raw = {pre}\"=2\\x01\" +",
+				f"        {ent} + {ent};",
+				"    (void)msg.setString(std::string_view(raw));",
+				"    (void)msg.checkRequired();",
+				"    falconfix::FastBuffer out;",
+				"    (void)msg.toString(out);",
+				"}",
+				"",
+				f"TEST({suite}, NestedGroupRejectsBad_{struct}_{nc}) {{",
+				f"    {ns}::messages::{message} msg;",
+				f"    const std::string raw = {pre}\"=1\\x01\" + \"99999=1\\x01\";",
+				"    (void)msg.setString(std::string_view(raw));",
+				"}",
+				"",
+			]
+		lines += [
+			f"TEST({suite}, GroupEntryApi_{struct}) {{",
+			f"    {ns}::messages::{message} msg;",
+			f"    auto &entry = msg.getRef{counter}Group().emplace_back();",
+			"    entry.reset();",
+			"    (void)entry.checkRequired();",
+			*[l for nc, _ in ngroups for l in (
+				f"    auto &nested_{nc} = entry.getRef{nc}Group().emplace_back();",
+				f"    nested_{nc}.reset();",
+				f"    (void)nested_{nc}.checkRequired();",
+				"    (void)entry.checkRequired();")],
+			"    (void)msg.checkRequired();",
+			f"    EXPECT_EQ(msg.getRef{counter}Group().size(), 1u);",
+			"}",
+			"",
+		]
+		for tag in nested:
+			lines += [
+				f"TEST({suite}, GroupNestedComponent_{struct}_{tag}) {{",
+				f"    {ns}::messages::{message} msg;",
+				f"    const std::string raw = std::to_string({ns}::field_id::{counter}) + \"=1\\x01\" +",
+				f"        std::to_string({ns}::field_id::{delim}) + \"=1\\x01\" + std::to_string({ns}::field_id::{tag}) + \"=1\\x01\";",
+				"    (void)msg.setString(std::string_view(raw));",
+				"    falconfix::FastBuffer out;",
+				"    (void)msg.toString(out);",
+				"}",
+				"",
+			]
 	for counter, delim in groups:
 		lines += [
 			f"TEST({suite}, ParsesAndEncodesGroup_{counter}) {{",
@@ -82,11 +155,26 @@ def _render_structured(ns: str, suite: str, message: str, groups, components) ->
 			"    (void)msg.toString(out);",
 			"}",
 			"",
+			f"TEST({suite}, ComponentDecodesAndContinues_{tag}) {{",
+			f"    {ns}::messages::{message} msg;",
+			f"    const std::string raw = std::to_string({ns}::field_id::{tag}) + \"=0\\x01\";",
+			"    (void)msg.setString(std::string_view(raw));",
+			"    (void)msg.checkRequired();",
+			"    falconfix::FastBuffer out;",
+			"    (void)msg.toString(out);",
+			"}",
+			"",
+			f"TEST({suite}, ComponentDecodeFailureIsReported_{tag}) {{",
+			f"    {ns}::messages::{message} msg;",
+			f"    const std::string raw = std::to_string({ns}::field_id::{tag}) + \"=0\\x01\" + \"x=1\\x01\";",
+			"    (void)msg.setString(std::string_view(raw));",
+			"}",
+			"",
 		]
 	return lines
 
 
-def _render(version: str, message: str, unexpected: list[str], required_empty: bool, groups=(), components=()) -> str:
+def _render(version: str, message: str, unexpected: list[str], required_empty: bool, groups=(), components=(), structs=()) -> str:
 	ns = _ns(version)
 	suite = f"{version.replace('.', '_')}_{message}MessageParseTest"
 	lines = [
@@ -157,7 +245,7 @@ def _render(version: str, message: str, unexpected: list[str], required_empty: b
 		"}",
 		"",
 	]
-	lines += _render_structured(ns, suite, message, groups, components)
+	lines += _render_structured(ns, suite, message, groups, components, structs)
 	return "\n".join(lines)
 
 
@@ -171,7 +259,7 @@ def generate(version: str, message: str) -> Path:
 	hdr = REPO_ROOT / "src" / "engine" / "include" / version / "messages" / f"{message}.h"
 	matches = _REQUIRED_RE.findall(hdr.read_text(encoding="utf-8"))
 	required_empty = bool(matches) and matches[-1].strip() in ("0ULL", "0", "0ull")
-	content = _render(version, message, unexpected, required_empty, _group_delims(cpp, message), _components(cpp))
+	content = _render(version, message, unexpected, required_empty, _group_delims(cpp, message), _components(cpp), _group_structs(cpp, message))
 	if not out.exists() or out.read_text(encoding="utf-8") != content:
 		out.write_text(content, encoding="utf-8")
 		print(f"[ok] {out}")
