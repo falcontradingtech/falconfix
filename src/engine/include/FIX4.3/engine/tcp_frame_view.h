@@ -88,151 +88,151 @@ inline FFStatus readFrameValue(const char *&p, const char *end, const char *&beg
 }
 
 inline FFStatus parseTCPFrame(const char *data,
-							  std::size_t size,
-							  TCPFrameView &out) noexcept {
-	out = {};
+                              std::size_t size,
+                              TCPFrameView &out) noexcept {
+    out = {};
 
-	if (!data) [[unlikely]] {
-		return FF_FIX_PARSE_ERR(INVALID_LENGTH, 0);
-	}
+    if (!data) [[unlikely]] {
+        return FF_FIX_PARSE_ERR(INVALID_LENGTH, 0);
+    }
 
-	if (size < 20) [[unlikely]] {
-		return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
-	}
+    if (size < 20) [[unlikely]] {
+        return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
+    }
 
-	const char *p = data;
-	const char *end = data + size;
+    const char *p = data;
+    const char *end = data + size;
 
-	out.begin = data;
+    out.begin = data;
 
-	int32_t tag = 0;
-	const char *valueBegin = nullptr;
-	const char *valueEnd = nullptr;
+    int32_t tag = 0;
+    const char *valueBegin = nullptr;
+    const char *valueEnd = nullptr;
 
-	FFStatus rc = readFrameTag(p, end, tag);
-	if (!rc.ok()) [[unlikely]] {
-		return rc.code == falconfix::errors::code::fix::parse::MALFORMED_TAG ? rc : FF_SOCKET_ERR(BUFFER_UNDERFLOW);
-	}
+    FFStatus rc = readFrameTag(p, end, tag);
+    if (!rc.ok()) [[unlikely]] {
+        return rc.code == falconfix::errors::code::fix::parse::MALFORMED_TAG ? rc : FF_SOCKET_ERR(BUFFER_UNDERFLOW);
+    }
 
-	if (tag != fix43::field_id::BeginString) [[unlikely]] {
-		return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::BeginString);
-	}
+    if (tag != fix43::field_id::BeginString) [[unlikely]] {
+        return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::BeginString);
+    }
 
-	rc = readFrameValue(p, end, valueBegin, valueEnd, tag);
-	if (!rc.ok()) [[unlikely]] return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
+    rc = readFrameValue(p, end, valueBegin, valueEnd, tag);
+    if (!rc.ok()) [[unlikely]] return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
 
-	out.beginString = {valueBegin, static_cast<std::size_t>(valueEnd - valueBegin)};
+    out.beginString = {valueBegin, static_cast<std::size_t>(valueEnd - valueBegin)};
 
-	rc = readFrameTag(p, end, tag);
-	if (!rc.ok()) [[unlikely]] {
-		return rc.code == falconfix::errors::code::fix::parse::MALFORMED_TAG ? rc : FF_SOCKET_ERR(BUFFER_UNDERFLOW);
-	}
+    rc = readFrameTag(p, end, tag);
+    if (!rc.ok()) [[unlikely]] {
+        return rc.code == falconfix::errors::code::fix::parse::MALFORMED_TAG ? rc : FF_SOCKET_ERR(BUFFER_UNDERFLOW);
+    }
 
-	if (tag != fix43::field_id::BodyLength) [[unlikely]] {
-		return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::BodyLength);
-	}
+    if (tag != fix43::field_id::BodyLength) [[unlikely]] {
+        return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::BodyLength);
+    }
 
-	rc = readFrameValue(p, end, valueBegin, valueEnd, tag);
-	if (!rc.ok()) [[unlikely]] return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
+    rc = readFrameValue(p, end, valueBegin, valueEnd, tag);
+    if (!rc.ok()) [[unlikely]] return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
 
-	out.bodyLength = falconfix::atoi(valueBegin, valueEnd);
-	if (out.bodyLength <= 0) [[unlikely]] {
-		return FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, fix43::field_id::BodyLength);
-	}
+    out.bodyLength = falconfix::atoi(valueBegin, valueEnd);
+    if (out.bodyLength <= 0) [[unlikely]] {
+        return FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, fix43::field_id::BodyLength);
+    }
 
-	out.bodyBegin = p;
-	out.bodyEnd = p + out.bodyLength;
+    out.bodyBegin = p;
+    out.bodyEnd = p + out.bodyLength;
 
-	if (out.bodyEnd > end) [[unlikely]] {
-		return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
-	}
+    if (out.bodyEnd > end) [[unlikely]] {
+        return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
+    }
 
-	rc = readFrameTag(p, out.bodyEnd, tag);
-	if (!rc.ok()) [[unlikely]] return rc;
+    rc = readFrameTag(p, out.bodyEnd, tag);
+    if (!rc.ok()) [[unlikely]] return rc;
 
-	if (tag != fix43::field_id::MsgType) [[unlikely]] {
-		return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::MsgType);
-	}
+    if (tag != fix43::field_id::MsgType) [[unlikely]] {
+        return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::MsgType);
+    }
 
-	rc = readFrameValue(p, out.bodyEnd, valueBegin, valueEnd, tag);
-	if (!rc.ok()) [[unlikely]] return rc;
+    rc = readFrameValue(p, out.bodyEnd, valueBegin, valueEnd, tag);
+    if (!rc.ok()) [[unlikely]] return rc;
 
-	out.msgType = {valueBegin, static_cast<std::size_t>(valueEnd - valueBegin)};
+    out.msgType = {valueBegin, static_cast<std::size_t>(valueEnd - valueBegin)};
 
-	(void)fix43::enums::parse_MsgType(valueBegin, valueEnd, out.msgTypeEnum);
+    (void)fix43::enums::parse_MsgType(valueBegin, valueEnd, out.msgTypeEnum);
 
-	while (p < out.bodyEnd) {
-		rc = readFrameTag(p, out.bodyEnd, tag);
-		if (!rc.ok()) [[unlikely]] return rc;
+    while (p < out.bodyEnd) {
+        rc = readFrameTag(p, out.bodyEnd, tag);
+        if (!rc.ok()) [[unlikely]] return rc;
 
-		rc = readFrameValue(p, out.bodyEnd, valueBegin, valueEnd, tag);
-		if (!rc.ok()) [[unlikely]] return rc;
+        rc = readFrameValue(p, out.bodyEnd, valueBegin, valueEnd, tag);
+        if (!rc.ok()) [[unlikely]] return rc;
 
-		switch (tag) {
-		case fix43::field_id::SenderCompID:
-			out.senderCompID = {valueBegin, static_cast<std::size_t>(valueEnd - valueBegin)};
-			break;
+        switch (tag) {
+        case fix43::field_id::SenderCompID:
+            out.senderCompID = {valueBegin, static_cast<std::size_t>(valueEnd - valueBegin)};
+            break;
 
-		case fix43::field_id::TargetCompID:
-			out.targetCompID = {valueBegin, static_cast<std::size_t>(valueEnd - valueBegin)};
-			break;
+        case fix43::field_id::TargetCompID:
+            out.targetCompID = {valueBegin, static_cast<std::size_t>(valueEnd - valueBegin)};
+            break;
 
-		case fix43::field_id::MsgSeqNum:
-			out.msgSeqNum = falconfix::atoi(valueBegin, valueEnd);
-			break;
+        case fix43::field_id::MsgSeqNum:
+            out.msgSeqNum = falconfix::atoi(valueBegin, valueEnd);
+            break;
 
-		case fix43::field_id::SendingTime:
-			out.sendingTimeMs = fix43::parser::parse_timestamp64(valueBegin, valueEnd);
-			if (out.sendingTimeMs <= 0) [[unlikely]] {
-				return FF_FIX_PARSE_ERR(DECODE_FAILED, fix43::field_id::SendingTime);
-			}
-			break;
+        case fix43::field_id::SendingTime:
+            out.sendingTimeMs = fix43::parser::parse_timestamp64(valueBegin, valueEnd);
+            if (out.sendingTimeMs <= 0) [[unlikely]] {
+                return FF_FIX_PARSE_ERR(DECODE_FAILED, fix43::field_id::SendingTime);
+            }
+            break;
 
-		case fix43::field_id::PossDupFlag:
-			out.possDup = valueBegin < valueEnd && *valueBegin == 'Y';
-			break;
+        case fix43::field_id::PossDupFlag:
+            out.possDup = valueBegin < valueEnd && *valueBegin == 'Y';
+            break;
 
-		case fix43::field_id::PossResend:
-			out.possResend = valueBegin < valueEnd && *valueBegin == 'Y';
-			break;
+        case fix43::field_id::PossResend:
+            out.possResend = valueBegin < valueEnd && *valueBegin == 'Y';
+            break;
 
-		default:
-			break;
-		}
-	}
+        default:
+            break;
+        }
+    }
 
-	if (out.senderCompID.empty()) [[unlikely]] {
-		return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::SenderCompID);
-	}
+    if (out.senderCompID.empty()) [[unlikely]] {
+        return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::SenderCompID);
+    }
 
-	if (out.targetCompID.empty()) [[unlikely]] {
-		return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::TargetCompID);
-	}
+    if (out.targetCompID.empty()) [[unlikely]] {
+        return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::TargetCompID);
+    }
 
-	if (out.msgSeqNum <= 0) [[unlikely]] {
-		return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::MsgSeqNum);
-	}
+    if (out.msgSeqNum <= 0) [[unlikely]] {
+        return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, fix43::field_id::MsgSeqNum);
+    }
 
-	p = out.bodyEnd;
+    p = out.bodyEnd;
 
-	rc = readFrameTag(p, end, tag);
-	if (!rc.ok()) [[unlikely]] {
-		return rc.code == falconfix::errors::code::fix::parse::MALFORMED_TAG ? rc : FF_SOCKET_ERR(BUFFER_UNDERFLOW);
-	}
+    rc = readFrameTag(p, end, tag);
+    if (!rc.ok()) [[unlikely]] {
+        return rc.code == falconfix::errors::code::fix::parse::MALFORMED_TAG ? rc : FF_SOCKET_ERR(BUFFER_UNDERFLOW);
+    }
 
-	if (tag != fix43::field_id::CheckSum) [[unlikely]] {
-		return FF_FIX_PARSE_ERR(INVALID_CHECKSUM, fix43::field_id::CheckSum);
-	}
+    if (tag != fix43::field_id::CheckSum) [[unlikely]] {
+        return FF_FIX_PARSE_ERR(INVALID_CHECKSUM, fix43::field_id::CheckSum);
+    }
 
-	rc = readFrameValue(p, end, valueBegin, valueEnd, tag);
-	if (!rc.ok()) [[unlikely]] return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
+    rc = readFrameValue(p, end, valueBegin, valueEnd, tag);
+    if (!rc.ok()) [[unlikely]] return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
 
-	if ((valueEnd - valueBegin) != 3) [[unlikely]] {
-		return FF_FIX_PARSE_ERR(INVALID_CHECKSUM, fix43::field_id::CheckSum);
-	}
+    if ((valueEnd - valueBegin) != 3) [[unlikely]] {
+        return FF_FIX_PARSE_ERR(INVALID_CHECKSUM, fix43::field_id::CheckSum);
+    }
 
-	out.end = p;
-	return FF_OK();
+    out.end = p;
+    return FF_OK();
 }
 
 } // namespace fix43::engine

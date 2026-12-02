@@ -25,103 +25,103 @@
 namespace fix43::messages {
 
 class OrderStatusRequest {
-	static constexpr std::size_t P_OrderID                      = 0;
-	static constexpr std::size_t P_ClOrdID                      = 1;
-	static constexpr std::size_t P_SecondaryClOrdID             = 2;
-	static constexpr std::size_t P_ClOrdLinkID                  = 3;
-	static constexpr std::size_t P_Account                      = 4;
-	static constexpr std::size_t P_Side                         = 5;
+    static constexpr std::size_t P_OrderID                      = 0;
+    static constexpr std::size_t P_ClOrdID                      = 1;
+    static constexpr std::size_t P_SecondaryClOrdID             = 2;
+    static constexpr std::size_t P_ClOrdLinkID                  = 3;
+    static constexpr std::size_t P_Account                      = 4;
+    static constexpr std::size_t P_Side                         = 5;
 
-	static constexpr uint64_t REQUIRED =
-		(1ULL << 1) |
-		(1ULL << 5);
-	static constexpr std::size_t MAX_ENCODE_SIZE = 186;
+    static constexpr uint64_t REQUIRED =
+        (1ULL << 1) |
+        (1ULL << 5);
+    static constexpr std::size_t MAX_ENCODE_SIZE = 186;
 
-	Header m_Header{};
-	Trailer m_Trailer{};
+    Header m_Header{};
+    Trailer m_Trailer{};
 
-	types::STRING<32> m_OrderID{fields::OrderID_NULL};
-	types::STRING<32> m_ClOrdID{fields::ClOrdID_NULL};
-	types::STRING<32> m_SecondaryClOrdID{fields::SecondaryClOrdID_NULL};
-	types::STRING<32> m_ClOrdLinkID{fields::ClOrdLinkID_NULL};
-	components::Parties m_Parties{};
-	types::STRING<32> m_Account{fields::Account_NULL};
-	components::Instrument m_Instrument{};
-	types::CHAR m_Side{fields::NULL_CHAR};
+    types::STRING<32> m_OrderID{fields::OrderID_NULL};
+    types::STRING<32> m_ClOrdID{fields::ClOrdID_NULL};
+    types::STRING<32> m_SecondaryClOrdID{fields::SecondaryClOrdID_NULL};
+    types::STRING<32> m_ClOrdLinkID{fields::ClOrdLinkID_NULL};
+    components::Parties m_Parties{};
+    types::STRING<32> m_Account{fields::Account_NULL};
+    components::Instrument m_Instrument{};
+    types::CHAR m_Side{fields::NULL_CHAR};
 
-	uint64_t m_presence{0};
+    uint64_t m_presence{0};
 
 public:
-	using Protocol = fix43::Protocol;
-	static constexpr falconfix::ProtocolVersion PROTOCOL = Protocol::VERSION;
-	static constexpr std::string_view MSGTYPE = "H";
-	static constexpr bool IS_ADMIN = false;
+    using Protocol = fix43::Protocol;
+    static constexpr falconfix::ProtocolVersion PROTOCOL = Protocol::VERSION;
+    static constexpr std::string_view MSGTYPE = "H";
+    static constexpr bool IS_ADMIN = false;
 
-	// lifecycle
-	void reset() noexcept;
+    // lifecycle
+    void reset() noexcept;
 
-	// validation
-	bool checkRequired() const noexcept;
+    // validation
+    bool checkRequired() const noexcept;
 
-	// decode
-	FFStatus setString(const char *&p, const char *end) noexcept;
-	FFStatus setString(std::string_view sv) noexcept {
-		const char *p = sv.data();
-		const char *end = p + sv.size();
-		return setString(p, end);
-	}
+    // decode
+    FFStatus setString(const char *&p, const char *end) noexcept;
+    FFStatus setString(std::string_view sv) noexcept {
+        const char *p = sv.data();
+        const char *end = p + sv.size();
+        return setString(p, end);
+    }
 
-	// encode
-	FFStatus toString(falconfix::FastBuffer &out, bool includeMilliseconds = true) const noexcept;
-	bool setField(int32_t tag, const char *begin, const char *end) noexcept;
-	bool setField(int32_t tag, std::string_view value) noexcept { return setField(tag, value.data(), value.data() + value.size()); }
-	std::size_t compute_buffer_size() const noexcept {
-		std::size_t total = MAX_ENCODE_SIZE
-			+ m_Header.compute_buffer_size()
-			+ m_Trailer.compute_buffer_size();
-		total += m_Parties.compute_buffer_size();
-		total += m_Instrument.compute_buffer_size();
-		return total;
-	}
+    // encode
+    FFStatus toString(falconfix::FastBuffer &out, bool includeMilliseconds = true) const noexcept;
+    bool setField(int32_t tag, const char *begin, const char *end) noexcept;
+    bool setField(int32_t tag, std::string_view value) noexcept { return setField(tag, value.data(), value.data() + value.size()); }
+    std::size_t compute_buffer_size() const noexcept {
+        std::size_t total = MAX_ENCODE_SIZE
+            + m_Header.compute_buffer_size()
+            + m_Trailer.compute_buffer_size();
+        total += m_Parties.compute_buffer_size();
+        total += m_Instrument.compute_buffer_size();
+        return total;
+    }
 
-	// accessors
-	Header &getRefHeader() noexcept { return m_Header; }
-	const Header &getRefHeader() const noexcept { return m_Header; }
-	Trailer &getRefTrailer() noexcept { return m_Trailer; }
-	const Trailer &getRefTrailer() const noexcept { return m_Trailer; }
+    // accessors
+    Header &getRefHeader() noexcept { return m_Header; }
+    const Header &getRefHeader() const noexcept { return m_Header; }
+    Trailer &getRefTrailer() noexcept { return m_Trailer; }
+    const Trailer &getRefTrailer() const noexcept { return m_Trailer; }
 
-	const types::STRING<32> &getOrderID() const noexcept { return m_OrderID; }
-	const types::STRING<32> &getClOrdID() const noexcept { return m_ClOrdID; }
-	const types::STRING<32> &getSecondaryClOrdID() const noexcept { return m_SecondaryClOrdID; }
-	const types::STRING<32> &getClOrdLinkID() const noexcept { return m_ClOrdLinkID; }
-	components::Parties &getRefParties() noexcept { return m_Parties; }
-	const components::Parties &getRefParties() const noexcept { return m_Parties; }
-	const types::STRING<32> &getAccount() const noexcept { return m_Account; }
-	components::Instrument &getRefInstrument() noexcept { return m_Instrument; }
-	const components::Instrument &getRefInstrument() const noexcept { return m_Instrument; }
-	const types::CHAR &getSide() const noexcept { return m_Side; }
+    const types::STRING<32> &getOrderID() const noexcept { return m_OrderID; }
+    const types::STRING<32> &getClOrdID() const noexcept { return m_ClOrdID; }
+    const types::STRING<32> &getSecondaryClOrdID() const noexcept { return m_SecondaryClOrdID; }
+    const types::STRING<32> &getClOrdLinkID() const noexcept { return m_ClOrdLinkID; }
+    components::Parties &getRefParties() noexcept { return m_Parties; }
+    const components::Parties &getRefParties() const noexcept { return m_Parties; }
+    const types::STRING<32> &getAccount() const noexcept { return m_Account; }
+    components::Instrument &getRefInstrument() noexcept { return m_Instrument; }
+    const components::Instrument &getRefInstrument() const noexcept { return m_Instrument; }
+    const types::CHAR &getSide() const noexcept { return m_Side; }
 
-	// mutators
-	void setOrderID(const types::STRING<32> &v) noexcept { m_OrderID = v; m_presence |= (1ULL << P_OrderID); }
-	void setClOrdID(const types::STRING<32> &v) noexcept { m_ClOrdID = v; m_presence |= (1ULL << P_ClOrdID); }
-	void setSecondaryClOrdID(const types::STRING<32> &v) noexcept { m_SecondaryClOrdID = v; m_presence |= (1ULL << P_SecondaryClOrdID); }
-	void setClOrdLinkID(const types::STRING<32> &v) noexcept { m_ClOrdLinkID = v; m_presence |= (1ULL << P_ClOrdLinkID); }
-	void setAccount(const types::STRING<32> &v) noexcept { m_Account = v; m_presence |= (1ULL << P_Account); }
-	void setSide(types::CHAR v) noexcept { m_Side = v; m_presence |= (1ULL << P_Side); }
+    // mutators
+    void setOrderID(const types::STRING<32> &v) noexcept { m_OrderID = v; m_presence |= (1ULL << P_OrderID); }
+    void setClOrdID(const types::STRING<32> &v) noexcept { m_ClOrdID = v; m_presence |= (1ULL << P_ClOrdID); }
+    void setSecondaryClOrdID(const types::STRING<32> &v) noexcept { m_SecondaryClOrdID = v; m_presence |= (1ULL << P_SecondaryClOrdID); }
+    void setClOrdLinkID(const types::STRING<32> &v) noexcept { m_ClOrdLinkID = v; m_presence |= (1ULL << P_ClOrdLinkID); }
+    void setAccount(const types::STRING<32> &v) noexcept { m_Account = v; m_presence |= (1ULL << P_Account); }
+    void setSide(types::CHAR v) noexcept { m_Side = v; m_presence |= (1ULL << P_Side); }
 
-	// presence
-	bool hasAnySet() const noexcept {
-		if (m_presence != 0) { return true; }
-		if (m_Parties.hasAnySet()) { return true; }
-		if (m_Instrument.hasAnySet()) { return true; }
-		return false;
-	}
-	bool hasOrderID() const noexcept { return (m_presence & (1ULL << P_OrderID)) != 0; }
-	bool hasClOrdID() const noexcept { return (m_presence & (1ULL << P_ClOrdID)) != 0; }
-	bool hasSecondaryClOrdID() const noexcept { return (m_presence & (1ULL << P_SecondaryClOrdID)) != 0; }
-	bool hasClOrdLinkID() const noexcept { return (m_presence & (1ULL << P_ClOrdLinkID)) != 0; }
-	bool hasAccount() const noexcept { return (m_presence & (1ULL << P_Account)) != 0; }
-	bool hasSide() const noexcept { return (m_presence & (1ULL << P_Side)) != 0; }
+    // presence
+    bool hasAnySet() const noexcept {
+        if (m_presence != 0) { return true; }
+        if (m_Parties.hasAnySet()) { return true; }
+        if (m_Instrument.hasAnySet()) { return true; }
+        return false;
+    }
+    bool hasOrderID() const noexcept { return (m_presence & (1ULL << P_OrderID)) != 0; }
+    bool hasClOrdID() const noexcept { return (m_presence & (1ULL << P_ClOrdID)) != 0; }
+    bool hasSecondaryClOrdID() const noexcept { return (m_presence & (1ULL << P_SecondaryClOrdID)) != 0; }
+    bool hasClOrdLinkID() const noexcept { return (m_presence & (1ULL << P_ClOrdLinkID)) != 0; }
+    bool hasAccount() const noexcept { return (m_presence & (1ULL << P_Account)) != 0; }
+    bool hasSide() const noexcept { return (m_presence & (1ULL << P_Side)) != 0; }
 };
 
 } // namespace fix43::messages

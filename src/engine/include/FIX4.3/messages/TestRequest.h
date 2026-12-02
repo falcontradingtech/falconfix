@@ -22,66 +22,66 @@
 namespace fix43::messages {
 
 class TestRequest {
-	static constexpr std::size_t P_TestReqID                    = 0;
+    static constexpr std::size_t P_TestReqID                    = 0;
 
-	static constexpr uint64_t REQUIRED = (1ULL << 0);
-	static constexpr std::size_t MAX_ENCODE_SIZE = 37;
+    static constexpr uint64_t REQUIRED = (1ULL << 0);
+    static constexpr std::size_t MAX_ENCODE_SIZE = 37;
 
-	Header m_Header{};
-	Trailer m_Trailer{};
+    Header m_Header{};
+    Trailer m_Trailer{};
 
-	types::STRING<32> m_TestReqID{fields::TestReqID_NULL};
+    types::STRING<32> m_TestReqID{fields::TestReqID_NULL};
 
-	uint64_t m_presence{0};
+    uint64_t m_presence{0};
 
 public:
-	using Protocol = fix43::Protocol;
-	static constexpr falconfix::ProtocolVersion PROTOCOL = Protocol::VERSION;
-	static constexpr std::string_view MSGTYPE = "1";
-	static constexpr bool IS_ADMIN = true;
+    using Protocol = fix43::Protocol;
+    static constexpr falconfix::ProtocolVersion PROTOCOL = Protocol::VERSION;
+    static constexpr std::string_view MSGTYPE = "1";
+    static constexpr bool IS_ADMIN = true;
 
-	// lifecycle
-	void reset() noexcept;
+    // lifecycle
+    void reset() noexcept;
 
-	// validation
-	bool checkRequired() const noexcept;
+    // validation
+    bool checkRequired() const noexcept;
 
-	// decode
-	FFStatus setString(const char *&p, const char *end) noexcept;
-	FFStatus setString(std::string_view sv) noexcept {
-		const char *p = sv.data();
-		const char *end = p + sv.size();
-		return setString(p, end);
-	}
+    // decode
+    FFStatus setString(const char *&p, const char *end) noexcept;
+    FFStatus setString(std::string_view sv) noexcept {
+        const char *p = sv.data();
+        const char *end = p + sv.size();
+        return setString(p, end);
+    }
 
-	// encode
-	FFStatus toString(falconfix::FastBuffer &out, bool includeMilliseconds = true) const noexcept;
-	bool setField(int32_t tag, const char *begin, const char *end) noexcept;
-	bool setField(int32_t tag, std::string_view value) noexcept { return setField(tag, value.data(), value.data() + value.size()); }
-	std::size_t compute_buffer_size() const noexcept {
-		std::size_t total = MAX_ENCODE_SIZE
-			+ m_Header.compute_buffer_size()
-			+ m_Trailer.compute_buffer_size();
-		return total;
-	}
+    // encode
+    FFStatus toString(falconfix::FastBuffer &out, bool includeMilliseconds = true) const noexcept;
+    bool setField(int32_t tag, const char *begin, const char *end) noexcept;
+    bool setField(int32_t tag, std::string_view value) noexcept { return setField(tag, value.data(), value.data() + value.size()); }
+    std::size_t compute_buffer_size() const noexcept {
+        std::size_t total = MAX_ENCODE_SIZE
+            + m_Header.compute_buffer_size()
+            + m_Trailer.compute_buffer_size();
+        return total;
+    }
 
-	// accessors
-	Header &getRefHeader() noexcept { return m_Header; }
-	const Header &getRefHeader() const noexcept { return m_Header; }
-	Trailer &getRefTrailer() noexcept { return m_Trailer; }
-	const Trailer &getRefTrailer() const noexcept { return m_Trailer; }
+    // accessors
+    Header &getRefHeader() noexcept { return m_Header; }
+    const Header &getRefHeader() const noexcept { return m_Header; }
+    Trailer &getRefTrailer() noexcept { return m_Trailer; }
+    const Trailer &getRefTrailer() const noexcept { return m_Trailer; }
 
-	const types::STRING<32> &getTestReqID() const noexcept { return m_TestReqID; }
+    const types::STRING<32> &getTestReqID() const noexcept { return m_TestReqID; }
 
-	// mutators
-	void setTestReqID(const types::STRING<32> &v) noexcept { m_TestReqID = v; m_presence |= (1ULL << P_TestReqID); }
+    // mutators
+    void setTestReqID(const types::STRING<32> &v) noexcept { m_TestReqID = v; m_presence |= (1ULL << P_TestReqID); }
 
-	// presence
-	bool hasAnySet() const noexcept {
-		if (m_presence != 0) { return true; }
-		return false;
-	}
-	bool hasTestReqID() const noexcept { return (m_presence & (1ULL << P_TestReqID)) != 0; }
+    // presence
+    bool hasAnySet() const noexcept {
+        if (m_presence != 0) { return true; }
+        return false;
+    }
+    bool hasTestReqID() const noexcept { return (m_presence & (1ULL << P_TestReqID)) != 0; }
 };
 
 } // namespace fix43::messages

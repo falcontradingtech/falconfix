@@ -23,60 +23,60 @@ namespace fix43::messages {
 
 class XMLnonFIX {
 
-	static constexpr uint64_t REQUIRED = 0ULL;
-	static constexpr std::size_t MAX_ENCODE_SIZE = 32;
+    static constexpr uint64_t REQUIRED = 0ULL;
+    static constexpr std::size_t MAX_ENCODE_SIZE = 32;
 
-	Header m_Header{};
-	Trailer m_Trailer{};
+    Header m_Header{};
+    Trailer m_Trailer{};
 
 
-	uint64_t m_presence{0};
+    uint64_t m_presence{0};
 
 public:
-	using Protocol = fix43::Protocol;
-	static constexpr falconfix::ProtocolVersion PROTOCOL = Protocol::VERSION;
-	static constexpr std::string_view MSGTYPE = "n";
-	static constexpr bool IS_ADMIN = true;
+    using Protocol = fix43::Protocol;
+    static constexpr falconfix::ProtocolVersion PROTOCOL = Protocol::VERSION;
+    static constexpr std::string_view MSGTYPE = "n";
+    static constexpr bool IS_ADMIN = true;
 
-	// lifecycle
-	void reset() noexcept;
+    // lifecycle
+    void reset() noexcept;
 
-	// validation
-	bool checkRequired() const noexcept;
+    // validation
+    bool checkRequired() const noexcept;
 
-	// decode
-	FFStatus setString(const char *&p, const char *end) noexcept;
-	FFStatus setString(std::string_view sv) noexcept {
-		const char *p = sv.data();
-		const char *end = p + sv.size();
-		return setString(p, end);
-	}
+    // decode
+    FFStatus setString(const char *&p, const char *end) noexcept;
+    FFStatus setString(std::string_view sv) noexcept {
+        const char *p = sv.data();
+        const char *end = p + sv.size();
+        return setString(p, end);
+    }
 
-	// encode
-	FFStatus toString(falconfix::FastBuffer &out, bool includeMilliseconds = true) const noexcept;
-	bool setField(int32_t tag, const char *begin, const char *end) noexcept;
-	bool setField(int32_t tag, std::string_view value) noexcept { return setField(tag, value.data(), value.data() + value.size()); }
-	std::size_t compute_buffer_size() const noexcept {
-		std::size_t total = MAX_ENCODE_SIZE
-			+ m_Header.compute_buffer_size()
-			+ m_Trailer.compute_buffer_size();
-		return total;
-	}
+    // encode
+    FFStatus toString(falconfix::FastBuffer &out, bool includeMilliseconds = true) const noexcept;
+    bool setField(int32_t tag, const char *begin, const char *end) noexcept;
+    bool setField(int32_t tag, std::string_view value) noexcept { return setField(tag, value.data(), value.data() + value.size()); }
+    std::size_t compute_buffer_size() const noexcept {
+        std::size_t total = MAX_ENCODE_SIZE
+            + m_Header.compute_buffer_size()
+            + m_Trailer.compute_buffer_size();
+        return total;
+    }
 
-	// accessors
-	Header &getRefHeader() noexcept { return m_Header; }
-	const Header &getRefHeader() const noexcept { return m_Header; }
-	Trailer &getRefTrailer() noexcept { return m_Trailer; }
-	const Trailer &getRefTrailer() const noexcept { return m_Trailer; }
+    // accessors
+    Header &getRefHeader() noexcept { return m_Header; }
+    const Header &getRefHeader() const noexcept { return m_Header; }
+    Trailer &getRefTrailer() noexcept { return m_Trailer; }
+    const Trailer &getRefTrailer() const noexcept { return m_Trailer; }
 
 
-	// mutators
+    // mutators
 
-	// presence
-	bool hasAnySet() const noexcept {
-		if (m_presence != 0) { return true; }
-		return false;
-	}
+    // presence
+    bool hasAnySet() const noexcept {
+        if (m_presence != 0) { return true; }
+        return false;
+    }
 };
 
 } // namespace fix43::messages

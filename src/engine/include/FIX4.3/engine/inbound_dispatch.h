@@ -24,8 +24,8 @@ using MessageHandler = FFStatus (Session::*)(const Msg &) noexcept;
 
 template<typename Msg>
 inline FFStatus dispatchTyped(falconfix::FIXApplication &app,
-							  const falconfix::SessionID &sid,
-							  const TCPFrameView &frame) noexcept {
+                              const falconfix::SessionID &sid,
+                              const TCPFrameView &frame) noexcept {
 	Msg msg;
 
 	const char *p = frame.begin;
@@ -50,10 +50,10 @@ inline FFStatus dispatchTyped(falconfix::FIXApplication &app,
 
 template<typename SessionT, typename Msg>
 inline FFStatus dispatchTypedSession(SessionT &session,
-								   FFStatus (SessionT::*handler)(const Msg &) noexcept,
-								   falconfix::FIXApplication &app,
-								   const falconfix::SessionID &sid,
-								   const TCPFrameView &frame) noexcept {
+                                   FFStatus (SessionT::*handler)(const Msg &) noexcept,
+                                   falconfix::FIXApplication &app,
+                                   const falconfix::SessionID &sid,
+                                   const TCPFrameView &frame) noexcept {
 	Msg msg;
 
 	const char *p = frame.begin;
@@ -79,9 +79,9 @@ inline FFStatus dispatchTypedSession(SessionT &session,
 
 template<typename SessionT>
 inline FFStatus dispatchInbound(SessionT &session,
-							   falconfix::FIXApplication &app,
-							   const falconfix::SessionID &sid,
-							   const TCPFrameView &frame) noexcept {
+                               falconfix::FIXApplication &app,
+                               const falconfix::SessionID &sid,
+                               const TCPFrameView &frame) noexcept {
 	using namespace fix43::enums;
 	using namespace fix43::messages;
 

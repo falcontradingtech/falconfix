@@ -14,18 +14,18 @@
 // DECLARE_FIELD
 // ----------------------------------------------------------------------------- 
 #ifndef DECLARE_FIELD
-	#define DECLARE_FIELD(type, name, init) type name = init;
-	#define DECLARE_STATIC_FIELD(type, name, init) static inline constexpr type name = init;
+    #define DECLARE_FIELD(type, name, init) type name = init;
+    #define DECLARE_STATIC_FIELD(type, name, init) static inline constexpr type name = init;
 #endif
 
 // ----------------------------------------------------------------------------- 
 // PARSER - CONTEXT
 // ----------------------------------------------------------------------------- 
 #define ACTIVATE_CTX(obj) do {                                                          \
-	ctx_obj = &(obj);                                                                    \
-	ctx_fn  = [](void *o, int32_t tag, const char *b, const char *e) noexcept -> bool { \
-		return static_cast<decltype(&(obj))>(o)->setField(tag, b, e);                    \
-	};                                                                                  \
+    ctx_obj = &(obj);                                                                    \
+    ctx_fn  = [](void *o, int32_t tag, const char *b, const char *e) noexcept -> bool { \
+        return static_cast<decltype(&(obj))>(o)->setField(tag, b, e);                    \
+    };                                                                                  \
 } while(0)
 
 // ----------------------------------------------------------------------------- 

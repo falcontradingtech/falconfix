@@ -20,14 +20,14 @@
 namespace fix43::engine {
 
 Session::Session(falconfix::FIXApplication &app,
-				 const falconfix::SessionConfig &cfg,
-				 std::unique_ptr<falconfix::MessageLog> log,
-				 std::unique_ptr<falconfix::MessageStore> store)
-	: m_sid(cfg.sessionID),
-	  m_app(app),
-	  m_cfg(cfg),
-	  m_log(std::move(log)),
-	  m_store(std::move(store)) {
+                 const falconfix::SessionConfig &cfg,
+                 std::unique_ptr<falconfix::MessageLog> log,
+                 std::unique_ptr<falconfix::MessageStore> store)
+    : m_sid(cfg.sessionID),
+      m_app(app),
+      m_cfg(cfg),
+      m_log(std::move(log)),
+      m_store(std::move(store)) {
 	m_sidText = m_sid.toString();
 
 	if (!m_log) {
@@ -39,238 +39,238 @@ Session::Session(falconfix::FIXApplication &app,
 }
 
 FFStatus Session::doLogout(std::string_view reason) noexcept {
-	std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
 
-	if (m_state.closing() ||
-		m_state.status == falconfix::SessionStatus::Disconnected) {
-		return FF_OK();
-	}
+    if (m_state.closing() ||
+        m_state.status == falconfix::SessionStatus::Disconnected) {
+        return FF_OK();
+    }
 
-	if (m_state.awaitingResend) {
-		m_state.status = falconfix::SessionStatus::Closing;
-		return FF_OK();
-	}
+    if (m_state.awaitingResend) {
+        m_state.status = falconfix::SessionStatus::Closing;
+        return FF_OK();
+    }
 
-	return sendLogout(reason);
+    return sendLogout(reason);
 }
 
 FFStatus Session::onReceive(const char *data, std::size_t size) noexcept {
-	std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
 
-	if (m_state.status == falconfix::SessionStatus::Disconnected) {
-		return FF_OK();
-	}
+    if (m_state.status == falconfix::SessionStatus::Disconnected) {
+        return FF_OK();
+    }
 
-	if (!data && size > 0) [[unlikely]] {
-		return FF_FIX_PARSE_ERR(INVALID_LENGTH, 0);
-	}
+    if (!data && size > 0) [[unlikely]] {
+        return FF_FIX_PARSE_ERR(INVALID_LENGTH, 0);
+    }
 
-	const bool hasPending = !m_in.empty();
-	if (hasPending || size == 0) {
-		if (size > 0) {
-			if (!m_in.reserve_noexcept(m_in.size() + size)) [[unlikely]] {
-				return FF_SYS_ERR(OUT_OF_MEMORY);
-			}
-			m_in.append(data, size);
-		}
-		data = m_in.data();
-		size = m_in.size();
-	}
+    const bool hasPending = !m_in.empty();
+    if (hasPending || size == 0) {
+        if (size > 0) {
+            if (!m_in.reserve_noexcept(m_in.size() + size)) [[unlikely]] {
+                return FF_SYS_ERR(OUT_OF_MEMORY);
+            }
+            m_in.append(data, size);
+        }
+        data = m_in.data();
+        size = m_in.size();
+    }
 
-	const bool usingPending = !m_in.empty();
-	const char *cursor = data;
-	const char *end = data + size;
-	const char *bufferBegin = cursor;
+    const bool usingPending = !m_in.empty();
+    const char *cursor = data;
+    const char *end = data + size;
+    const char *bufferBegin = cursor;
 
-	while (cursor < end) {
-		TCPFrameView frame;
+    while (cursor < end) {
+        TCPFrameView frame;
 
-		FFStatus rc = parseTCPFrame(cursor, static_cast<std::size_t>(end - cursor), frame);
-		if (isIncompleteTCPFrame(rc)) [[unlikely]] {
-			if (usingPending) {
-				const std::size_t processed = static_cast<std::size_t>(cursor - bufferBegin);
-				if (processed > 0) {
-					m_in.consume(processed);
-				}
-			}
-			else {
-				const std::size_t remaining = static_cast<std::size_t>(end - cursor);
-				if (!m_in.reserve_noexcept(remaining)) [[unlikely]] {
-					return FF_SYS_ERR(OUT_OF_MEMORY);
-				}
-				m_in.append(cursor, remaining);
-			}
+        FFStatus rc = parseTCPFrame(cursor, static_cast<std::size_t>(end - cursor), frame);
+        if (isIncompleteTCPFrame(rc)) [[unlikely]] {
+            if (usingPending) {
+                const std::size_t processed = static_cast<std::size_t>(cursor - bufferBegin);
+                if (processed > 0) {
+                    m_in.consume(processed);
+                }
+            }
+            else {
+                const std::size_t remaining = static_cast<std::size_t>(end - cursor);
+                if (!m_in.reserve_noexcept(remaining)) [[unlikely]] {
+                    return FF_SYS_ERR(OUT_OF_MEMORY);
+                }
+                m_in.append(cursor, remaining);
+            }
 
-			return FF_OK();
-		}
-		if (!rc.ok()) [[unlikely]] {
-			if (usingPending) {
-				m_in.clear();
-			}
-			m_log->event(m_sidText, falconfix::errors::format_error(rc));
+            return FF_OK();
+        }
+        if (!rc.ok()) [[unlikely]] {
+            if (usingPending) {
+                m_in.clear();
+            }
+            m_log->event(m_sidText, falconfix::errors::format_error(rc));
 
-			if (frame.msgSeqNum > 0) {
-				(void)sendReject(
-					frame.msgSeqNum,
-					rc.tag,
-					falconfix::errors::format_error(rc),
-					toSessionRejectReason(rc)
-				);
-			}
+            if (frame.msgSeqNum > 0) {
+                (void)sendReject(
+                    frame.msgSeqNum,
+                    rc.tag,
+                    falconfix::errors::format_error(rc),
+                    toSessionRejectReason(rc)
+                );
+            }
 
-			return rc;
-		}
+            return rc;
+        }
 
-		rc = validateSessionIdentity(
-			frame.beginString,
-			frame.senderCompID,
-			frame.targetCompID
-		);
-		if (!rc.ok()) [[unlikely]] {
-			m_log->event(m_sidText, falconfix::errors::format_error(rc));
-			return rc;
-		}
+        rc = validateSessionIdentity(
+            frame.beginString,
+            frame.senderCompID,
+            frame.targetCompID
+        );
+        if (!rc.ok()) [[unlikely]] {
+            m_log->event(m_sidText, falconfix::errors::format_error(rc));
+            return rc;
+        }
 
-		if (m_cfg.connection.validateSendingTime) {
-			rc = validateSendingTime(frame.sendingTimeMs);
-			if (!rc.ok()) [[unlikely]] {
-				m_log->event(m_sidText, falconfix::errors::format_error(rc));
-				(void)sendReject(
-					frame.msgSeqNum, 
-					rc.tag, 
-					falconfix::errors::format_error(rc),
-					toSessionRejectReason(rc)
-				);
-				return rc;
-			}
-		}
+        if (m_cfg.connection.validateSendingTime) {
+            rc = validateSendingTime(frame.sendingTimeMs);
+            if (!rc.ok()) [[unlikely]] {
+                m_log->event(m_sidText, falconfix::errors::format_error(rc));
+                (void)sendReject(
+                    frame.msgSeqNum, 
+                    rc.tag, 
+                    falconfix::errors::format_error(rc),
+                    toSessionRejectReason(rc)
+                );
+                return rc;
+            }
+        }
 
-		m_log->incoming(m_sidText, {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)});
-		m_state.lastReceivedMs = falconfix::TickClock::getTickCount();
+        m_log->incoming(m_sidText, {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)});
+        m_state.lastReceivedMs = falconfix::TickClock::getTickCount();
 
-		const int64_t expectedSeqNum = m_store->nextTargetSeqNum();
+        const int64_t expectedSeqNum = m_store->nextTargetSeqNum();
 
 		auto ss = classifySeqNum(frame.msgSeqNum, expectedSeqNum, frame.possDup);
-		switch (ss) {
-		case SeqNumState::Expected:
-			break;
+        switch (ss) {
+        case SeqNumState::Expected:
+            break;
 
-		case SeqNumState::Gap:
-			if (frame.msgTypeEnum == fix43::enums::MsgType::LOGON) {
-				// A Logon with a sequence gap must still be processed before
-				// requesting the resend; the peer's gap fill covers it.
-				rc = dispatchInbound(*this, m_app, m_sid, frame);
-				if (!rc.ok()) [[unlikely]] {
-					m_log->event(m_sidText, falconfix::errors::format_error(rc));
-					return rc;
-				}
+        case SeqNumState::Gap:
+            if (frame.msgTypeEnum == fix43::enums::MsgType::LOGON) {
+                // A Logon with a sequence gap must still be processed before
+                // requesting the resend; the peer's gap fill covers it.
+                rc = dispatchInbound(*this, m_app, m_sid, frame);
+                if (!rc.ok()) [[unlikely]] {
+                    m_log->event(m_sidText, falconfix::errors::format_error(rc));
+                    return rc;
+                }
 
-				if (m_cfg.connection.enableResendRequest && !m_state.awaitingResend &&
-					m_store->nextTargetSeqNum() < frame.msgSeqNum) {
-					m_state.awaitingResend = true;
+                if (m_cfg.connection.enableResendRequest && !m_state.awaitingResend &&
+                    m_store->nextTargetSeqNum() < frame.msgSeqNum) {
+                    m_state.awaitingResend = true;
 
-					rc = sendResendRequest(m_store->nextTargetSeqNum(), frame.msgSeqNum);
-					if (!rc.ok()) [[unlikely]] {
-						return rc;
-					}
+                    rc = sendResendRequest(m_store->nextTargetSeqNum(), frame.msgSeqNum);
+                    if (!rc.ok()) [[unlikely]] {
+                        return rc;
+                    }
 
-					m_log->event(m_sidText, "sequence gap detected");
-				}
+                    m_log->event(m_sidText, "sequence gap detected");
+                }
 
-				if (usingPending) {
-					const std::size_t processed = static_cast<std::size_t>(frame.end - m_in.data());
-					m_in.consume(processed);
-					cursor = m_in.data();
-					end = cursor + m_in.size();
-					bufferBegin = cursor;
-				}
-				else {
-					cursor = frame.end;
-				}
-				continue;
-			}
+                if (usingPending) {
+                    const std::size_t processed = static_cast<std::size_t>(frame.end - m_in.data());
+                    m_in.consume(processed);
+                    cursor = m_in.data();
+                    end = cursor + m_in.size();
+                    bufferBegin = cursor;
+                }
+                else {
+                    cursor = frame.end;
+                }
+                continue;
+            }
 
-			if (m_cfg.connection.enableResendRequest && !m_state.awaitingResend) {
-				m_state.awaitingResend = true;
+            if (m_cfg.connection.enableResendRequest && !m_state.awaitingResend) {
+                m_state.awaitingResend = true;
 
-				rc = sendResendRequest(expectedSeqNum, frame.msgSeqNum);
-				if (!rc.ok()) [[unlikely]] {
-					return rc;
-				}
+                rc = sendResendRequest(expectedSeqNum, frame.msgSeqNum);
+                if (!rc.ok()) [[unlikely]] {
+                    return rc;
+                }
 
-				m_log->event(m_sidText, "sequence gap detected");
-			}
+                m_log->event(m_sidText, "sequence gap detected");
+            }
 
-			return FF_FIX_SESSION_ERR(RESEND_REQUIRED, static_cast<int32_t>(frame.msgSeqNum));
+            return FF_FIX_SESSION_ERR(RESEND_REQUIRED, static_cast<int32_t>(frame.msgSeqNum));
 
-		case SeqNumState::PossDupOld:
-			m_log->event(m_sidText, "old possdup message received");
-			break;
+        case SeqNumState::PossDupOld:
+            m_log->event(m_sidText, "old possdup message received");
+            break;
 
-		case SeqNumState::InvalidOld:
-			return FF_FIX_SESSION_ERR(SEQUENCE_GAP, static_cast<int32_t>(frame.msgSeqNum));
-		}
+        case SeqNumState::InvalidOld:
+            return FF_FIX_SESSION_ERR(SEQUENCE_GAP, static_cast<int32_t>(frame.msgSeqNum));
+        }
 
-		rc = dispatchInbound(*this, m_app, m_sid, frame);
-		if (!rc.ok()) [[unlikely]] {
-			m_log->event(m_sidText, falconfix::errors::format_error(rc));
-			if (frame.msgSeqNum > 0 &&
-				(rc.domain == falconfix::errors::Domain::fix_parse ||
-				 rc.domain == falconfix::errors::Domain::fix_validation)) {
-				(void)sendReject(
-					frame.msgSeqNum,
-					rc.tag,
-					falconfix::errors::format_error(rc),
-					toSessionRejectReason(rc)
-				);
-			}
-			return rc;
-		}
+        rc = dispatchInbound(*this, m_app, m_sid, frame);
+        if (!rc.ok()) [[unlikely]] {
+            m_log->event(m_sidText, falconfix::errors::format_error(rc));
+            if (frame.msgSeqNum > 0 &&
+                (rc.domain == falconfix::errors::Domain::fix_parse ||
+                 rc.domain == falconfix::errors::Domain::fix_validation)) {
+                (void)sendReject(
+                    frame.msgSeqNum,
+                    rc.tag,
+                    falconfix::errors::format_error(rc),
+                    toSessionRejectReason(rc)
+                );
+            }
+            return rc;
+        }
 
-		if (m_state.status == falconfix::SessionStatus::Disconnected &&
-			(m_cfg.connection.resetOnLogout ||
-			 m_cfg.connection.resetOnDisconnect ||
-			 m_cfg.schedule.resetSeqNumsDaily)) {
-			return FF_OK();
-		}
+        if (m_state.status == falconfix::SessionStatus::Disconnected &&
+            (m_cfg.connection.resetOnLogout ||
+             m_cfg.connection.resetOnDisconnect ||
+             m_cfg.schedule.resetSeqNumsDaily)) {
+            return FF_OK();
+        }
 
-		rc = m_store->storeIncoming(
-			frame.msgSeqNum,
-			{frame.begin, static_cast<std::size_t>(frame.end - frame.begin)}
-		);
-		if (!rc.ok()) [[unlikely]] {
-			return rc;
-		}
+        rc = m_store->storeIncoming(
+            frame.msgSeqNum,
+            {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)}
+        );
+        if (!rc.ok()) [[unlikely]] {
+            return rc;
+        }
 
-		if (frame.msgTypeEnum != fix43::enums::MsgType::SEQUENCE_RESET) {
-			m_store->incrNextTargetSeqNum();
-		}
+        if (frame.msgTypeEnum != fix43::enums::MsgType::SEQUENCE_RESET) {
+            m_store->incrNextTargetSeqNum();
+        }
 
-		if (m_state.awaitingResend && m_store->nextTargetSeqNum() > frame.msgSeqNum) {
-			m_state.awaitingResend = false;
+        if (m_state.awaitingResend && m_store->nextTargetSeqNum() > frame.msgSeqNum) {
+            m_state.awaitingResend = false;
 
-			if (m_state.status == falconfix::SessionStatus::Closing) {
-				return sendLogout("engine shutdown");
-			}
-		}
+            if (m_state.status == falconfix::SessionStatus::Closing) {
+                return sendLogout("engine shutdown");
+            }
+        }
 
-		if (usingPending) {
-			const std::size_t processed = static_cast<std::size_t>(frame.end - m_in.data());
-			m_in.consume(processed);
-			cursor = m_in.data();
-			end = cursor + m_in.size();
-			bufferBegin = cursor;
-		}
-		else {
-			cursor = frame.end;
-		}
-	}
+        if (usingPending) {
+            const std::size_t processed = static_cast<std::size_t>(frame.end - m_in.data());
+            m_in.consume(processed);
+            cursor = m_in.data();
+            end = cursor + m_in.size();
+            bufferBegin = cursor;
+        }
+        else {
+            cursor = frame.end;
+        }
+    }
 
-	if (usingPending) {
-		m_in.clear();
-	}
+    if (usingPending) {
+        m_in.clear();
+    }
 
-	return FF_OK();
+    return FF_OK();
 }
 
 FFStatus Session::onConnected() noexcept {
@@ -318,11 +318,11 @@ FFStatus Session::onDisconnected() noexcept {
 	}
 
 	if (shouldResetSeqNums) {
-		m_store->reset();
-		m_state.resetSeqNumsOnDisconnect = false;
+        m_store->reset();
+        m_state.resetSeqNumsOnDisconnect = false;
 
-		m_log->event(m_sidText, "sequence numbers reset");
-	}
+        m_log->event(m_sidText, "sequence numbers reset");
+    }
 
 	return FF_OK();
 }
@@ -489,287 +489,287 @@ FFStatus Session::sendSequenceResetGapFill(int64_t msgSeqNum, int64_t newSeqNo) 
 
 	m_state.lastSentMs = falconfix::TickClock::getTickCount();
 
-	m_log->outgoing(m_sidText, {m_out.data(), m_out.size()});
-	m_log->event(m_sidText, "sequence reset gap-fill sent");
+    m_log->outgoing(m_sidText, {m_out.data(), m_out.size()});
+    m_log->event(m_sidText, "sequence reset gap-fill sent");
 
 	return FF_OK();
 }
 
 FFStatus Session::sendReject(int64_t refSeqNum,
-							 int32_t refTagID,
-							 std::string_view text,
-							 fix43::enums::SessionRejectReason reason) noexcept {
-	fix43::messages::Reject msg;
+                             int32_t refTagID,
+                             std::string_view text,
+                             fix43::enums::SessionRejectReason reason) noexcept {
+    fix43::messages::Reject msg;
 
-	msg.setRefSeqNum(static_cast<fix43::types::INT>(refSeqNum));
+    msg.setRefSeqNum(static_cast<fix43::types::INT>(refSeqNum));
 
-	msg.setSessionRejectReason(static_cast<fix43::types::INT>(reason));
+    msg.setSessionRejectReason(static_cast<fix43::types::INT>(reason));
 
-	if (refTagID > 0) {
-		msg.setRefTagID(static_cast<fix43::types::INT>(refTagID));
-	}
+    if (refTagID > 0) {
+        msg.setRefTagID(static_cast<fix43::types::INT>(refTagID));
+    }
 
-	if (!text.empty()) {
-		msg.setText(text);
-	}
+    if (!text.empty()) {
+        msg.setText(text);
+    }
 
-	return send(msg);
+    return send(msg);
 }
 
 FFStatus Session::sendBusinessReject(int64_t refSeqNum,
-									 std::string_view refMsgType,
-									 int32_t reason,
-									 std::string_view text) noexcept {
-	fix43::messages::BusinessMessageReject msg;
+                                     std::string_view refMsgType,
+                                     int32_t reason,
+                                     std::string_view text) noexcept {
+    fix43::messages::BusinessMessageReject msg;
 
-	msg.setRefSeqNum(static_cast<fix43::types::INT>(refSeqNum));
+    msg.setRefSeqNum(static_cast<fix43::types::INT>(refSeqNum));
 
-	msg.setRefMsgType(refMsgType);
-	msg.setBusinessRejectReason(static_cast<fix43::types::INT>(reason));
-	if (!text.empty()) {
-		msg.setText(text);
-	}
+    msg.setRefMsgType(refMsgType);
+    msg.setBusinessRejectReason(static_cast<fix43::types::INT>(reason));
+    if (!text.empty()) {
+        msg.setText(text);
+    }
 
-	return send(msg);
+    return send(msg);
 }
 
 FFStatus Session::resendApplicationMessage(const falconfix::StoredMessageView &stored) noexcept {
-	std::string replay;
+    std::string replay;
 
-	if (!buildPossDupReplay(stored.raw, replay)) [[unlikely]] {
-		return sendSequenceResetGapFill(stored.seqNum, stored.seqNum + 1);
-	}
+    if (!buildPossDupReplay(stored.raw, replay)) [[unlikely]] {
+        return sendSequenceResetGapFill(stored.seqNum, stored.seqNum + 1);
+    }
 
-	FFStatus rc = connection().write(replay.data(), replay.size());
-	if (!rc.ok()) [[unlikely]] {
-		return rc;
-	}
+    FFStatus rc = connection().write(replay.data(), replay.size());
+    if (!rc.ok()) [[unlikely]] {
+        return rc;
+    }
 
-	m_log->outgoing(m_sidText, replay);
-	return FF_OK();
+    m_log->outgoing(m_sidText, replay);
+    return FF_OK();
 }
 
 /*static */
 bool Session::buildPossDupReplay(std::string_view raw, std::string &out) {
-	constexpr char SOH = fix43::serialize::SOH;
+    constexpr char SOH = fix43::serialize::SOH;
 
-	out.clear();
-	out.reserve(raw.size() + 96);
+    out.clear();
+    out.reserve(raw.size() + 96);
 
-	uint32_t checksum = 0;
+    uint32_t checksum = 0;
 
-	auto appendChar = [&](char c) {
-		out.push_back(c);
-		checksum += static_cast<unsigned char>(c);
-	};
+    auto appendChar = [&](char c) {
+        out.push_back(c);
+        checksum += static_cast<unsigned char>(c);
+    };
 
-	auto appendView = [&](std::string_view v) {
-		out.append(v.data(), v.size());
+    auto appendView = [&](std::string_view v) {
+        out.append(v.data(), v.size());
 
-		for (unsigned char c : v) {
-			checksum += c;
-		}
-	};
+        for (unsigned char c : v) {
+            checksum += c;
+        }
+    };
 
-	auto appendRaw = [&](const char *data, std::size_t size) {
-		out.append(data, size);
+    auto appendRaw = [&](const char *data, std::size_t size) {
+        out.append(data, size);
 
-		for (std::size_t i = 0; i < size; ++i) {
-			checksum += static_cast<unsigned char>(data[i]);
-		}
-	};
+        for (std::size_t i = 0; i < size; ++i) {
+            checksum += static_cast<unsigned char>(data[i]);
+        }
+    };
 
-	std::size_t bodyLengthValuePos = std::string::npos;
-	std::size_t bodyStartPos = std::string::npos;
-	std::size_t possDupInsertPos = std::string::npos;
+    std::size_t bodyLengthValuePos = std::string::npos;
+    std::size_t bodyStartPos = std::string::npos;
+    std::size_t possDupInsertPos = std::string::npos;
 
-	std::string_view sendingTime{};
+    std::string_view sendingTime{};
 
-	std::size_t pos = 0;
+    std::size_t pos = 0;
 
-	while (pos < raw.size()) {
-		const std::size_t fieldEnd = raw.find(SOH, pos);
-		if (fieldEnd == std::string_view::npos) [[unlikely]] {
-			return false;
-		}
+    while (pos < raw.size()) {
+        const std::size_t fieldEnd = raw.find(SOH, pos);
+        if (fieldEnd == std::string_view::npos) [[unlikely]] {
+            return false;
+        }
 
-		const std::size_t eq = raw.find('=', pos);
-		if (eq == std::string_view::npos || eq > fieldEnd) [[unlikely]] {
-			return false;
-		}
+        const std::size_t eq = raw.find('=', pos);
+        if (eq == std::string_view::npos || eq > fieldEnd) [[unlikely]] {
+            return false;
+        }
 
-		int32_t tag = 0;
+        int32_t tag = 0;
 
-		for (std::size_t i = pos; i < eq; ++i) {
-			const unsigned d = static_cast<unsigned>(raw[i] - '0');
+        for (std::size_t i = pos; i < eq; ++i) {
+            const unsigned d = static_cast<unsigned>(raw[i] - '0');
 
-			if (d > 9) [[unlikely]] {
-				return false;
-			}
+            if (d > 9) [[unlikely]] {
+                return false;
+            }
 
-			tag = (tag * 10) + static_cast<int32_t>(d);
-		}
+            tag = (tag * 10) + static_cast<int32_t>(d);
+        }
 
-		switch (tag) {
+        switch (tag) {
 
-			case fix43::field_id::CheckSum:
-				pos = raw.size();
-				continue;
+            case fix43::field_id::CheckSum:
+                pos = raw.size();
+                continue;
 
-			case fix43::field_id::BodyLength: {
-				appendView(raw.substr(pos, eq - pos + 1));
+            case fix43::field_id::BodyLength: {
+                appendView(raw.substr(pos, eq - pos + 1));
 
-				bodyLengthValuePos = out.size();
+                bodyLengthValuePos = out.size();
 
-				appendView("000000");
-				appendChar(SOH);
+                appendView("000000");
+                appendChar(SOH);
 
-				bodyStartPos = out.size();
+                bodyStartPos = out.size();
 
-				pos = fieldEnd + 1;
-				continue;
-			}
+                pos = fieldEnd + 1;
+                continue;
+            }
 
-			case fix43::field_id::SendingTime:
-				sendingTime = raw.substr(eq + 1, fieldEnd - eq - 1);
-				break;
+            case fix43::field_id::SendingTime:
+                sendingTime = raw.substr(eq + 1, fieldEnd - eq - 1);
+                break;
 
-			default:
-				break;
-		}
+            default:
+                break;
+        }
 
-		appendRaw(raw.data() + pos, fieldEnd - pos + 1);
+        appendRaw(raw.data() + pos, fieldEnd - pos + 1);
 
-		switch (tag) {
+        switch (tag) {
 
-			case fix43::field_id::MsgType: {
-				possDupInsertPos = out.size();
+            case fix43::field_id::MsgType: {
+                possDupInsertPos = out.size();
 
-				char tmp[16];
-				char *p = tmp;
+                char tmp[16];
+                char *p = tmp;
 
-				WRITE_TAG3(fix43::tag_const::PossDupFlag); // 43=
-				*p++ = 'Y';
-				*p++ = SOH;
+                WRITE_TAG3(fix43::tag_const::PossDupFlag); // 43=
+                *p++ = 'Y';
+                *p++ = SOH;
 
-				appendRaw(tmp, static_cast<std::size_t>(p - tmp));
-				break;
-			}
+                appendRaw(tmp, static_cast<std::size_t>(p - tmp));
+                break;
+            }
 
-			default:
-				break;
-		}
+            default:
+                break;
+        }
 
-		pos = fieldEnd + 1;
-	}
+        pos = fieldEnd + 1;
+    }
 
-	if (bodyLengthValuePos == std::string::npos ||
-		bodyStartPos == std::string::npos ||
-		possDupInsertPos == std::string::npos) [[unlikely]] {
-		return false;
-	}
+    if (bodyLengthValuePos == std::string::npos ||
+        bodyStartPos == std::string::npos ||
+        possDupInsertPos == std::string::npos) [[unlikely]] {
+        return false;
+    }
 
-	if (!sendingTime.empty()) {
-		char tmp[64];
-		char *p = tmp;
+    if (!sendingTime.empty()) {
+        char tmp[64];
+        char *p = tmp;
 
-		WRITE_TAG4(fix43::tag_const::OrigSendingTime); // 122=
+        WRITE_TAG4(fix43::tag_const::OrigSendingTime); // 122=
 
-		std::memcpy(p, sendingTime.data(), sendingTime.size());
-		p += sendingTime.size();
+        std::memcpy(p, sendingTime.data(), sendingTime.size());
+        p += sendingTime.size();
 
-		*p++ = SOH;
+        *p++ = SOH;
 
-		const std::size_t insertSize =
-			static_cast<std::size_t>(p - tmp);
+        const std::size_t insertSize =
+            static_cast<std::size_t>(p - tmp);
 
-		out.insert(possDupInsertPos + 5, tmp, insertSize);
+        out.insert(possDupInsertPos + 5, tmp, insertSize);
 
-		checksum = 0;
+        checksum = 0;
 
-		for (unsigned char c : out) {
-			checksum += c;
-		}
-	}
+        for (unsigned char c : out) {
+            checksum += c;
+        }
+    }
 
-	const std::size_t bodyLength = out.size() - bodyStartPos;
+    const std::size_t bodyLength = out.size() - bodyStartPos;
 
-	char *digits = out.data() + bodyLengthValuePos;
+    char *digits = out.data() + bodyLengthValuePos;
 
-	for (int i = 0; i < 6; ++i) {
-		checksum -= static_cast<unsigned char>(digits[i]);
-	}
+    for (int i = 0; i < 6; ++i) {
+        checksum -= static_cast<unsigned char>(digits[i]);
+    }
 
-	digits[0] = char('0' + ((bodyLength / 100000) % 10));
-	digits[1] = char('0' + ((bodyLength / 10000) % 10));
-	digits[2] = char('0' + ((bodyLength / 1000) % 10));
-	digits[3] = char('0' + ((bodyLength / 100) % 10));
-	digits[4] = char('0' + ((bodyLength / 10) % 10));
-	digits[5] = char('0' + (bodyLength % 10));
+    digits[0] = char('0' + ((bodyLength / 100000) % 10));
+    digits[1] = char('0' + ((bodyLength / 10000) % 10));
+    digits[2] = char('0' + ((bodyLength / 1000) % 10));
+    digits[3] = char('0' + ((bodyLength / 100) % 10));
+    digits[4] = char('0' + ((bodyLength / 10) % 10));
+    digits[5] = char('0' + (bodyLength % 10));
 
-	for (int i = 0; i < 6; ++i) {
-		checksum += static_cast<unsigned char>(digits[i]);
-	}
+    for (int i = 0; i < 6; ++i) {
+        checksum += static_cast<unsigned char>(digits[i]);
+    }
 
-	checksum %= 256;
+    checksum %= 256;
 
-	appendChar('1');
-	appendChar('0');
-	appendChar('=');
-	appendChar(char('0' + (checksum / 100)));
-	appendChar(char('0' + ((checksum / 10) % 10)));
-	appendChar(char('0' + (checksum % 10)));
-	appendChar(SOH);
+    appendChar('1');
+    appendChar('0');
+    appendChar('=');
+    appendChar(char('0' + (checksum / 100)));
+    appendChar(char('0' + ((checksum / 10) % 10)));
+    appendChar(char('0' + (checksum % 10)));
+    appendChar(SOH);
 
-	return true;
+    return true;
 }
 
 FFStatus Session::validateSessionIdentity(std::string_view beginString,
-										  std::string_view senderCompID,
-										  std::string_view targetCompID) noexcept {
-	if (beginString != m_sid.beginString()) [[unlikely]] {
-		return FF_FIX_SESSION_ERR(SESSION_REJECT, fix43::field_id::BeginString);
-	}
+                                          std::string_view senderCompID,
+                                          std::string_view targetCompID) noexcept {
+    if (beginString != m_sid.beginString()) [[unlikely]] {
+        return FF_FIX_SESSION_ERR(SESSION_REJECT, fix43::field_id::BeginString);
+    }
 
-	if (senderCompID != m_sid.targetCompID()) [[unlikely]] {
-		return FF_FIX_SESSION_ERR(SESSION_REJECT, fix43::field_id::SenderCompID);
-	}
+    if (senderCompID != m_sid.targetCompID()) [[unlikely]] {
+        return FF_FIX_SESSION_ERR(SESSION_REJECT, fix43::field_id::SenderCompID);
+    }
 
-	if (targetCompID != m_sid.senderCompID()) [[unlikely]] {
-		return FF_FIX_SESSION_ERR(SESSION_REJECT, fix43::field_id::TargetCompID);
-	}
+    if (targetCompID != m_sid.senderCompID()) [[unlikely]] {
+        return FF_FIX_SESSION_ERR(SESSION_REJECT, fix43::field_id::TargetCompID);
+    }
 
-	return FF_OK();
+    return FF_OK();
 }
 
 FFStatus Session::validateSendingTime(int64_t sendingTimeMs) noexcept {
-	if (sendingTimeMs <= 0) [[unlikely]] {
-		return FF_FIX_SESSION_ERR(SESSION_REJECT, fix43::field_id::SendingTime);
-	}
+    if (sendingTimeMs <= 0) [[unlikely]] {
+        return FF_FIX_SESSION_ERR(SESSION_REJECT, fix43::field_id::SendingTime);
+    }
 
-	const uint64_t nowMs = fix43::datetime::detail::now_epoch_ms();
-	const auto diff = nowMs > static_cast<uint64_t>(sendingTimeMs)
-		? nowMs - static_cast<uint64_t>(sendingTimeMs)
-		: static_cast<uint64_t>(sendingTimeMs) - nowMs;
+    const uint64_t nowMs = fix43::datetime::detail::now_epoch_ms();
+    const auto diff = nowMs > static_cast<uint64_t>(sendingTimeMs)
+        ? nowMs - static_cast<uint64_t>(sendingTimeMs)
+        : static_cast<uint64_t>(sendingTimeMs) - nowMs;
 
-	if (diff > m_cfg.connection.maxLatencyMs) [[unlikely]] {
-		return FF_FIX_SESSION_ERR(SESSION_REJECT, fix43::field_id::SendingTime);
-	}
+    if (diff > m_cfg.connection.maxLatencyMs) [[unlikely]] {
+        return FF_FIX_SESSION_ERR(SESSION_REJECT, fix43::field_id::SendingTime);
+    }
 
-	return FF_OK();
+    return FF_OK();
 }
 
 bool Session::isWithinSchedule(int64_t nowsecs /*=0*/) const noexcept {
-	const auto &schedule = m_cfg.schedule;
-	if (!schedule.enabled) {
-		return true;
-	}
+    const auto &schedule = m_cfg.schedule;
+    if (!schedule.enabled) {
+        return true;
+    }
 
-	if (nowsecs == 0) {
-		return falconfix::session_schedule::isWithinScheduleNow(schedule);
-	}
+    if (nowsecs == 0) {
+        return falconfix::session_schedule::isWithinScheduleNow(schedule);
+    }
 
-	return falconfix::session_schedule::isWithinScheduleAtSeconds(schedule, nowsecs);
+    return falconfix::session_schedule::isWithinScheduleAtSeconds(schedule, nowsecs);
 }
 
 FFStatus Session::handleLogonReceived(const fix43::messages::Logon &msg) noexcept {
@@ -888,75 +888,75 @@ FFStatus Session::handleTestRequestReceived(const fix43::messages::TestRequest &
 }
 
 FFStatus Session::handleResendRequestReceived(const fix43::messages::ResendRequest &msg) noexcept {
-	m_log->event(m_sidText, "resend request received");
+    m_log->event(m_sidText, "resend request received");
 
-	const int64_t beginSeqNum = msg.getBeginSeqNo();
+    const int64_t beginSeqNum = msg.getBeginSeqNo();
 
-	int64_t endSeqNum = msg.getEndSeqNo();
-	if (endSeqNum == 0) {
-		endSeqNum = m_store->nextSenderSeqNum() - 1;
-	}
+    int64_t endSeqNum = msg.getEndSeqNo();
+    if (endSeqNum == 0) {
+        endSeqNum = m_store->nextSenderSeqNum() - 1;
+    }
 
-	std::vector<falconfix::StoredMessageView> messages;
+    std::vector<falconfix::StoredMessageView> messages;
 
-	FFStatus rc = m_store->getOutgoing(beginSeqNum, endSeqNum, messages);
-	if (!rc.ok()) [[unlikely]] {
-		return sendSequenceResetGapFill(beginSeqNum, endSeqNum + 1);
-	}
+    FFStatus rc = m_store->getOutgoing(beginSeqNum, endSeqNum, messages);
+    if (!rc.ok()) [[unlikely]] {
+        return sendSequenceResetGapFill(beginSeqNum, endSeqNum + 1);
+    }
 
-	int64_t expectedSeqNum = beginSeqNum;
-	int64_t gapFillBegin = 0;
+    int64_t expectedSeqNum = beginSeqNum;
+    int64_t gapFillBegin = 0;
 
-	auto flushGapFill = [&]() noexcept -> FFStatus {
-		if (gapFillBegin == 0) {
-			return FF_OK();
-		}
+    auto flushGapFill = [&]() noexcept -> FFStatus {
+        if (gapFillBegin == 0) {
+            return FF_OK();
+        }
 
-		FFStatus gapRc = sendSequenceResetGapFill(gapFillBegin, expectedSeqNum);
-		gapFillBegin = 0;
-		return gapRc;
-	};
+        FFStatus gapRc = sendSequenceResetGapFill(gapFillBegin, expectedSeqNum);
+        gapFillBegin = 0;
+        return gapRc;
+    };
 
-	for (const auto &stored : messages) {
-		while (expectedSeqNum < stored.seqNum) {
-			if (gapFillBegin == 0) {
-				gapFillBegin = expectedSeqNum;
-			}
+    for (const auto &stored : messages) {
+        while (expectedSeqNum < stored.seqNum) {
+            if (gapFillBegin == 0) {
+                gapFillBegin = expectedSeqNum;
+            }
 
-			++expectedSeqNum;
-		}
+            ++expectedSeqNum;
+        }
 
-		if (stored.admin) {
-			if (gapFillBegin == 0) {
-				gapFillBegin = stored.seqNum;
-			}
+        if (stored.admin) {
+            if (gapFillBegin == 0) {
+                gapFillBegin = stored.seqNum;
+            }
 
-			expectedSeqNum = stored.seqNum + 1;
-			continue;
-		}
+            expectedSeqNum = stored.seqNum + 1;
+            continue;
+        }
 
-		rc = flushGapFill();
-		if (!rc.ok()) [[unlikely]] {
-			return rc;
-		}
+        rc = flushGapFill();
+        if (!rc.ok()) [[unlikely]] {
+            return rc;
+        }
 
-		rc = resendApplicationMessage(stored);
-		if (!rc.ok()) [[unlikely]] {
-			return rc;
-		}
+        rc = resendApplicationMessage(stored);
+        if (!rc.ok()) [[unlikely]] {
+            return rc;
+        }
 
-		expectedSeqNum = stored.seqNum + 1;
-	}
+        expectedSeqNum = stored.seqNum + 1;
+    }
 
-	while (expectedSeqNum <= endSeqNum) {
-		if (gapFillBegin == 0) {
-			gapFillBegin = expectedSeqNum;
-		}
+    while (expectedSeqNum <= endSeqNum) {
+        if (gapFillBegin == 0) {
+            gapFillBegin = expectedSeqNum;
+        }
 
-		++expectedSeqNum;
-	}
+        ++expectedSeqNum;
+    }
 
-	return flushGapFill();
+    return flushGapFill();
 }
 
 FFStatus Session::handleRejectReceived(const fix43::messages::Reject &msg) noexcept {
@@ -1006,9 +1006,9 @@ FFStatus Session::handleSequenceResetReceived(const fix43::messages::SequenceRes
 
 std::unique_ptr<falconfix::SessionBase>
 makeSession(falconfix::FIXApplication &app,
-			const falconfix::SessionConfig &cfg,
-			std::unique_ptr<falconfix::MessageLog> log,
-			std::unique_ptr<falconfix::MessageStore> store) {
+            const falconfix::SessionConfig &cfg,
+            std::unique_ptr<falconfix::MessageLog> log,
+            std::unique_ptr<falconfix::MessageStore> store) {
 	return std::make_unique<fix43::engine::Session>(
 		app,
 		cfg,
@@ -1019,8 +1019,8 @@ makeSession(falconfix::FIXApplication &app,
 
 #ifdef FALCONFIX_ENABLE_TEST_API
 FFStatus Session::validateSessionIdentityForTest(std::string_view beginString,
-												 std::string_view senderCompID,
-												 std::string_view targetCompID) noexcept {
+                                                 std::string_view senderCompID,
+                                                 std::string_view targetCompID) noexcept {
 	return validateSessionIdentity(beginString, senderCompID, targetCompID);
 }
 
