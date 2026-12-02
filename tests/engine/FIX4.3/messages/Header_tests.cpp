@@ -171,3 +171,15 @@ TEST(fix43_HeaderGenTest, HopsEntryVariants) {
         EXPECT_GT(h.compute_buffer_size(), 0u);
     }
 }
+
+TEST(fix43_HeaderGenTest, HopsEntryResetClearsFields) {
+    Header h;
+    ASSERT_TRUE(decodeText(h, "627=1|628=H1|"));
+    ASSERT_EQ(h.getRefNoHopsGroup().size(), 1u);
+    auto &entry = h.getRefNoHopsGroup().front();
+    EXPECT_TRUE(entry.hasHopCompID());
+    entry.reset();
+    EXPECT_FALSE(entry.hasHopCompID());
+    EXPECT_FALSE(entry.hasHopSendingTime());
+    EXPECT_FALSE(entry.hasHopRefID());
+}

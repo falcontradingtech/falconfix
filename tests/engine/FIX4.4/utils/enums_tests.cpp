@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include <FIX4.4/core/enums.h>
+#include <FIX4.4/samples/fix_messages.h>
 
 using namespace fix44::enums;
 
@@ -29,6 +30,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AdvTransType) {
     AdvTransType out{};
     EXPECT_FALSE(parse_AdvTransType(nullptr, out));
     EXPECT_FALSE(parse_AdvTransType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AdvTransType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SecurityIDSource) {
@@ -65,6 +67,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SecurityIDSource) {
     SecurityIDSource out{};
     EXPECT_FALSE(parse_SecurityIDSource(nullptr, out));
     EXPECT_FALSE(parse_SecurityIDSource("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SecurityIDSource>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_IOIQty) {
@@ -85,6 +88,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_IOIQty) {
     IOIQty out{};
     EXPECT_FALSE(parse_IOIQty(nullptr, out));
     EXPECT_FALSE(parse_IOIQty("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<IOIQty>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_MsgType) {
@@ -199,6 +203,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_MsgType) {
     for (std::size_t n = 1; n < sizeof(bad); ++n) {
         EXPECT_FALSE(parse_MsgType(bad, bad + n, out));
     }
+    EXPECT_STREQ(to_cstr(static_cast<MsgType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocStatus) {
@@ -222,6 +227,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocStatus) {
     AllocStatus out{};
     EXPECT_FALSE(parse_AllocStatus(nullptr, out));
     EXPECT_FALSE(parse_AllocStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocRejCode) {
@@ -253,6 +259,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocRejCode) {
     AllocRejCode out{};
     EXPECT_FALSE(parse_AllocRejCode(nullptr, out));
     EXPECT_FALSE(parse_AllocRejCode("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocRejCode>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_EncryptMethod) {
@@ -277,6 +284,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_EncryptMethod) {
     EncryptMethod out{};
     EXPECT_FALSE(parse_EncryptMethod(nullptr, out));
     EXPECT_FALSE(parse_EncryptMethod("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<EncryptMethod>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CxlRejReason) {
@@ -302,6 +310,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CxlRejReason) {
     CxlRejReason out{};
     EXPECT_FALSE(parse_CxlRejReason(nullptr, out));
     EXPECT_FALSE(parse_CxlRejReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CxlRejReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_OrdRejReason) {
@@ -335,6 +344,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_OrdRejReason) {
     OrdRejReason out{};
     EXPECT_FALSE(parse_OrdRejReason(nullptr, out));
     EXPECT_FALSE(parse_OrdRejReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<OrdRejReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_MiscFeeType) {
@@ -364,6 +374,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_MiscFeeType) {
     MiscFeeType out{};
     EXPECT_FALSE(parse_MiscFeeType(nullptr, out));
     EXPECT_FALSE(parse_MiscFeeType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<MiscFeeType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SecurityType) {
@@ -476,6 +487,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SecurityType) {
     SecurityType out{};
     EXPECT_FALSE(parse_SecurityType(nullptr, out));
     EXPECT_FALSE(parse_SecurityType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SecurityType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_StandInstDbType) {
@@ -498,6 +510,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_StandInstDbType) {
     StandInstDbType out{};
     EXPECT_FALSE(parse_StandInstDbType(nullptr, out));
     EXPECT_FALSE(parse_StandInstDbType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<StandInstDbType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SettlDeliveryType) {
@@ -519,6 +532,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SettlDeliveryType) {
     SettlDeliveryType out{};
     EXPECT_FALSE(parse_SettlDeliveryType(nullptr, out));
     EXPECT_FALSE(parse_SettlDeliveryType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SettlDeliveryType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocLinkType) {
@@ -538,6 +552,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocLinkType) {
     AllocLinkType out{};
     EXPECT_FALSE(parse_AllocLinkType(nullptr, out));
     EXPECT_FALSE(parse_AllocLinkType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocLinkType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PutOrCall) {
@@ -557,6 +572,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PutOrCall) {
     PutOrCall out{};
     EXPECT_FALSE(parse_PutOrCall(nullptr, out));
     EXPECT_FALSE(parse_PutOrCall("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PutOrCall>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CoveredOrUncovered) {
@@ -576,6 +592,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CoveredOrUncovered) {
     CoveredOrUncovered out{};
     EXPECT_FALSE(parse_CoveredOrUncovered(nullptr, out));
     EXPECT_FALSE(parse_CoveredOrUncovered("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CoveredOrUncovered>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocHandlInst) {
@@ -596,6 +613,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocHandlInst) {
     AllocHandlInst out{};
     EXPECT_FALSE(parse_AllocHandlInst(nullptr, out));
     EXPECT_FALSE(parse_AllocHandlInst("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocHandlInst>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_RoutingType) {
@@ -617,6 +635,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_RoutingType) {
     RoutingType out{};
     EXPECT_FALSE(parse_RoutingType(nullptr, out));
     EXPECT_FALSE(parse_RoutingType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<RoutingType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_StipulationType) {
@@ -684,6 +703,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_StipulationType) {
     StipulationType out{};
     EXPECT_FALSE(parse_StipulationType(nullptr, out));
     EXPECT_FALSE(parse_StipulationType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<StipulationType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_YieldType) {
@@ -735,6 +755,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_YieldType) {
     YieldType out{};
     EXPECT_FALSE(parse_YieldType(nullptr, out));
     EXPECT_FALSE(parse_YieldType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<YieldType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_MDUpdateType) {
@@ -754,6 +775,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_MDUpdateType) {
     MDUpdateType out{};
     EXPECT_FALSE(parse_MDUpdateType(nullptr, out));
     EXPECT_FALSE(parse_MDUpdateType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<MDUpdateType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_QuoteStatus) {
@@ -787,6 +809,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_QuoteStatus) {
     QuoteStatus out{};
     EXPECT_FALSE(parse_QuoteStatus(nullptr, out));
     EXPECT_FALSE(parse_QuoteStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<QuoteStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_QuoteCancelType) {
@@ -808,6 +831,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_QuoteCancelType) {
     QuoteCancelType out{};
     EXPECT_FALSE(parse_QuoteCancelType(nullptr, out));
     EXPECT_FALSE(parse_QuoteCancelType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<QuoteCancelType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_QuoteRejectReason) {
@@ -835,6 +859,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_QuoteRejectReason) {
     QuoteRejectReason out{};
     EXPECT_FALSE(parse_QuoteRejectReason(nullptr, out));
     EXPECT_FALSE(parse_QuoteRejectReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<QuoteRejectReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_QuoteResponseLevel) {
@@ -855,6 +880,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_QuoteResponseLevel) {
     QuoteResponseLevel out{};
     EXPECT_FALSE(parse_QuoteResponseLevel(nullptr, out));
     EXPECT_FALSE(parse_QuoteResponseLevel("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<QuoteResponseLevel>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_QuoteRequestType) {
@@ -874,6 +900,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_QuoteRequestType) {
     QuoteRequestType out{};
     EXPECT_FALSE(parse_QuoteRequestType(nullptr, out));
     EXPECT_FALSE(parse_QuoteRequestType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<QuoteRequestType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SecurityRequestType) {
@@ -895,6 +922,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SecurityRequestType) {
     SecurityRequestType out{};
     EXPECT_FALSE(parse_SecurityRequestType(nullptr, out));
     EXPECT_FALSE(parse_SecurityRequestType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SecurityRequestType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SecurityResponseType) {
@@ -916,6 +944,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SecurityResponseType) {
     SecurityResponseType out{};
     EXPECT_FALSE(parse_SecurityResponseType(nullptr, out));
     EXPECT_FALSE(parse_SecurityResponseType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SecurityResponseType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SecurityTradingStatus) {
@@ -955,6 +984,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SecurityTradingStatus) {
     SecurityTradingStatus out{};
     EXPECT_FALSE(parse_SecurityTradingStatus(nullptr, out));
     EXPECT_FALSE(parse_SecurityTradingStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SecurityTradingStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_Adjustment) {
@@ -975,6 +1005,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_Adjustment) {
     Adjustment out{};
     EXPECT_FALSE(parse_Adjustment(nullptr, out));
     EXPECT_FALSE(parse_Adjustment("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<Adjustment>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TradSesMethod) {
@@ -995,6 +1026,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TradSesMethod) {
     TradSesMethod out{};
     EXPECT_FALSE(parse_TradSesMethod(nullptr, out));
     EXPECT_FALSE(parse_TradSesMethod("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TradSesMethod>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TradSesMode) {
@@ -1015,6 +1047,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TradSesMode) {
     TradSesMode out{};
     EXPECT_FALSE(parse_TradSesMode(nullptr, out));
     EXPECT_FALSE(parse_TradSesMode("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TradSesMode>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TradSesStatus) {
@@ -1039,6 +1072,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TradSesStatus) {
     TradSesStatus out{};
     EXPECT_FALSE(parse_TradSesStatus(nullptr, out));
     EXPECT_FALSE(parse_TradSesStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TradSesStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_MessageEncoding) {
@@ -1060,6 +1094,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_MessageEncoding) {
     MessageEncoding out{};
     EXPECT_FALSE(parse_MessageEncoding(nullptr, out));
     EXPECT_FALSE(parse_MessageEncoding("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<MessageEncoding>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SessionRejectReason) {
@@ -1096,6 +1131,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SessionRejectReason) {
     SessionRejectReason out{};
     EXPECT_FALSE(parse_SessionRejectReason(nullptr, out));
     EXPECT_FALSE(parse_SessionRejectReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SessionRejectReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ExecRestatementReason) {
@@ -1125,6 +1161,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ExecRestatementReason) {
     ExecRestatementReason out{};
     EXPECT_FALSE(parse_ExecRestatementReason(nullptr, out));
     EXPECT_FALSE(parse_ExecRestatementReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ExecRestatementReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_BusinessRejectReason) {
@@ -1150,6 +1187,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_BusinessRejectReason) {
     BusinessRejectReason out{};
     EXPECT_FALSE(parse_BusinessRejectReason(nullptr, out));
     EXPECT_FALSE(parse_BusinessRejectReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<BusinessRejectReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_BidType) {
@@ -1170,6 +1208,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_BidType) {
     BidType out{};
     EXPECT_FALSE(parse_BidType(nullptr, out));
     EXPECT_FALSE(parse_BidType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<BidType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_BidDescriptorType) {
@@ -1190,6 +1229,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_BidDescriptorType) {
     BidDescriptorType out{};
     EXPECT_FALSE(parse_BidDescriptorType(nullptr, out));
     EXPECT_FALSE(parse_BidDescriptorType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<BidDescriptorType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SideValueInd) {
@@ -1209,6 +1249,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SideValueInd) {
     SideValueInd out{};
     EXPECT_FALSE(parse_SideValueInd(nullptr, out));
     EXPECT_FALSE(parse_SideValueInd("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SideValueInd>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_LiquidityIndType) {
@@ -1230,6 +1271,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_LiquidityIndType) {
     LiquidityIndType out{};
     EXPECT_FALSE(parse_LiquidityIndType(nullptr, out));
     EXPECT_FALSE(parse_LiquidityIndType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<LiquidityIndType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ProgRptReqs) {
@@ -1250,6 +1292,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ProgRptReqs) {
     ProgRptReqs out{};
     EXPECT_FALSE(parse_ProgRptReqs(nullptr, out));
     EXPECT_FALSE(parse_ProgRptReqs("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ProgRptReqs>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_IncTaxInd) {
@@ -1269,6 +1312,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_IncTaxInd) {
     IncTaxInd out{};
     EXPECT_FALSE(parse_IncTaxInd(nullptr, out));
     EXPECT_FALSE(parse_IncTaxInd("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<IncTaxInd>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PriceType) {
@@ -1297,6 +1341,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PriceType) {
     PriceType out{};
     EXPECT_FALSE(parse_PriceType(nullptr, out));
     EXPECT_FALSE(parse_PriceType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PriceType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_GTBookingInst) {
@@ -1317,6 +1362,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_GTBookingInst) {
     GTBookingInst out{};
     EXPECT_FALSE(parse_GTBookingInst(nullptr, out));
     EXPECT_FALSE(parse_GTBookingInst("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<GTBookingInst>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ListStatusType) {
@@ -1340,6 +1386,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ListStatusType) {
     ListStatusType out{};
     EXPECT_FALSE(parse_ListStatusType(nullptr, out));
     EXPECT_FALSE(parse_ListStatusType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ListStatusType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_NetGrossInd) {
@@ -1359,6 +1406,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_NetGrossInd) {
     NetGrossInd out{};
     EXPECT_FALSE(parse_NetGrossInd(nullptr, out));
     EXPECT_FALSE(parse_NetGrossInd("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<NetGrossInd>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ListOrderStatus) {
@@ -1383,6 +1431,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ListOrderStatus) {
     ListOrderStatus out{};
     EXPECT_FALSE(parse_ListOrderStatus(nullptr, out));
     EXPECT_FALSE(parse_ListOrderStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ListOrderStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PartyRole) {
@@ -1437,6 +1486,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PartyRole) {
     PartyRole out{};
     EXPECT_FALSE(parse_PartyRole(nullptr, out));
     EXPECT_FALSE(parse_PartyRole("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PartyRole>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_Product) {
@@ -1467,6 +1517,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_Product) {
     Product out{};
     EXPECT_FALSE(parse_Product(nullptr, out));
     EXPECT_FALSE(parse_Product("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<Product>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_DistribPaymentMethod) {
@@ -1496,6 +1547,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_DistribPaymentMethod) {
     DistribPaymentMethod out{};
     EXPECT_FALSE(parse_DistribPaymentMethod(nullptr, out));
     EXPECT_FALSE(parse_DistribPaymentMethod("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<DistribPaymentMethod>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PaymentMethod) {
@@ -1528,6 +1580,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PaymentMethod) {
     PaymentMethod out{};
     EXPECT_FALSE(parse_PaymentMethod(nullptr, out));
     EXPECT_FALSE(parse_PaymentMethod("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PaymentMethod>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TaxAdvantageType) {
@@ -1575,6 +1628,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TaxAdvantageType) {
     TaxAdvantageType out{};
     EXPECT_FALSE(parse_TaxAdvantageType(nullptr, out));
     EXPECT_FALSE(parse_TaxAdvantageType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TaxAdvantageType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_RegistRejReasonCode) {
@@ -1611,6 +1665,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_RegistRejReasonCode) {
     RegistRejReasonCode out{};
     EXPECT_FALSE(parse_RegistRejReasonCode(nullptr, out));
     EXPECT_FALSE(parse_RegistRejReasonCode("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<RegistRejReasonCode>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ContAmtType) {
@@ -1643,6 +1698,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ContAmtType) {
     ContAmtType out{};
     EXPECT_FALSE(parse_ContAmtType(nullptr, out));
     EXPECT_FALSE(parse_ContAmtType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ContAmtType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_OwnerType) {
@@ -1673,6 +1729,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_OwnerType) {
     OwnerType out{};
     EXPECT_FALSE(parse_OwnerType(nullptr, out));
     EXPECT_FALSE(parse_OwnerType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<OwnerType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_MassCancelRejectReason) {
@@ -1698,6 +1755,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_MassCancelRejectReason) {
     MassCancelRejectReason out{};
     EXPECT_FALSE(parse_MassCancelRejectReason(nullptr, out));
     EXPECT_FALSE(parse_MassCancelRejectReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<MassCancelRejectReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_QuoteType) {
@@ -1719,6 +1777,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_QuoteType) {
     QuoteType out{};
     EXPECT_FALSE(parse_QuoteType(nullptr, out));
     EXPECT_FALSE(parse_QuoteType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<QuoteType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CrossType) {
@@ -1740,6 +1799,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CrossType) {
     CrossType out{};
     EXPECT_FALSE(parse_CrossType(nullptr, out));
     EXPECT_FALSE(parse_CrossType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CrossType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CrossPrioritization) {
@@ -1760,6 +1820,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CrossPrioritization) {
     CrossPrioritization out{};
     EXPECT_FALSE(parse_CrossPrioritization(nullptr, out));
     EXPECT_FALSE(parse_CrossPrioritization("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CrossPrioritization>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_NoSides) {
@@ -1779,6 +1840,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_NoSides) {
     NoSides out{};
     EXPECT_FALSE(parse_NoSides(nullptr, out));
     EXPECT_FALSE(parse_NoSides("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<NoSides>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SecurityListRequestType) {
@@ -1801,6 +1863,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SecurityListRequestType) {
     SecurityListRequestType out{};
     EXPECT_FALSE(parse_SecurityListRequestType(nullptr, out));
     EXPECT_FALSE(parse_SecurityListRequestType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SecurityListRequestType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SecurityRequestResult) {
@@ -1824,6 +1887,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SecurityRequestResult) {
     SecurityRequestResult out{};
     EXPECT_FALSE(parse_SecurityRequestResult(nullptr, out));
     EXPECT_FALSE(parse_SecurityRequestResult("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SecurityRequestResult>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_MultiLegRptTypeReq) {
@@ -1844,6 +1908,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_MultiLegRptTypeReq) {
     MultiLegRptTypeReq out{};
     EXPECT_FALSE(parse_MultiLegRptTypeReq(nullptr, out));
     EXPECT_FALSE(parse_MultiLegRptTypeReq("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<MultiLegRptTypeReq>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TradSesStatusRejReason) {
@@ -1863,6 +1928,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TradSesStatusRejReason) {
     TradSesStatusRejReason out{};
     EXPECT_FALSE(parse_TradSesStatusRejReason(nullptr, out));
     EXPECT_FALSE(parse_TradSesStatusRejReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TradSesStatusRejReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TradeRequestType) {
@@ -1885,6 +1951,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TradeRequestType) {
     TradeRequestType out{};
     EXPECT_FALSE(parse_TradeRequestType(nullptr, out));
     EXPECT_FALSE(parse_TradeRequestType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TradeRequestType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_MatchType) {
@@ -1920,6 +1987,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_MatchType) {
     MatchType out{};
     EXPECT_FALSE(parse_MatchType(nullptr, out));
     EXPECT_FALSE(parse_MatchType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<MatchType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ClearingInstruction) {
@@ -1951,6 +2019,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ClearingInstruction) {
     ClearingInstruction out{};
     EXPECT_FALSE(parse_ClearingInstruction(nullptr, out));
     EXPECT_FALSE(parse_ClearingInstruction("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ClearingInstruction>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AccountType) {
@@ -1975,6 +2044,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AccountType) {
     AccountType out{};
     EXPECT_FALSE(parse_AccountType(nullptr, out));
     EXPECT_FALSE(parse_AccountType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AccountType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CustOrderCapacity) {
@@ -1996,6 +2066,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CustOrderCapacity) {
     CustOrderCapacity out{};
     EXPECT_FALSE(parse_CustOrderCapacity(nullptr, out));
     EXPECT_FALSE(parse_CustOrderCapacity("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CustOrderCapacity>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_MassStatusReqType) {
@@ -2021,6 +2092,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_MassStatusReqType) {
     MassStatusReqType out{};
     EXPECT_FALSE(parse_MassStatusReqType(nullptr, out));
     EXPECT_FALSE(parse_MassStatusReqType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<MassStatusReqType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocType) {
@@ -2043,6 +2115,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocType) {
     AllocType out{};
     EXPECT_FALSE(parse_AllocType(nullptr, out));
     EXPECT_FALSE(parse_AllocType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ClearingFeeIndicator) {
@@ -2074,6 +2147,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ClearingFeeIndicator) {
     ClearingFeeIndicator out{};
     EXPECT_FALSE(parse_ClearingFeeIndicator(nullptr, out));
     EXPECT_FALSE(parse_ClearingFeeIndicator("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ClearingFeeIndicator>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PriorityIndicator) {
@@ -2093,6 +2167,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PriorityIndicator) {
     PriorityIndicator out{};
     EXPECT_FALSE(parse_PriorityIndicator(nullptr, out));
     EXPECT_FALSE(parse_PriorityIndicator("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PriorityIndicator>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_QuoteRequestRejectReason) {
@@ -2121,6 +2196,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_QuoteRequestRejectReason) {
     QuoteRequestRejectReason out{};
     EXPECT_FALSE(parse_QuoteRequestRejectReason(nullptr, out));
     EXPECT_FALSE(parse_QuoteRequestRejectReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<QuoteRequestRejectReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AcctIDSource) {
@@ -2144,6 +2220,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AcctIDSource) {
     AcctIDSource out{};
     EXPECT_FALSE(parse_AcctIDSource(nullptr, out));
     EXPECT_FALSE(parse_AcctIDSource("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AcctIDSource>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ConfirmStatus) {
@@ -2166,6 +2243,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ConfirmStatus) {
     ConfirmStatus out{};
     EXPECT_FALSE(parse_ConfirmStatus(nullptr, out));
     EXPECT_FALSE(parse_ConfirmStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ConfirmStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ConfirmTransType) {
@@ -2186,6 +2264,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ConfirmTransType) {
     ConfirmTransType out{};
     EXPECT_FALSE(parse_ConfirmTransType(nullptr, out));
     EXPECT_FALSE(parse_ConfirmTransType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ConfirmTransType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_DeliveryForm) {
@@ -2205,6 +2284,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_DeliveryForm) {
     DeliveryForm out{};
     EXPECT_FALSE(parse_DeliveryForm(nullptr, out));
     EXPECT_FALSE(parse_DeliveryForm("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<DeliveryForm>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_LegSwapType) {
@@ -2226,6 +2306,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_LegSwapType) {
     LegSwapType out{};
     EXPECT_FALSE(parse_LegSwapType(nullptr, out));
     EXPECT_FALSE(parse_LegSwapType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<LegSwapType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_QuotePriceType) {
@@ -2253,6 +2334,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_QuotePriceType) {
     QuotePriceType out{};
     EXPECT_FALSE(parse_QuotePriceType(nullptr, out));
     EXPECT_FALSE(parse_QuotePriceType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<QuotePriceType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_QuoteRespType) {
@@ -2276,6 +2358,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_QuoteRespType) {
     QuoteRespType out{};
     EXPECT_FALSE(parse_QuoteRespType(nullptr, out));
     EXPECT_FALSE(parse_QuoteRespType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<QuoteRespType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PosType) {
@@ -2312,6 +2395,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PosType) {
     PosType out{};
     EXPECT_FALSE(parse_PosType(nullptr, out));
     EXPECT_FALSE(parse_PosType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PosType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PosQtyStatus) {
@@ -2332,6 +2416,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PosQtyStatus) {
     PosQtyStatus out{};
     EXPECT_FALSE(parse_PosQtyStatus(nullptr, out));
     EXPECT_FALSE(parse_PosQtyStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PosQtyStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PosAmtType) {
@@ -2357,6 +2442,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PosAmtType) {
     PosAmtType out{};
     EXPECT_FALSE(parse_PosAmtType(nullptr, out));
     EXPECT_FALSE(parse_PosAmtType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PosAmtType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PosTransType) {
@@ -2379,6 +2465,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PosTransType) {
     PosTransType out{};
     EXPECT_FALSE(parse_PosTransType(nullptr, out));
     EXPECT_FALSE(parse_PosTransType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PosTransType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PosMaintAction) {
@@ -2399,6 +2486,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PosMaintAction) {
     PosMaintAction out{};
     EXPECT_FALSE(parse_PosMaintAction(nullptr, out));
     EXPECT_FALSE(parse_PosMaintAction("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PosMaintAction>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SettlSessID) {
@@ -2419,6 +2507,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SettlSessID) {
     SettlSessID out{};
     EXPECT_FALSE(parse_SettlSessID(nullptr, out));
     EXPECT_FALSE(parse_SettlSessID("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SettlSessID>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AdjustmentType) {
@@ -2440,6 +2529,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AdjustmentType) {
     AdjustmentType out{};
     EXPECT_FALSE(parse_AdjustmentType(nullptr, out));
     EXPECT_FALSE(parse_AdjustmentType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AdjustmentType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PosMaintStatus) {
@@ -2462,6 +2552,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PosMaintStatus) {
     PosMaintStatus out{};
     EXPECT_FALSE(parse_PosMaintStatus(nullptr, out));
     EXPECT_FALSE(parse_PosMaintStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PosMaintStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PosMaintResult) {
@@ -2482,6 +2573,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PosMaintResult) {
     PosMaintResult out{};
     EXPECT_FALSE(parse_PosMaintResult(nullptr, out));
     EXPECT_FALSE(parse_PosMaintResult("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PosMaintResult>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PosReqType) {
@@ -2503,6 +2595,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PosReqType) {
     PosReqType out{};
     EXPECT_FALSE(parse_PosReqType(nullptr, out));
     EXPECT_FALSE(parse_PosReqType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PosReqType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ResponseTransportType) {
@@ -2522,6 +2615,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ResponseTransportType) {
     ResponseTransportType out{};
     EXPECT_FALSE(parse_ResponseTransportType(nullptr, out));
     EXPECT_FALSE(parse_ResponseTransportType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ResponseTransportType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PosReqResult) {
@@ -2545,6 +2639,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PosReqResult) {
     PosReqResult out{};
     EXPECT_FALSE(parse_PosReqResult(nullptr, out));
     EXPECT_FALSE(parse_PosReqResult("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PosReqResult>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PosReqStatus) {
@@ -2565,6 +2660,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PosReqStatus) {
     PosReqStatus out{};
     EXPECT_FALSE(parse_PosReqStatus(nullptr, out));
     EXPECT_FALSE(parse_PosReqStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PosReqStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SettlPriceType) {
@@ -2584,6 +2680,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SettlPriceType) {
     SettlPriceType out{};
     EXPECT_FALSE(parse_SettlPriceType(nullptr, out));
     EXPECT_FALSE(parse_SettlPriceType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SettlPriceType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TradeRequestResult) {
@@ -2610,6 +2707,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TradeRequestResult) {
     TradeRequestResult out{};
     EXPECT_FALSE(parse_TradeRequestResult(nullptr, out));
     EXPECT_FALSE(parse_TradeRequestResult("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TradeRequestResult>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TradeRequestStatus) {
@@ -2630,6 +2728,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TradeRequestStatus) {
     TradeRequestStatus out{};
     EXPECT_FALSE(parse_TradeRequestStatus(nullptr, out));
     EXPECT_FALSE(parse_TradeRequestStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TradeRequestStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TradeReportRejectReason) {
@@ -2653,6 +2752,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TradeReportRejectReason) {
     TradeReportRejectReason out{};
     EXPECT_FALSE(parse_TradeReportRejectReason(nullptr, out));
     EXPECT_FALSE(parse_TradeReportRejectReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TradeReportRejectReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SideMultiLegReportingType) {
@@ -2673,6 +2773,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SideMultiLegReportingType) {
     SideMultiLegReportingType out{};
     EXPECT_FALSE(parse_SideMultiLegReportingType(nullptr, out));
     EXPECT_FALSE(parse_SideMultiLegReportingType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SideMultiLegReportingType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TrdRegTimestampType) {
@@ -2695,6 +2796,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TrdRegTimestampType) {
     TrdRegTimestampType out{};
     EXPECT_FALSE(parse_TrdRegTimestampType(nullptr, out));
     EXPECT_FALSE(parse_TrdRegTimestampType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TrdRegTimestampType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ConfirmType) {
@@ -2715,6 +2817,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ConfirmType) {
     ConfirmType out{};
     EXPECT_FALSE(parse_ConfirmType(nullptr, out));
     EXPECT_FALSE(parse_ConfirmType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ConfirmType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ConfirmRejReason) {
@@ -2735,6 +2838,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ConfirmRejReason) {
     ConfirmRejReason out{};
     EXPECT_FALSE(parse_ConfirmRejReason(nullptr, out));
     EXPECT_FALSE(parse_ConfirmRejReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ConfirmRejReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_BookingType) {
@@ -2755,6 +2859,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_BookingType) {
     BookingType out{};
     EXPECT_FALSE(parse_BookingType(nullptr, out));
     EXPECT_FALSE(parse_BookingType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<BookingType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocSettlInstType) {
@@ -2777,6 +2882,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocSettlInstType) {
     AllocSettlInstType out{};
     EXPECT_FALSE(parse_AllocSettlInstType(nullptr, out));
     EXPECT_FALSE(parse_AllocSettlInstType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocSettlInstType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TerminationType) {
@@ -2798,6 +2904,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TerminationType) {
     TerminationType out{};
     EXPECT_FALSE(parse_TerminationType(nullptr, out));
     EXPECT_FALSE(parse_TerminationType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TerminationType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_SettlInstReqRejCode) {
@@ -2819,6 +2926,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_SettlInstReqRejCode) {
     SettlInstReqRejCode out{};
     EXPECT_FALSE(parse_SettlInstReqRejCode(nullptr, out));
     EXPECT_FALSE(parse_SettlInstReqRejCode("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<SettlInstReqRejCode>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocReportType) {
@@ -2840,6 +2948,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocReportType) {
     AllocReportType out{};
     EXPECT_FALSE(parse_AllocReportType(nullptr, out));
     EXPECT_FALSE(parse_AllocReportType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocReportType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocCancReplaceReason) {
@@ -2860,6 +2969,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocCancReplaceReason) {
     AllocCancReplaceReason out{};
     EXPECT_FALSE(parse_AllocCancReplaceReason(nullptr, out));
     EXPECT_FALSE(parse_AllocCancReplaceReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocCancReplaceReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocAccountType) {
@@ -2884,6 +2994,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocAccountType) {
     AllocAccountType out{};
     EXPECT_FALSE(parse_AllocAccountType(nullptr, out));
     EXPECT_FALSE(parse_AllocAccountType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocAccountType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PartySubIDType) {
@@ -2927,6 +3038,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PartySubIDType) {
     PartySubIDType out{};
     EXPECT_FALSE(parse_PartySubIDType(nullptr, out));
     EXPECT_FALSE(parse_PartySubIDType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PartySubIDType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocIntermedReqType) {
@@ -2950,6 +3062,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocIntermedReqType) {
     AllocIntermedReqType out{};
     EXPECT_FALSE(parse_AllocIntermedReqType(nullptr, out));
     EXPECT_FALSE(parse_AllocIntermedReqType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocIntermedReqType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ApplQueueResolution) {
@@ -2971,6 +3084,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ApplQueueResolution) {
     ApplQueueResolution out{};
     EXPECT_FALSE(parse_ApplQueueResolution(nullptr, out));
     EXPECT_FALSE(parse_ApplQueueResolution("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ApplQueueResolution>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ApplQueueAction) {
@@ -2992,6 +3106,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ApplQueueAction) {
     ApplQueueAction out{};
     EXPECT_FALSE(parse_ApplQueueAction(nullptr, out));
     EXPECT_FALSE(parse_ApplQueueAction("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ApplQueueAction>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AvgPxIndicator) {
@@ -3012,6 +3127,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AvgPxIndicator) {
     AvgPxIndicator out{};
     EXPECT_FALSE(parse_AvgPxIndicator(nullptr, out));
     EXPECT_FALSE(parse_AvgPxIndicator("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AvgPxIndicator>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TradeAllocIndicator) {
@@ -3032,6 +3148,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TradeAllocIndicator) {
     TradeAllocIndicator out{};
     EXPECT_FALSE(parse_TradeAllocIndicator(nullptr, out));
     EXPECT_FALSE(parse_TradeAllocIndicator("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TradeAllocIndicator>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ExpirationCycle) {
@@ -3051,6 +3168,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ExpirationCycle) {
     ExpirationCycle out{};
     EXPECT_FALSE(parse_ExpirationCycle(nullptr, out));
     EXPECT_FALSE(parse_ExpirationCycle("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ExpirationCycle>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TrdType) {
@@ -3079,6 +3197,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TrdType) {
     TrdType out{};
     EXPECT_FALSE(parse_TrdType(nullptr, out));
     EXPECT_FALSE(parse_TrdType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TrdType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PegMoveType) {
@@ -3098,6 +3217,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PegMoveType) {
     PegMoveType out{};
     EXPECT_FALSE(parse_PegMoveType(nullptr, out));
     EXPECT_FALSE(parse_PegMoveType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PegMoveType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PegOffsetType) {
@@ -3119,6 +3239,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PegOffsetType) {
     PegOffsetType out{};
     EXPECT_FALSE(parse_PegOffsetType(nullptr, out));
     EXPECT_FALSE(parse_PegOffsetType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PegOffsetType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PegLimitType) {
@@ -3139,6 +3260,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PegLimitType) {
     PegLimitType out{};
     EXPECT_FALSE(parse_PegLimitType(nullptr, out));
     EXPECT_FALSE(parse_PegLimitType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PegLimitType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PegRoundDirection) {
@@ -3158,6 +3280,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PegRoundDirection) {
     PegRoundDirection out{};
     EXPECT_FALSE(parse_PegRoundDirection(nullptr, out));
     EXPECT_FALSE(parse_PegRoundDirection("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PegRoundDirection>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_PegScope) {
@@ -3179,6 +3302,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_PegScope) {
     PegScope out{};
     EXPECT_FALSE(parse_PegScope(nullptr, out));
     EXPECT_FALSE(parse_PegScope("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<PegScope>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_DiscretionMoveType) {
@@ -3198,6 +3322,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_DiscretionMoveType) {
     DiscretionMoveType out{};
     EXPECT_FALSE(parse_DiscretionMoveType(nullptr, out));
     EXPECT_FALSE(parse_DiscretionMoveType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<DiscretionMoveType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_DiscretionOffsetType) {
@@ -3219,6 +3344,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_DiscretionOffsetType) {
     DiscretionOffsetType out{};
     EXPECT_FALSE(parse_DiscretionOffsetType(nullptr, out));
     EXPECT_FALSE(parse_DiscretionOffsetType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<DiscretionOffsetType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_DiscretionLimitType) {
@@ -3239,6 +3365,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_DiscretionLimitType) {
     DiscretionLimitType out{};
     EXPECT_FALSE(parse_DiscretionLimitType(nullptr, out));
     EXPECT_FALSE(parse_DiscretionLimitType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<DiscretionLimitType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_DiscretionRoundDirection) {
@@ -3258,6 +3385,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_DiscretionRoundDirection) {
     DiscretionRoundDirection out{};
     EXPECT_FALSE(parse_DiscretionRoundDirection(nullptr, out));
     EXPECT_FALSE(parse_DiscretionRoundDirection("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<DiscretionRoundDirection>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_DiscretionScope) {
@@ -3279,6 +3407,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_DiscretionScope) {
     DiscretionScope out{};
     EXPECT_FALSE(parse_DiscretionScope(nullptr, out));
     EXPECT_FALSE(parse_DiscretionScope("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<DiscretionScope>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TargetStrategy) {
@@ -3299,6 +3428,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TargetStrategy) {
     TargetStrategy out{};
     EXPECT_FALSE(parse_TargetStrategy(nullptr, out));
     EXPECT_FALSE(parse_TargetStrategy("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TargetStrategy>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_LastLiquidityInd) {
@@ -3319,6 +3449,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_LastLiquidityInd) {
     LastLiquidityInd out{};
     EXPECT_FALSE(parse_LastLiquidityInd(nullptr, out));
     EXPECT_FALSE(parse_LastLiquidityInd("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<LastLiquidityInd>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_ShortSaleReason) {
@@ -3342,6 +3473,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_ShortSaleReason) {
     ShortSaleReason out{};
     EXPECT_FALSE(parse_ShortSaleReason(nullptr, out));
     EXPECT_FALSE(parse_ShortSaleReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<ShortSaleReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_QtyType) {
@@ -3361,6 +3493,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_QtyType) {
     QtyType out{};
     EXPECT_FALSE(parse_QtyType(nullptr, out));
     EXPECT_FALSE(parse_QtyType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<QtyType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TradeReportType) {
@@ -3386,6 +3519,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TradeReportType) {
     TradeReportType out{};
     EXPECT_FALSE(parse_TradeReportType(nullptr, out));
     EXPECT_FALSE(parse_TradeReportType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TradeReportType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AllocNoOrdersType) {
@@ -3405,6 +3539,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AllocNoOrdersType) {
     AllocNoOrdersType out{};
     EXPECT_FALSE(parse_AllocNoOrdersType(nullptr, out));
     EXPECT_FALSE(parse_AllocNoOrdersType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AllocNoOrdersType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_EventType) {
@@ -3427,6 +3562,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_EventType) {
     EventType out{};
     EXPECT_FALSE(parse_EventType(nullptr, out));
     EXPECT_FALSE(parse_EventType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<EventType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_InstrAttribType) {
@@ -3467,6 +3603,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_InstrAttribType) {
     InstrAttribType out{};
     EXPECT_FALSE(parse_InstrAttribType(nullptr, out));
     EXPECT_FALSE(parse_InstrAttribType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<InstrAttribType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CPProgram) {
@@ -3487,6 +3624,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CPProgram) {
     CPProgram out{};
     EXPECT_FALSE(parse_CPProgram(nullptr, out));
     EXPECT_FALSE(parse_CPProgram("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CPProgram>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_MiscFeeBasis) {
@@ -3507,6 +3645,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_MiscFeeBasis) {
     MiscFeeBasis out{};
     EXPECT_FALSE(parse_MiscFeeBasis(nullptr, out));
     EXPECT_FALSE(parse_MiscFeeBasis("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<MiscFeeBasis>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CollAsgnReason) {
@@ -3532,6 +3671,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CollAsgnReason) {
     CollAsgnReason out{};
     EXPECT_FALSE(parse_CollAsgnReason(nullptr, out));
     EXPECT_FALSE(parse_CollAsgnReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CollAsgnReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CollInquiryQualifier) {
@@ -3557,6 +3697,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CollInquiryQualifier) {
     CollInquiryQualifier out{};
     EXPECT_FALSE(parse_CollInquiryQualifier(nullptr, out));
     EXPECT_FALSE(parse_CollInquiryQualifier("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CollInquiryQualifier>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CollAsgnTransType) {
@@ -3579,6 +3720,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CollAsgnTransType) {
     CollAsgnTransType out{};
     EXPECT_FALSE(parse_CollAsgnTransType(nullptr, out));
     EXPECT_FALSE(parse_CollAsgnTransType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CollAsgnTransType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CollAsgnRespType) {
@@ -3600,6 +3742,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CollAsgnRespType) {
     CollAsgnRespType out{};
     EXPECT_FALSE(parse_CollAsgnRespType(nullptr, out));
     EXPECT_FALSE(parse_CollAsgnRespType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CollAsgnRespType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CollAsgnRejectReason) {
@@ -3624,6 +3767,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CollAsgnRejectReason) {
     CollAsgnRejectReason out{};
     EXPECT_FALSE(parse_CollAsgnRejectReason(nullptr, out));
     EXPECT_FALSE(parse_CollAsgnRejectReason("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CollAsgnRejectReason>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CollStatus) {
@@ -3646,6 +3790,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CollStatus) {
     CollStatus out{};
     EXPECT_FALSE(parse_CollStatus(nullptr, out));
     EXPECT_FALSE(parse_CollStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CollStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_DeliveryType) {
@@ -3667,6 +3812,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_DeliveryType) {
     DeliveryType out{};
     EXPECT_FALSE(parse_DeliveryType(nullptr, out));
     EXPECT_FALSE(parse_DeliveryType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<DeliveryType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_UserRequestType) {
@@ -3688,6 +3834,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_UserRequestType) {
     UserRequestType out{};
     EXPECT_FALSE(parse_UserRequestType(nullptr, out));
     EXPECT_FALSE(parse_UserRequestType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<UserRequestType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_UserStatus) {
@@ -3711,6 +3858,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_UserStatus) {
     UserStatus out{};
     EXPECT_FALSE(parse_UserStatus(nullptr, out));
     EXPECT_FALSE(parse_UserStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<UserStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_StatusValue) {
@@ -3732,6 +3880,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_StatusValue) {
     StatusValue out{};
     EXPECT_FALSE(parse_StatusValue(nullptr, out));
     EXPECT_FALSE(parse_StatusValue("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<StatusValue>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_NetworkRequestType) {
@@ -3753,6 +3902,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_NetworkRequestType) {
     NetworkRequestType out{};
     EXPECT_FALSE(parse_NetworkRequestType(nullptr, out));
     EXPECT_FALSE(parse_NetworkRequestType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<NetworkRequestType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_NetworkStatusResponseType) {
@@ -3772,6 +3922,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_NetworkStatusResponseType) {
     NetworkStatusResponseType out{};
     EXPECT_FALSE(parse_NetworkStatusResponseType(nullptr, out));
     EXPECT_FALSE(parse_NetworkStatusResponseType("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<NetworkStatusResponseType>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_TrdRptStatus) {
@@ -3791,6 +3942,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_TrdRptStatus) {
     TrdRptStatus out{};
     EXPECT_FALSE(parse_TrdRptStatus(nullptr, out));
     EXPECT_FALSE(parse_TrdRptStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<TrdRptStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_AffirmStatus) {
@@ -3811,6 +3963,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_AffirmStatus) {
     AffirmStatus out{};
     EXPECT_FALSE(parse_AffirmStatus(nullptr, out));
     EXPECT_FALSE(parse_AffirmStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<AffirmStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CollAction) {
@@ -3831,6 +3984,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CollAction) {
     CollAction out{};
     EXPECT_FALSE(parse_CollAction(nullptr, out));
     EXPECT_FALSE(parse_CollAction("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CollAction>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CollInquiryStatus) {
@@ -3853,6 +4007,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CollInquiryStatus) {
     CollInquiryStatus out{};
     EXPECT_FALSE(parse_CollInquiryStatus(nullptr, out));
     EXPECT_FALSE(parse_CollInquiryStatus("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CollInquiryStatus>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, RoundTrips_CollInquiryResult) {
@@ -3881,6 +4036,7 @@ TEST(FIX4_4_EnumsTest, RoundTrips_CollInquiryResult) {
     CollInquiryResult out{};
     EXPECT_FALSE(parse_CollInquiryResult(nullptr, out));
     EXPECT_FALSE(parse_CollInquiryResult("~~~", out));
+    EXPECT_STREQ(to_cstr(static_cast<CollInquiryResult>(0xFF)), "");
 }
 
 TEST(FIX4_4_EnumsTest, MaskHelpers_ExecInst) {
@@ -4001,4 +4157,8 @@ TEST(FIX4_4_EnumsTest, MaskHelpers_Scope) {
     (void)to_string_Scope(0, buf, sizeof(buf));
     EXPECT_STREQ(buf, "");
     (void)to_string_Scope(m, buf, 2);
+}
+
+TEST(FIX4_4_EnumsTest, SampleMapMissingKeyReturnsEmpty) {
+    EXPECT_TRUE(fix44::samples::map_samples["__missing_sample__"].empty());
 }

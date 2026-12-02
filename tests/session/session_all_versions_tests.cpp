@@ -661,6 +661,22 @@ TEST_P(SessionAllVersionsTests, SendFailurePaths) {
 		}                                                                                          \
 	}
 
+TEST_P(SessionAllVersionsTests, NullLogAndStoreFallBackToNullImplementations) {
+	falconfix::SessionConfig cfg;
+	cfg.protocol.version = GetParam().version;
+	cfg.connection.heartBtIntMs = 30000;
+	cfg.connection.validateSendingTime = false;
+	cfg.sessionID = falconfix::SessionID(GetParam().beginString, "SRV_MV", "CLI_MV");
+
+	CaptureConnection conn;
+	auto nullSession = falconfix::ProtocolFactory::createSession(app, cfg, nullptr, nullptr);
+	ASSERT_NE(nullSession, nullptr);
+	nullSession->bindConnection(conn);
+	EXPECT_TRUE(nullSession->onConnected().ok());
+	(void)nullSession->onDisconnected();
+	EXPECT_TRUE(nullSession->isDisconnected());
+}
+
 FALCON_HELPER_TESTS(fix42, Fix42EngineHelpers)
 FALCON_HELPER_TESTS(fix43, Fix43EngineHelpers)
 FALCON_HELPER_TESTS(fix44, Fix44EngineHelpers)

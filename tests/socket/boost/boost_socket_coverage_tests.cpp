@@ -876,3 +876,83 @@ TEST(BoostTCPSocketSSLTests, ClientDetectsServerSideClose) {
 
 	socket->close();
 }
+
+// ---------------------------------------------------------------------------
+// Write failures when the peer goes away mid-transfer
+// ---------------------------------------------------------------------------
+
+class BoostPeerGoneWriteTests : public ::testing::TestWithParam<sock::TCPMode> {
+protected:
+	static constexpr std::size_t BIG_PAYLOAD = 64u * 1024u * 1024u;
+
+	AcceptState state;
+	Events client;
+	sock::BoostSocketContext engine;
+	std::shared_ptr<sock::ITCPServer> server;
+	std::shared_ptr<sock::ITCPSocket> socket;
+
+	void connectPair(uint16_t port) {
+		const bool ssl = GetParam() == sock::TCPMode::SSL;
+		ASSERT_TRUE(engine.start(2));
+
+		server = engine.createTCPServer(GetParam());
+		ASSERT_NE(server, nullptr);
+		if (ssl)
+			server->setOptions(serverSSLOptions());
+		server->setCallbacks(makeAcceptCallbacks(state));
+		ASSERT_TRUE(server->listen("127.0.0.1", port, GetParam()));
+
+		socket = engine.createTCPSocket(GetParam());
+		ASSERT_NE(socket, nullptr);
+		socket->setOptions(ssl ? clientSSLOptions(false) : sock::SocketOptions{});
+		socket->setCallbacks(makeCallbacks(client));
+		ASSERT_TRUE(socket->connect("127.0.0.1", port));
+		ASSERT_TRUE(waitUntil([&] { return client.isConnected(); }));
+		ASSERT_TRUE(waitUntil([&] { return state.first() != nullptr; }));
+	}
+};
+
+TEST_P(BoostPeerGoneWriteTests, AsyncWriteToVanishedPeerClosesSocket) {
+	const bool ssl = GetParam() == sock::TCPMode::SSL;
+	connectPair(ssl ? 32341 : 32340);
+
+	auto peer = state.first();
+	std::string big(BIG_PAYLOAD, 'x');
+	ASSERT_TRUE(socket->writeAsync(big.data(), big.size()));
+
+	ASSERT_TRUE(waitUntil([&] { return state.peer.dataSize() > 0; }));
+	peer->close();
+
+	EXPECT_TRUE(waitUntil([&] { return client.isClosed(); }, 20000ms));
+	EXPECT_FALSE(socket->isOpen());
+
+	socket->close();
+	server->close();
+}
+
+TEST_P(BoostPeerGoneWriteTests, SyncWriteToVanishedPeerReportsError) {
+	if (GetParam() != sock::TCPMode::Plain)
+		GTEST_SKIP() << "off-strand SSL writes are queued, covered by the async test";
+
+	connectPair(32342);
+
+	auto peer = state.first();
+	std::thread closer([&] {
+		(void)waitUntil([&] { return state.peer.dataSize() > 0; });
+		peer->close();
+	});
+
+	std::string big(BIG_PAYLOAD, 'x');
+	const auto sent = socket->write(big.data(), big.size());
+	closer.join();
+
+	EXPECT_LT(sent, big.size());
+	EXPECT_TRUE(waitUntil([&] { return client.hasError(codes::socket::WRITE_FAILED) || client.isClosed(); }));
+
+	socket->close();
+	server->close();
+}
+
+INSTANTIATE_TEST_SUITE_P(Modes,
+	BoostPeerGoneWriteTests,
+	::testing::Values(sock::TCPMode::Plain, sock::TCPMode::SSL));

@@ -1,0 +1,346 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cstddef>
+#include <initializer_list>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include <app/fix_application.h>
+#include <connection/i_connection.h>
+#include <logger/message_log.h>
+#include <FIX4.2/engine/session.h>
+#include <FIX4.3/engine/session.h>
+#include <FIX4.4/engine/session.h>
+#include <runtime/protocol_factory.h>
+#include <session/session_id.h>
+#include <session/session_settings.h>
+#include <store/memory_message_store.h>
+#include <store/message_store_base.h>
+
+namespace {
+
+struct VersionParam {
+	const char *beginString;
+	falconfix::ProtocolVersion version;
+};
+
+class FaultApp final : public falconfix::FIXApplication {
+public:
+	bool failAdmin{false};
+
+	void onCreate(const falconfix::SessionID &) override {}
+	void onLogon(const falconfix::SessionID &) override {}
+	void onLogout(const falconfix::SessionID &) override {}
+	FFStatus toAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override {
+		return failAdmin ? FF_SYS_ERR(BAD_ALLOC) : FF_OK();
+	}
+	FFStatus fromAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
+	FFStatus toApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
+	FFStatus fromApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
+};
+
+class FaultConnection final : public falconfix::IConnection {
+public:
+	std::vector<std::string> writes;
+	bool failWrite{false};
+
+	FFStatus start() noexcept override { return FF_OK(); }
+	FFStatus write(const char *data, std::size_t size) noexcept override {
+		if (failWrite) {
+			return FF_SYS_ERR(BAD_ALLOC);
+		}
+		writes.emplace_back(data, size);
+		return FF_OK();
+	}
+	FFStatus writeAsync(const char *data, std::size_t size) noexcept override {
+		writes.emplace_back(data, size);
+		return FF_OK();
+	}
+	void close() noexcept override {}
+	void detach() noexcept override {}
+	FFStatus onTimer() noexcept override { return FF_OK(); }
+};
+
+struct Preloaded {
+	int64_t seqNum;
+	bool admin;
+	std::string raw;
+};
+
+class PreloadedStore final : public falconfix::MessageStoreBase {
+public:
+	explicit PreloadedStore(const std::vector<Preloaded> &preload) noexcept : MessageStoreBase(true) {
+		for (const auto &p : preload) {
+			m_outgoing.push_back({p.seqNum, p.admin ? "0" : "D", p.admin, p.raw});
+		}
+	}
+
+	FFStatus storeOutgoing(int64_t seqNum, std::string_view msgType, bool admin,
+						   std::string_view raw) noexcept override {
+		m_outgoing.push_back({seqNum, std::string(msgType), admin, std::string(raw)});
+		return FF_OK();
+	}
+
+	FFStatus storeIncoming(int64_t, std::string_view) noexcept override { return FF_OK(); }
+};
+
+using Fields = std::initializer_list<std::pair<int, std::string_view>>;
+
+std::string rawMessage(std::string_view beginString, Fields fields) {
+	constexpr char soh = '\x01';
+	std::string body;
+	for (const auto &[tag, value] : fields) {
+		body += std::to_string(tag);
+		body += '=';
+		body.append(value.data(), value.size());
+		body.push_back(soh);
+	}
+	std::string raw = "8=" + std::string(beginString);
+	raw.push_back(soh);
+	raw += "9=" + std::to_string(body.size());
+	raw.push_back(soh);
+	raw += body;
+	raw += "10=000";
+	raw.push_back(soh);
+	return raw;
+}
+
+bool anyWriteContains(const std::vector<std::string> &writes, std::string_view needle) {
+	for (const auto &w : writes) {
+		if (w.find(needle) != std::string::npos) {
+			return true;
+		}
+	}
+	return false;
+}
+
+class SessionFaultTests : public ::testing::TestWithParam<VersionParam> {
+protected:
+	void SetUp() override { createSession(); }
+
+	void createSession() {
+		connection.writes.clear();
+		connection.failWrite = false;
+		app.failAdmin = false;
+		falconfix::SessionConfig cfg;
+		cfg.protocol.version = GetParam().version;
+		cfg.connection.heartBtIntMs = heartBtIntMs;
+		cfg.connection.validateSendingTime = false;
+		cfg.sessionID = falconfix::SessionID(GetParam().beginString, "SRV_MV", "CLI_MV");
+
+		session = falconfix::ProtocolFactory::createSession(
+			app, cfg, std::make_unique<falconfix::NullMessageLog>(),
+			std::make_unique<PreloadedStore>(preload));
+		ASSERT_NE(session, nullptr);
+		session->bindConnection(connection);
+		ASSERT_TRUE(session->onConnected().ok());
+	}
+
+	std::string inbound(std::string_view type, int64_t seq, Fields extra = {}) const {
+		std::vector<std::pair<int, std::string_view>> fields;
+		const std::string seqText = std::to_string(seq);
+		fields.emplace_back(35, type);
+		fields.emplace_back(49, "CLI_MV");
+		fields.emplace_back(56, "SRV_MV");
+		fields.emplace_back(34, seqText);
+		for (const auto &e : extra) {
+			fields.push_back(e);
+		}
+		std::string body;
+		for (const auto &[tag, value] : fields) {
+			body += std::to_string(tag);
+			body += '=';
+			body.append(value.data(), value.size());
+			body.push_back('\x01');
+		}
+		std::string raw = "8=" + std::string(GetParam().beginString) + '\x01';
+		raw += "9=" + std::to_string(body.size()) + '\x01';
+		raw += body;
+		raw += "10=000\x01";
+		return raw;
+	}
+
+	std::string next(std::string_view type, Fields extra = {}) const {
+		return inbound(type, session->nextTargetSeqNumForTest(), extra);
+	}
+
+	FFStatus feed(const std::string &raw) { return session->onReceive(raw.data(), raw.size()); }
+
+	FFStatus sendReject(int64_t seq, std::string_view type, int32_t reason, std::string_view text)
+	{
+		auto *raw = session.get();
+		if (auto *s = dynamic_cast<fix42::engine::Session *>(raw))
+		{
+			return s->sendBusinessRejectForTest(seq, type, reason, text);
+		}
+		if (auto *s = dynamic_cast<fix43::engine::Session *>(raw))
+		{
+			return s->sendBusinessRejectForTest(seq, type, reason, text);
+		}
+		return dynamic_cast<fix44::engine::Session *>(raw)->sendBusinessRejectForTest(seq, type,
+																					  reason, text);
+	}
+
+	void logon() { ASSERT_TRUE(feed(next("A", {{98, "0"}, {108, "30"}})).ok()); }
+
+	std::vector<Preloaded> preload;
+	uint64_t heartBtIntMs{30000};
+	FaultApp app;
+	FaultConnection connection;
+	std::unique_ptr<falconfix::SessionBase> session;
+};
+
+TEST_P(SessionFaultTests, OnConnectedWhileConnectedIsNoOp) {
+	const auto writesBefore = connection.writes.size();
+	EXPECT_TRUE(session->onConnected().ok());
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+}
+
+TEST_P(SessionFaultTests, LogoutSendFailureIsReported) {
+	logon();
+	connection.failWrite = true;
+	EXPECT_FALSE(session->doLogout("bye").ok());
+}
+
+TEST_P(SessionFaultTests, ReceivedLogoutReplyFailureIsReported) {
+	logon();
+	connection.failWrite = true;
+	EXPECT_FALSE(feed(next("5")).ok());
+}
+
+TEST_P(SessionFaultTests, DuplicateLogonLogoutFailureIsReported) {
+	logon();
+	connection.failWrite = true;
+	EXPECT_FALSE(feed(next("A", {{98, "0"}, {108, "30"}})).ok());
+}
+
+TEST_P(SessionFaultTests, InvalidEncryptMethodLogoutFailureIsReported) {
+	connection.failWrite = true;
+	EXPECT_FALSE(feed(next("A", {{98, "1"}, {108, "30"}})).ok());
+}
+
+TEST_P(SessionFaultTests, InvalidHeartBtIntLogoutFailureIsReported) {
+	connection.failWrite = true;
+	EXPECT_FALSE(feed(next("A", {{98, "0"}, {108, "0"}})).ok());
+}
+
+TEST_P(SessionFaultTests, TestRequestSendFailureIsReported) {
+	heartBtIntMs = 40;
+	createSession();
+	logon();
+	std::this_thread::sleep_for(std::chrono::milliseconds(120));
+	connection.failWrite = true;
+	EXPECT_FALSE(session->onTimer().ok());
+}
+
+TEST_P(SessionFaultTests, ResendRequestFailureOnGapIsReported) {
+	logon();
+	connection.failWrite = true;
+	EXPECT_FALSE(feed(inbound("0", 50)).ok());
+}
+
+TEST_P(SessionFaultTests, ResendRequestFailureOnLogonGapIsReported) {
+	connection.failWrite = true;
+	EXPECT_FALSE(feed(inbound("A", 5, {{98, "0"}, {108, "30"}})).ok());
+}
+
+TEST_P(SessionFaultTests, GapRecoveryWhileClosingSendsNoSecondLogout) {
+	logon();
+	ASSERT_FALSE(feed(inbound("0", 5)).ok());
+	ASSERT_TRUE(session->doLogout("bye").ok());
+	const auto writesBefore = connection.writes.size();
+	EXPECT_TRUE(feed(next("0")).ok());
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+}
+
+TEST_P(SessionFaultTests, MalformedStoredMessagesAreReplacedByGapFills) {
+	preload = {{1, false, std::string("A\x01")},
+			   {2, false, std::string("A=1\x01")},
+			   {3, false, std::string("35=D\x01")},
+			   {5, false, std::string("B\x01")}};
+	createSession();
+	logon();
+	EXPECT_TRUE(feed(next("2", {{7, "1"}, {16, "5"}})).ok());
+	EXPECT_TRUE(anyWriteContains(connection.writes, "123=Y"));
+}
+
+TEST_P(SessionFaultTests, ResendOfStoredMessageWriteFailureIsReported) {
+	preload = {{1, false, rawMessage(GetParam().beginString,
+									 {{35, "D"}, {49, "SRV_MV"}, {56, "CLI_MV"}, {34, "1"},
+									  {52, "20240101-00:00:00"}})}};
+	createSession();
+	logon();
+	connection.failWrite = true;
+	EXPECT_FALSE(feed(next("2", {{7, "1"}, {16, "1"}})).ok());
+}
+
+TEST_P(SessionFaultTests, GapFillWriteFailureDuringResendIsReported) {
+	preload = {{1, false, std::string("A\x01")}};
+	createSession();
+	logon();
+	connection.failWrite = true;
+	EXPECT_FALSE(feed(next("2", {{7, "1"}, {16, "1"}})).ok());
+}
+
+TEST_P(SessionFaultTests, BusinessRejectIsSentWithAndWithoutText) {
+	logon();
+	EXPECT_TRUE(sendReject(1, "D", 3, "no such").ok());
+	EXPECT_TRUE(sendReject(2, "D", 0, {}).ok());
+	EXPECT_TRUE(anyWriteContains(connection.writes, "35=j"));
+	connection.failWrite = true;
+	EXPECT_FALSE(sendReject(3, "D", 0, "x").ok());
+}
+
+TEST_P(SessionFaultTests, PendingBufferConsumesProcessedFramesBeforeIncompleteTail) {
+	logon();
+	const int64_t n = session->nextTargetSeqNumForTest();
+	const std::string first = inbound("0", n);
+	const std::string second = inbound("0", n + 1);
+	const std::size_t firstCut = first.size() / 2;
+	const std::size_t secondCut = second.size() / 2;
+
+	EXPECT_TRUE(feed(first.substr(0, firstCut)).ok());
+	EXPECT_TRUE(feed(first.substr(firstCut) + second.substr(0, secondCut)).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), n + 1);
+	EXPECT_TRUE(feed(second.substr(secondCut)).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), n + 2);
+}
+
+TEST_P(SessionFaultTests, PendingBufferIsClearedOnParseError) {
+	logon();
+	const int64_t n = session->nextTargetSeqNumForTest();
+	EXPECT_TRUE(feed(std::string("8=") + GetParam().beginString + "\x01" + "9=5\x01").ok());
+	EXPECT_FALSE(feed(std::string("35=0\x01") + "XX").ok());
+
+	EXPECT_TRUE(feed(inbound("0", n)).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), n + 1);
+}
+
+TEST_P(SessionFaultTests, PendingBufferReserveFailureIsReported) {
+	logon();
+	const int64_t n = session->nextTargetSeqNumForTest();
+	const std::string first = inbound("0", n);
+	ASSERT_TRUE(feed(first.substr(0, first.size() / 2)).ok());
+
+	const char byte = 'x';
+	const auto rc = session->onReceive(&byte, static_cast<std::size_t>(1) << 62);
+	EXPECT_FALSE(rc.ok());
+	EXPECT_EQ(rc.code, falconfix::errors::code::system::OUT_OF_MEMORY);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+	Versions,
+	SessionFaultTests,
+	::testing::Values(VersionParam{"FIX4.2", falconfix::ProtocolVersion::FIX42},
+					  VersionParam{"FIX4.3", falconfix::ProtocolVersion::FIX43},
+					  VersionParam{"FIX4.4", falconfix::ProtocolVersion::FIX44}));
+
+} // namespace

@@ -39,6 +39,7 @@ def _render(version: str, header: str) -> str:
 		"#include <cstring>",
 		"",
 		f"#include <{version}/core/enums.h>",
+		f"#include <{version}/samples/fix_messages.h>",
 		"",
 		f"using namespace {ns}::enums;",
 		"",
@@ -80,6 +81,7 @@ def _render(version: str, header: str) -> str:
 			lines.append(f"    EXPECT_FALSE(parse_{typ}(\"~~~\", out));")
 		else:
 			lines.append("    }")
+		lines.append(f"    EXPECT_STREQ(to_cstr(static_cast<{typ}>(0xFF)), \"\");")
 		lines.append("}")
 		lines.append("")
 	to_string = {name: mask for name, mask in _TO_STRING_RE.findall(header)}
@@ -101,12 +103,16 @@ def _render(version: str, header: str) -> str:
 			lines.append(f"    (void)to_string_{name}(m, buf, 2);")
 		lines.append("}")
 		lines.append("")
+	lines.append(f"TEST({suite}, SampleMapMissingKeyReturnsEmpty) {{")
+	lines.append(f"    EXPECT_TRUE({ns}::samples::map_samples[\"__missing_sample__\"].empty());")
+	lines.append("}")
+	lines.append("")
 	return "\n".join(lines)
 
 
 def generate(version: str) -> Path:
 	header = (REPO_ROOT / "src" / "engine" / "include" / version / "core" / "enums.h").read_text(encoding="utf-8")
-	out = REPO_ROOT / "tests" / "engine" / version / "utils" / "enums_tests.cpp"
+	out = REPO_ROOT / 'tests' / 'engine' / version / 'utils' / 'enums_tests.cpp'
 	content = _render(version, header)
 	if not out.exists() or out.read_text(encoding="utf-8") != content:
 		out.write_text(content, encoding="utf-8")
