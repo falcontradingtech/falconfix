@@ -246,7 +246,10 @@ def _emit_plain_impl(fh, cname: str, comp: dict, ns: str, field_type_map: Dict[s
     fh.write("}\n\n")
 
     fh.write(f"bool {cname}::checkRequired() const noexcept {{\n")
-    if nwords > 1:
+    has_required = any(t == "field" and p.get("required", "N") == "Y" for t, _, p in items)
+    if not has_required:
+        pass
+    elif nwords > 1:
         fh.write("    for (std::size_t i = 0; i < NWORDS; ++i) {\n")
         fh.write("        if ((m_presence[i] & REQUIRED[i]) != REQUIRED[i]) {\n")
         fh.write("            return false;\n")
@@ -360,7 +363,10 @@ def _emit_group_entry_impl(fh, scope: str, grp: dict, ns: str, field_type_map: D
     fh.write("}\n\n")
 
     fh.write(f"bool {scope}::checkRequired() const noexcept {{\n")
-    if nwords > 1:
+    has_required = any(t == "field" and p.get("required", "N") == "Y" for t, _, p in items)
+    if not has_required:
+        pass
+    elif nwords > 1:
         fh.write("    for (std::size_t i = 0; i < NWORDS; ++i) {\n")
         fh.write("        if ((m_presence[i] & REQUIRED[i]) != REQUIRED[i]) {\n")
         fh.write("            return false;\n")
@@ -459,16 +465,6 @@ def _emit_group_component_impl(fh, cname: str, comp: dict, ns: str, field_type_m
     fh.write("}\n\n")
 
     fh.write(f"bool {cname}::checkRequired() const noexcept {{\n")
-    if nwords > 1:
-        fh.write("    for (std::size_t i = 0; i < NWORDS; ++i) {\n")
-        fh.write("        if ((m_presence[i] & REQUIRED[i]) != REQUIRED[i]) {\n")
-        fh.write("            return false;\n")
-        fh.write("        }\n")
-        fh.write("    }\n")
-    else:
-        fh.write("    if ((m_presence & REQUIRED) != REQUIRED) {\n")
-        fh.write("        return false;\n")
-        fh.write("    }\n")
     for gname, _ in group_items:
         fh.write(f"    for (const auto &entry : m_{gname}Group) {{\n")
         fh.write("        if (!entry.checkRequired()) {\n")
