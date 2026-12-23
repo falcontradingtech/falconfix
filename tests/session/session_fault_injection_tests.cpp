@@ -22,8 +22,10 @@
 #include <runtime/protocol_factory.h>
 #include <session/session_id.h>
 #include <session/session_settings.h>
+#include <session/tcp_frame_view.h>
 #include <store/memory_message_store.h>
 #include <store/message_store_base.h>
+#include <utils/utc_timestamp.h>
 
 namespace {
 
@@ -51,6 +53,8 @@ class FaultConnection final : public falconfix::IConnection {
 public:
 	std::vector<std::string> writes;
 	bool failWrite{false};
+	bool disconnected{false};
+	bool closed{false};
 
 	FFStatus start() noexcept override { return FF_OK(); }
 	FFStatus write(const char *data, std::size_t size) noexcept override {
@@ -64,8 +68,8 @@ public:
 		writes.emplace_back(data, size);
 		return FF_OK();
 	}
-	void disconnect() noexcept override {}
-	void close() noexcept override {}
+	void disconnect() noexcept override { disconnected = true; }
+	void close() noexcept override { closed = true; }
 	void detach() noexcept override {}
 	FFStatus onTimer() noexcept override { return FF_OK(); }
 };
@@ -130,11 +134,14 @@ protected:
 	void createSession() {
 		connection.writes.clear();
 		connection.failWrite = false;
+		connection.disconnected = false;
+		connection.closed = false;
 		app.failAdmin = false;
 		falconfix::SessionConfig cfg;
 		cfg.protocol.version = GetParam().version;
 		cfg.connection.heartBtIntMs = heartBtIntMs;
-		cfg.connection.validateSendingTime = false;
+		cfg.connection.validateSendingTime = validateSendingTime;
+		cfg.connection.connectionType = connectionType;
 		cfg.sessionID = falconfix::SessionID(GetParam().beginString, "SRV_MV", "CLI_MV");
 
 		session = falconfix::ProtocolFactory::createSession(
@@ -194,6 +201,8 @@ protected:
 
 	std::vector<Preloaded> preload;
 	uint64_t heartBtIntMs{30000};
+	bool validateSendingTime{false};
+	falconfix::ConnectionType connectionType{falconfix::ConnectionType::Acceptor};
 	FaultApp app;
 	FaultConnection connection;
 	std::unique_ptr<falconfix::SessionBase> session;
@@ -309,6 +318,158 @@ TEST_P(SessionFaultTests, AnOldPossDupIsIgnored) {
 	EXPECT_TRUE(feed(inbound("1", 2, {{43, "Y"}, {112, "again"}})).ok());
 	EXPECT_EQ(connection.writes.size(), writesBefore);
 	EXPECT_EQ(session->nextTargetSeqNumForTest(), 3);
+}
+
+// A refused message counts as received: the next one opens no gap, so the refused one is not asked for again.
+TEST_P(SessionFaultTests, ARefusedMessageAdvancesTheSequence) {
+	struct Refused {
+		std::string_view type;
+		int32_t tag;
+		std::string_view value;
+	};
+	constexpr Refused messages[] = {
+		{"0", 99999, "x"},       // a tag the version does not have
+		{"0", 52, "not a time"}, // refused before the message is decoded
+		{"4", 123, "Y"},         // a SequenceReset without NewSeqNo
+		{"4", 36, "1"},          // a SequenceReset to a past number
+	};
+	for (const auto &[type, tag, value] : messages) {
+		createSession();
+		logon();
+		const auto writesBefore = connection.writes.size();
+		EXPECT_FALSE(feed(inbound(type, 2, {{tag, value}})).ok());
+		ASSERT_EQ(connection.writes.size(), writesBefore + 1) << type;
+		EXPECT_NE(connection.writes.back().find("\x01" "35=3\x01"), std::string::npos) << type;
+		EXPECT_NE(connection.writes.back().find("\x01" "45=2\x01"), std::string::npos) << type;
+		EXPECT_EQ(session->nextTargetSeqNumForTest(), 3) << type;
+
+		EXPECT_TRUE(feed(inbound("0", 3)).ok()) << type;
+		EXPECT_EQ(connection.writes.size(), writesBefore + 1) << type;
+	}
+}
+
+TEST_P(SessionFaultTests, AMessageRefusedByItsSendingTimeAdvancesTheSequence) {
+	const std::string now(falconfix::formatUtcTimestamp(
+		std::chrono::duration_cast<std::chrono::milliseconds>(
+			std::chrono::system_clock::now().time_since_epoch()).count(), true).view());
+	validateSendingTime = true;
+	createSession();
+	ASSERT_TRUE(feed(inbound("A", 1, {{52, now}, {98, "0"}, {108, "30"}})).ok());
+	EXPECT_FALSE(feed(inbound("0", 2, {{52, "20200101-00:00:00"}})).ok());
+	EXPECT_NE(connection.writes.back().find("\x01" "35=3\x01"), std::string::npos);
+	EXPECT_TRUE(feed(inbound("0", 3, {{52, now}})).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 4);
+}
+
+TEST_P(SessionFaultTests, ARefusedMessageIsNotReceivedWhenTheRejectDoesNotLeave) {
+	logon();
+	connection.failWrite = true;
+	EXPECT_FALSE(feed(inbound("0", 2, {{99999, "x"}})).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
+}
+
+TEST_P(SessionFaultTests, AMalformedMessageDoesNotTakeTheNextOnesWithIt) {
+	logon();
+	EXPECT_FALSE(feed(inbound("0", 2, {{52, "not a time"}}) + inbound("0", 3) + inbound("0", 4)).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 5);
+
+	// Read in two parts, the cut in the CheckSum.
+	const std::string bad = inbound("0", 5, {{52, "not a time"}});
+	EXPECT_TRUE(feed(bad.substr(0, bad.size() - 3)).ok());
+	EXPECT_FALSE(feed(bad.substr(bad.size() - 3) + inbound("0", 6)).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 7);
+}
+
+TEST_P(SessionFaultTests, AMalformedMessageAfterAGapIsAskedForAgain) {
+	logon();
+	EXPECT_FALSE(feed(inbound("0", 4, {{52, "not a time"}})).ok());
+	EXPECT_NE(connection.writes.back().find("\x01" "35=2\x01"), std::string::npos);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
+}
+
+TEST_P(SessionFaultTests, ALogoutAfterAGapIsAnsweredOnceTheMissingMessagesArrive) {
+	for (const auto type : {falconfix::ConnectionType::Acceptor, falconfix::ConnectionType::Initiator}) {
+		connectionType = type;
+		createSession();
+		logon();
+		const auto writesBefore = connection.writes.size();
+		EXPECT_TRUE(feed(inbound("5", 4)).ok());
+		ASSERT_EQ(connection.writes.size(), writesBefore + 1);
+		EXPECT_NE(connection.writes.back().find("\x01" "35=2\x01"), std::string::npos);
+		EXPECT_FALSE(connection.closed);
+
+		EXPECT_TRUE(feed(inbound("0", 2)).ok());
+		EXPECT_EQ(connection.writes.size(), writesBefore + 1);
+		EXPECT_TRUE(feed(inbound("4", 3, {{123, "Y"}, {36, "5"}})).ok());
+		ASSERT_EQ(connection.writes.size(), writesBefore + 2);
+		EXPECT_NE(connection.writes.back().find("\x01" "35=5\x01"), std::string::npos);
+		EXPECT_EQ(session->nextTargetSeqNumForTest(), 5);
+		EXPECT_EQ(connection.closed, type == falconfix::ConnectionType::Initiator);
+	}
+}
+
+TEST_P(SessionFaultTests, ALogoutDuringAResendAsksForTheRest) {
+	logon();
+	EXPECT_FALSE(feed(inbound("0", 3)).ok());
+	EXPECT_FALSE(feed(inbound("0", 4)).ok());
+	EXPECT_TRUE(feed(inbound("5", 5)).ok());
+	const auto writesBefore = connection.writes.size();
+
+	EXPECT_TRUE(feed(inbound("0", 2) + inbound("0", 3)).ok());
+	ASSERT_EQ(connection.writes.size(), writesBefore + 1);
+	EXPECT_NE(connection.writes.back().find("\x01" "7=4\x01"), std::string::npos);
+	EXPECT_NE(connection.writes.back().find("\x01" "16=5\x01"), std::string::npos);
+
+	EXPECT_TRUE(feed(inbound("0", 4) + inbound("4", 5, {{123, "Y"}, {36, "6"}})).ok());
+	ASSERT_EQ(connection.writes.size(), writesBefore + 2);
+	EXPECT_NE(connection.writes.back().find("\x01" "35=5\x01"), std::string::npos);
+}
+
+TEST_P(SessionFaultTests, TheAnswerToOurLogoutEndsTheConnectionEvenAfterAGap) {
+	logon();
+	ASSERT_TRUE(session->doLogout("bye").ok());
+	const auto writesBefore = connection.writes.size();
+	EXPECT_TRUE(feed(inbound("5", 4)).ok());
+	EXPECT_TRUE(connection.disconnected);
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2) << "what is missing is asked for in the next Logon";
+}
+
+// Both sides miss messages: each one waits for the other's resend, so a ResendRequest cannot wait for its turn.
+TEST_P(SessionFaultTests, AResendRequestAfterAGapIsAnswered) {
+	logon();
+	EXPECT_FALSE(feed(inbound("0", 3)).ok());
+	const auto writesBefore = connection.writes.size();
+	EXPECT_TRUE(feed(inbound("2", 4, {{7, "1"}, {16, "1"}})).ok());
+	ASSERT_EQ(connection.writes.size(), writesBefore + 1);
+	EXPECT_NE(connection.writes.back().find("\x01" "35=4\x01"), std::string::npos);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
+}
+
+// The peer may check the SendingTime: the one of a message sent again is the time it leaves.
+TEST_P(SessionFaultTests, AResentMessageHasANewSendingTime) {
+	preload = {{1, false, rawMessage(GetParam().beginString,
+									 {{35, "D"}, {49, "SRV_MV"}, {56, "CLI_MV"}, {34, "1"},
+									  {52, "20240101-00:00:00"}, {11, "X"}})}};
+	createSession();
+	logon();
+	const auto writesBefore = connection.writes.size();
+	ASSERT_TRUE(feed(next("2", {{7, "1"}, {16, "1"}})).ok());
+	ASSERT_GT(connection.writes.size(), writesBefore);
+	const std::string &sent = connection.writes[writesBefore];
+	EXPECT_NE(sent.find("\x01" "43=Y\x01"), std::string::npos);
+	EXPECT_NE(sent.find("\x01" "122=20240101-00:00:00\x01"), std::string::npos);
+	EXPECT_EQ(sent.find("\x01" "52=20240101"), std::string::npos);
+
+	falconfix::TCPFrameView frame;
+	ASSERT_TRUE(falconfix::parseTCPFrame(sent.data(), sent.size(), frame).ok());
+	EXPECT_EQ(frame.end, sent.data() + sent.size());
+	EXPECT_GT(frame.sendingTime, 20260101000000000);
+	uint32_t sum = 0;
+	for (const char c : std::string_view(sent).substr(0, sent.size() - 7)) {
+		sum += static_cast<unsigned char>(c);
+	}
+	EXPECT_EQ(std::stoul(sent.substr(sent.size() - 4, 3)), sum % 256);
 }
 
 TEST_P(SessionFaultTests, MalformedStoredMessagesAreReplacedByGapFills) {

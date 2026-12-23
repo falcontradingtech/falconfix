@@ -131,7 +131,11 @@ private:
 
     void beginClosing(SessionStatus status) noexcept;
     FFStatus handleFrame(const TCPFrameView &frame) noexcept;
+    FFStatus handleMalformedFrame(const TCPFrameView &frame, const FFStatus &error) noexcept;
+    FFStatus refuseMessage(const TCPFrameView &frame, const FFStatus &error) noexcept;
+    FFStatus consumeMessage(const TCPFrameView &frame, bool advance) noexcept;
     FFStatus requestResend(int64_t untilSeqNum) noexcept;
+    FFStatus answerLogout() noexcept;
 
     FFStatus sendLogon() noexcept;
     FFStatus sendLogout(std::string_view reason) noexcept;
@@ -142,7 +146,7 @@ private:
     FFStatus sendSequenceResetGapFill(int64_t msgSeqNum, int64_t newSeqNo) noexcept;
     FFStatus sendBusinessReject(int64_t refSeqNum, std::string_view refMsgType, int32_t reason, std::string_view text) noexcept;
     FFStatus resendApplicationMessage(const StoredMessageView &stored) noexcept;
-    static bool buildPossDupReplay(std::string_view raw, std::string &out);
+    static bool buildPossDupReplay(std::string_view raw, std::string_view sendingTime, std::string &out);
 
     FFStatus validateSessionIdentity(std::string_view beginString,
                                      std::string_view senderCompID,

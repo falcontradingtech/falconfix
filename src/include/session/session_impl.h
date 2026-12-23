@@ -107,6 +107,15 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
 
             return result;
         }
+        if (!rc.ok() && frame.end) [[unlikely]] {
+            // The message is wrong but whole: the next ones are read as usual.
+            rc = handleMalformedFrame(frame, rc);
+            if (!rc.ok() && result.ok()) {
+                result = rc;
+            }
+            cursor = frame.end;
+            continue;
+        }
         if (!rc.ok()) [[unlikely]] {
             if (usingPending) {
                 m_in.clear();
@@ -155,38 +164,22 @@ FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
         return rc;
     }
 
-    if (m_cfg.connection.validateSendingTime) {
-        rc = validateSendingTime(frame.sendingTime > 0 ? utcTimestampToEpochMs(frame.sendingTime) : 0);
-        if (!rc.ok()) [[unlikely]] {
-            m_log->event(m_sidText, errors::format_error(rc));
-            (void)sendReject(
-                frame.msgSeqNum,
-                rc.tag,
-                errors::format_error(rc),
-                toRejectReason(rc)
-            );
-            return rc;
-        }
-    }
-
     m_log->incoming(m_sidText, {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)});
     m_state.lastReceivedMs = TickClock::getTickCount();
 
-    switch (classifySeqNum(frame.msgSeqNum, m_store->nextTargetSeqNum(), frame.possDup)) {
+    const SeqNumState seqNumState = classifySeqNum(frame.msgSeqNum, m_store->nextTargetSeqNum(), frame.possDup);
+
+    switch (seqNumState) {
     case SeqNumState::Expected:
         break;
 
     case SeqNumState::Gap:
-        if (frame.msgType == Dialect::Logon::MSGTYPE) {
-            // A Logon with a sequence gap must still be processed before
-            // requesting the resend; the peer's gap fill covers it.
-            rc = Dialect::dispatchInbound(*this, m_app, m_sid, frame);
-            if (!rc.ok()) [[unlikely]] {
-                m_log->event(m_sidText, errors::format_error(rc));
-                return rc;
-            }
-
-            return m_store->nextTargetSeqNum() < frame.msgSeqNum ? requestResend(frame.msgSeqNum) : FF_OK();
+        // These are handled at once, whatever is missing before them: the peer's gap fill covers them, so they are
+        // not seen again. Two sides that miss messages at the same time depend on each other's ResendRequest.
+        if (frame.msgType == Dialect::Logon::MSGTYPE ||
+            frame.msgType == Dialect::Logout::MSGTYPE ||
+            frame.msgType == Dialect::ResendRequest::MSGTYPE) {
+            break;
         }
 
         rc = requestResend(frame.msgSeqNum);
@@ -200,20 +193,27 @@ FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
         return FF_FIX_SESSION_ERR(SEQUENCE_GAP, static_cast<int32_t>(frame.msgSeqNum));
     }
 
+    if (m_cfg.connection.validateSendingTime) {
+        rc = validateSendingTime(frame.sendingTime > 0 ? utcTimestampToEpochMs(frame.sendingTime) : 0);
+        if (!rc.ok()) [[unlikely]] {
+            return refuseMessage(frame, rc);
+        }
+    }
+
     rc = Dialect::dispatchInbound(*this, m_app, m_sid, frame);
     if (!rc.ok()) [[unlikely]] {
-        m_log->event(m_sidText, errors::format_error(rc));
-        if (frame.msgSeqNum > 0 &&
-            (rc.domain == errors::Domain::fix_parse ||
-             rc.domain == errors::Domain::fix_validation)) {
-            (void)sendReject(
-                frame.msgSeqNum,
-                rc.tag,
-                errors::format_error(rc),
-                toRejectReason(rc)
-            );
+        if (rc.domain == errors::Domain::fix_parse || rc.domain == errors::Domain::fix_validation) {
+            return refuseMessage(frame, rc);
         }
+        m_log->event(m_sidText, errors::format_error(rc));
         return rc;
+    }
+
+    if (seqNumState == SeqNumState::Gap) {
+        // A Logout asks for what is missing by itself, and a Logon may have reset the sequence.
+        return frame.msgType != Dialect::Logout::MSGTYPE && m_store->nextTargetSeqNum() < frame.msgSeqNum
+            ? requestResend(frame.msgSeqNum)
+            : FF_OK();
     }
 
     if (m_state.status == SessionStatus::Disconnected &&
@@ -223,7 +223,51 @@ FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
         return FF_OK();
     }
 
-    rc = m_store->storeIncoming(
+    return consumeMessage(frame, frame.msgType != Dialect::SequenceReset::MSGTYPE);
+}
+
+// A whole message with a field that cannot be read. Without a sequence number there is nothing to answer.
+template<typename Dialect>
+FFStatus Session<Dialect>::handleMalformedFrame(const TCPFrameView &frame, const FFStatus &error) noexcept {
+    m_log->incoming(m_sidText, {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)});
+    m_state.lastReceivedMs = TickClock::getTickCount();
+
+    if (frame.msgSeqNum > 0) {
+        switch (classifySeqNum(frame.msgSeqNum, m_store->nextTargetSeqNum(), frame.possDup)) {
+        case SeqNumState::Expected:
+            return refuseMessage(frame, error);
+
+        case SeqNumState::Gap:
+            (void)requestResend(frame.msgSeqNum);
+            break;
+
+        case SeqNumState::PossDupOld:
+        case SeqNumState::InvalidOld:
+            break;
+        }
+    }
+
+    m_log->event(m_sidText, errors::format_error(error));
+    return error;
+}
+
+// Answers with a Reject. The message counts as received: otherwise the next one would open a gap, and the refused
+// one would be asked for and refused again without end. Always returns a failure.
+template<typename Dialect>
+FFStatus Session<Dialect>::refuseMessage(const TCPFrameView &frame, const FFStatus &error) noexcept {
+    m_log->event(m_sidText, errors::format_error(error));
+
+    const FFStatus rc = sendReject(frame.msgSeqNum, error.tag, errors::format_error(error), toRejectReason(error));
+    if (rc.ok() && frame.msgSeqNum == m_store->nextTargetSeqNum()) {
+        (void)consumeMessage(frame, true);
+    }
+
+    return error;
+}
+
+template<typename Dialect>
+FFStatus Session<Dialect>::consumeMessage(const TCPFrameView &frame, bool advance) noexcept {
+    FFStatus rc = m_store->storeIncoming(
         frame.msgSeqNum,
         {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)}
     );
@@ -231,13 +275,19 @@ FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
         return rc;
     }
 
-    if (frame.msgType != Dialect::SequenceReset::MSGTYPE) {
+    if (advance) {
         m_store->incrNextTargetSeqNum();
     }
 
     if (m_state.awaitingResend && m_store->nextTargetSeqNum() > m_state.resendUntilSeqNum) {
         m_state.awaitingResend = false;
 
+        if (m_state.receivedLogout && !m_state.sentLogout) {
+            // More may be missing between the last message asked for and the Logout.
+            return m_store->nextTargetSeqNum() <= m_state.receivedLogoutSeqNum
+                ? requestResend(m_state.receivedLogoutSeqNum)
+                : answerLogout();
+        }
         if (m_state.status == SessionStatus::Closing) {
             return sendLogout(m_logoutReason);
         }
@@ -301,6 +351,7 @@ FFStatus Session<Dialect>::onDisconnected() noexcept {
     m_state.testRequestSentMs = 0;
     m_state.testRequestID = 0;
 
+    m_logoutReason.clear();
     m_in.clear();
 
     if (wasSessionActive) {
@@ -551,7 +602,9 @@ template<typename Dialect>
 FFStatus Session<Dialect>::resendApplicationMessage(const StoredMessageView &stored) noexcept {
     std::string replay;
 
-    if (!buildPossDupReplay(stored.raw, replay)) [[unlikely]] {
+    const UtcTimestampText now = formatUtcTimestamp(
+        static_cast<int64_t>(Dialect::nowEpochMs()), m_cfg.connection.millisecondsInTimeStamp);
+    if (!buildPossDupReplay(stored.raw, now.view(), replay)) [[unlikely]] {
         return sendSequenceResetGapFill(stored.seqNum, stored.seqNum + 1);
     }
 
@@ -564,9 +617,10 @@ FFStatus Session<Dialect>::resendApplicationMessage(const StoredMessageView &sto
     return FF_OK();
 }
 
+// The stored message as it goes out again: PossDupFlag, the SendingTime of now and the first one in OrigSendingTime.
 template<typename Dialect>
 /*static */
-bool Session<Dialect>::buildPossDupReplay(std::string_view raw, std::string &out) {
+bool Session<Dialect>::buildPossDupReplay(std::string_view raw, std::string_view sendingTime, std::string &out) {
     constexpr char SOH = '\x01';
 
     out.clear();
@@ -597,9 +651,7 @@ bool Session<Dialect>::buildPossDupReplay(std::string_view raw, std::string &out
 
     std::size_t bodyLengthValuePos = std::string::npos;
     std::size_t bodyStartPos = std::string::npos;
-    std::size_t possDupInsertPos = std::string::npos;
-
-    std::string_view sendingTime{};
+    bool hasMsgType = false;
 
     std::size_t pos = 0;
 
@@ -647,8 +699,13 @@ bool Session<Dialect>::buildPossDupReplay(std::string_view raw, std::string &out
             }
 
             case session_tags::SendingTime:
-                sendingTime = raw.substr(eq + 1, fieldEnd - eq - 1);
-                break;
+                appendView("52=");
+                appendView(sendingTime);
+                appendChar(SOH);
+                appendView("122=");
+                appendView(raw.substr(eq + 1, fieldEnd - eq));
+                pos = fieldEnd + 1;
+                continue;
 
             default:
                 break;
@@ -659,7 +716,7 @@ bool Session<Dialect>::buildPossDupReplay(std::string_view raw, std::string &out
         switch (tag) {
 
             case session_tags::MsgType: {
-                possDupInsertPos = out.size();
+                hasMsgType = true;
 
                 char tmp[16];
                 char *p = tmp;
@@ -683,32 +740,8 @@ bool Session<Dialect>::buildPossDupReplay(std::string_view raw, std::string &out
 
     if (bodyLengthValuePos == std::string::npos ||
         bodyStartPos == std::string::npos ||
-        possDupInsertPos == std::string::npos) [[unlikely]] {
+        !hasMsgType) [[unlikely]] {
         return false;
-    }
-
-    if (!sendingTime.empty()) {
-        char tmp[64];
-        char *p = tmp;
-
-        std::memcpy(p, "122=", 4);
-        p += 4;
-
-        std::memcpy(p, sendingTime.data(), sendingTime.size());
-        p += sendingTime.size();
-
-        *p++ = SOH;
-
-        const std::size_t insertSize =
-            static_cast<std::size_t>(p - tmp);
-
-        out.insert(possDupInsertPos + 5, tmp, insertSize);
-
-        checksum = 0;
-
-        for (unsigned char c : out) {
-            checksum += c;
-        }
     }
 
     const std::size_t bodyLength = out.size() - bodyStartPos;
@@ -732,13 +765,10 @@ bool Session<Dialect>::buildPossDupReplay(std::string_view raw, std::string &out
 
     checksum %= 256;
 
-    appendChar('1');
-    appendChar('0');
-    appendChar('=');
-    appendChar(char('0' + (checksum / 100)));
-    appendChar(char('0' + ((checksum / 10) % 10)));
-    appendChar(char('0' + (checksum % 10)));
-    appendChar(SOH);
+    // Out of the sum: the CheckSum field does not count itself.
+    const char trailer[] = {'1', '0', '=', char('0' + checksum / 100), char('0' + (checksum / 10) % 10),
+                            char('0' + checksum % 10), SOH};
+    out.append(trailer, sizeof(trailer));
 
     return true;
 }
@@ -854,12 +884,25 @@ FFStatus Session<Dialect>::handleLogonReceived(const typename Dialect::Logon &ms
 
 template<typename Dialect>
 FFStatus Session<Dialect>::handleLogoutReceived(const typename Dialect::Logout &msg) noexcept {
-    (void)msg;
-
-    const bool answersOurs = m_state.sentLogout;
+    const int64_t seqNum = msg.getRefHeader().getMsgSeqNum();
     m_state.receivedLogout = true;
+    m_state.receivedLogoutSeqNum = seqNum;
+
+    // The peer ends the connection on our answer, so what is missing comes first.
+    if (!m_state.sentLogout && seqNum > m_store->nextTargetSeqNum() && m_cfg.connection.enableResendRequest) {
+        beginClosing(SessionStatus::Closing);
+        return requestResend(seqNum);
+    }
+
+    return answerLogout();
+}
+
+// Answers the Logout received, if it was not itself the answer to ours.
+template<typename Dialect>
+FFStatus Session<Dialect>::answerLogout() noexcept {
+    const bool answersOurs = m_state.sentLogout;
     if (!answersOurs) {
-        FFStatus rc = sendLogout({});
+        FFStatus rc = sendLogout(m_logoutReason);
         if (!rc.ok()) [[unlikely]] {
             return rc;
         }
@@ -1023,14 +1066,14 @@ FFStatus Session<Dialect>::handleSequenceResetReceived(const typename Dialect::S
     m_log->event(m_sidText, "sequence reset received");
 
     if (!msg.hasNewSeqNo()) [[unlikely]] {
-        return FF_FIX_SESSION_ERR(SEQUENCE_RESET_FAILED, session_tags::NewSeqNo);
+        return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, session_tags::NewSeqNo);
     }
 
     const int64_t newSeqNo = msg.getNewSeqNo();
     const int64_t expectedSeqNum = m_store->nextTargetSeqNum();
 
     if (newSeqNo <= expectedSeqNum) [[unlikely]] {
-        return FF_FIX_SESSION_ERR(SEQUENCE_GAP, static_cast<int32_t>(newSeqNo));
+        return FF_FIX_VALIDATION_ERR(INVALID_FIELD_VALUE, session_tags::NewSeqNo);
     }
 
     m_store->setNextTargetSeqNum(newSeqNo);

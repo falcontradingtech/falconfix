@@ -43,3 +43,9 @@ TEST(UtcTimestampTests, ConvertsToMillisecondsSinceTheEpoch) {
 	EXPECT_EQ(falconfix::utcTimestampToEpochMs(parse("20000229-12:34:56.789")), 951827696789);
 	EXPECT_EQ(falconfix::utcTimestampToEpochMs(parse("20261223-16:42:13.584")), 1798044133584);
 }
+
+TEST(UtcTimestampTests, WritesMillisecondsSinceTheEpoch) {
+	EXPECT_EQ(falconfix::formatUtcTimestamp(1798044133584, true).view(), "20261223-16:42:13.584");
+	EXPECT_EQ(falconfix::formatUtcTimestamp(1798044133584, false).view(), "20261223-16:42:13");
+	EXPECT_EQ(falconfix::formatUtcTimestamp(951782400007, true).view(), "20000229-00:00:00.007");
+}

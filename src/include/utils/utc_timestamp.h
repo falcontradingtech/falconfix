@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace falconfix {
 
@@ -77,6 +78,44 @@ namespace falconfix {
     const int64_t seconds = static_cast<int64_t>(date.time_since_epoch().count()) * 86400
                           + pair(10'000'000) * 3600 + pair(100'000) * 60 + pair(1000);
     return seconds * 1000 + timestamp % 1000;
+}
+
+struct UtcTimestampText {
+    char text[21];
+    std::size_t size;
+
+    [[nodiscard]] std::string_view view() const noexcept { return {text, size}; }
+};
+
+// Writes milliseconds since the epoch as a UTCTimestamp, YYYYMMDD-HH:MM:SS or YYYYMMDD-HH:MM:SS.mmm.
+[[nodiscard]] inline UtcTimestampText formatUtcTimestamp(int64_t epochMs, bool withMilliseconds) noexcept {
+    const std::chrono::sys_time<std::chrono::milliseconds> time{std::chrono::milliseconds{epochMs}};
+    const auto day = std::chrono::floor<std::chrono::days>(time);
+    const std::chrono::year_month_day date{day};
+    const std::chrono::hh_mm_ss clock{time - day};
+
+    UtcTimestampText out{};
+    const auto append = [&](int64_t value, std::size_t digits) noexcept {
+        for (std::size_t i = digits; i-- > 0; value /= 10) {
+            out.text[out.size + i] = static_cast<char>('0' + value % 10);
+        }
+        out.size += digits;
+    };
+
+    append(static_cast<int32_t>(date.year()), 4);
+    append(static_cast<uint32_t>(date.month()), 2);
+    append(static_cast<uint32_t>(date.day()), 2);
+    out.text[out.size++] = '-';
+    append(clock.hours().count(), 2);
+    out.text[out.size++] = ':';
+    append(clock.minutes().count(), 2);
+    out.text[out.size++] = ':';
+    append(clock.seconds().count(), 2);
+    if (withMilliseconds) {
+        out.text[out.size++] = '.';
+        append(clock.subseconds().count(), 3);
+    }
+    return out;
 }
 
 } // namespace falconfix

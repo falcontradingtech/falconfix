@@ -15,7 +15,7 @@ namespace falconfix {
 
 struct TCPFrameView {
     const char *begin{nullptr};
-    const char *end{nullptr};
+    const char *end{nullptr}; // set also when a field is wrong, if the message is whole
 
     std::string_view beginString{};
     std::string_view msgType{};
@@ -138,6 +138,19 @@ inline FFStatus parseTCPFrame(const char *data,
 
     if (out.bodyEnd > end) [[unlikely]] {
         return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
+    }
+
+    constexpr std::string_view TRAILER_TAG = "10=";
+    constexpr std::size_t TRAILER_SIZE = 7; // 10=ddd<SOH>
+
+    const std::string_view rest{out.bodyEnd, static_cast<std::size_t>(end - out.bodyEnd)};
+    if (rest.size() < TRAILER_SIZE) [[unlikely]] {
+        if (rest.substr(0, TRAILER_TAG.size()) == TRAILER_TAG.substr(0, rest.size())) {
+            return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
+        }
+    }
+    else if (rest.starts_with(TRAILER_TAG) && rest[TRAILER_SIZE - 1] == '\x01') [[likely]] {
+        out.end = out.bodyEnd + TRAILER_SIZE;
     }
 
     rc = readFrameTag(p, out.bodyEnd, tag);

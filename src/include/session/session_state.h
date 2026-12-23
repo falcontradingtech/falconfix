@@ -36,6 +36,7 @@ struct SessionState {
     uint64_t testRequestSentMs{0};    
     uint64_t testRequestID{0};
     int64_t resendUntilSeqNum{0}; // the last message asked for, while awaitingResend
+    int64_t receivedLogoutSeqNum{0}; // answered only after the messages before it
 
     [[nodiscard]] bool loggedOn() const noexcept {
         return status == SessionStatus::LoggedOn;
