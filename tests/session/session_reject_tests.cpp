@@ -96,6 +96,7 @@ public:
         writes.emplace_back(data, size);
         return FF_OK();
     }
+    void disconnect() noexcept override {}
     void close() noexcept override {}
     void detach() noexcept override {}
     FFStatus onTimer() noexcept override {  return FF_OK(); }

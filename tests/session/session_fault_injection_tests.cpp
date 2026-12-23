@@ -64,6 +64,7 @@ public:
 		writes.emplace_back(data, size);
 		return FF_OK();
 	}
+	void disconnect() noexcept override {}
 	void close() noexcept override {}
 	void detach() noexcept override {}
 	FFStatus onTimer() noexcept override { return FF_OK(); }
@@ -252,13 +253,16 @@ TEST_P(SessionFaultTests, ResendRequestFailureOnLogonGapIsReported) {
 	EXPECT_FALSE(feed(inbound("A", 5, {{98, "0"}, {108, "30"}})).ok());
 }
 
-TEST_P(SessionFaultTests, GapRecoveryWhileClosingSendsNoSecondLogout) {
+TEST_P(SessionFaultTests, GapRecoveryWhileClosingSendsOneLogout) {
 	logon();
 	ASSERT_FALSE(feed(inbound("0", 5)).ok());
 	ASSERT_TRUE(session->doLogout("bye").ok());
 	const auto writesBefore = connection.writes.size();
 	EXPECT_TRUE(feed(next("0")).ok());
-	EXPECT_EQ(connection.writes.size(), writesBefore);
+	ASSERT_EQ(connection.writes.size(), writesBefore + 1);
+	EXPECT_NE(connection.writes.back().find("58=bye"), std::string::npos);
+	EXPECT_TRUE(feed(next("0")).ok());
+	EXPECT_EQ(connection.writes.size(), writesBefore + 1);
 }
 
 TEST_P(SessionFaultTests, MalformedStoredMessagesAreReplacedByGapFills) {

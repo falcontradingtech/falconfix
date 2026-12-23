@@ -45,11 +45,19 @@ FFStatus Session<Dialect>::doLogout(std::string_view reason) noexcept {
     }
 
     if (m_state.awaitingResend) {
-        m_state.status = SessionStatus::Closing;
+        m_logoutReason = reason;
+        beginClosing(SessionStatus::Closing);
         return FF_OK();
     }
 
     return sendLogout(reason);
+}
+
+// From here on the session waits for the peer, for LogoutTimeout at most.
+template<typename Dialect>
+void Session<Dialect>::beginClosing(SessionStatus status) noexcept {
+    m_state.status = status;
+    m_state.closingSinceMs = TickClock::getTickCount();
 }
 
 template<typename Dialect>
@@ -249,7 +257,7 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
             m_state.awaitingResend = false;
 
             if (m_state.status == SessionStatus::Closing) {
-                return sendLogout("engine shutdown");
+                return sendLogout(m_logoutReason);
             }
         }
 
@@ -293,7 +301,7 @@ FFStatus Session<Dialect>::onDisconnected() noexcept {
 
     const bool wasSessionActive =
         m_state.status != SessionStatus::Disconnected &&
-        (m_state.loggedOn() || m_state.sentLogout || m_state.receivedLogout);
+        (m_state.receivedLogon || m_state.sentLogout || m_state.receivedLogout);
     const bool shouldResetSeqNums =
         m_state.resetSeqNumsOnDisconnect ||
         (wasSessionActive && (
@@ -330,9 +338,18 @@ FFStatus Session<Dialect>::onDisconnected() noexcept {
 
 template<typename Dialect>
 FFStatus Session<Dialect>::onTimer() noexcept {
-    std::unique_lock<std::recursive_mutex> lock(m_mutex);
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
 
-    if (m_state.closing() || !m_state.loggedOn() || m_cfg.connection.disableHeartbeat) {
+    if (m_state.closing()) {
+        if (TickClock::getTickCount() - m_state.closingSinceMs < m_cfg.connection.logoutTimeoutMs) {
+            return FF_OK();
+        }
+        m_log->event(m_sidText, "logout timeout");
+        connection().disconnect();
+        return FF_FIX_SESSION_ERR(LOGOUT_FAILED, 0);
+    }
+
+    if (!m_state.loggedOn() || m_cfg.connection.disableHeartbeat) {
         return FF_OK();
     }
 
@@ -353,10 +370,8 @@ FFStatus Session<Dialect>::onTimer() noexcept {
             m_log->event(m_sidText, "test request timeout");
 
             m_state.awaitingTestResponse = false;
-            m_state.status = SessionStatus::Disconnected;
-            auto &conn = connection();
-            lock.unlock();
-            conn.close();
+            beginClosing(SessionStatus::Closing);
+            connection().disconnect();
 
             return FF_FIX_SESSION_ERR(TEST_REQUEST_TIMEOUT, 0);
         }
@@ -400,7 +415,7 @@ FFStatus Session<Dialect>::sendLogon() noexcept {
 
 template<typename Dialect>
 FFStatus Session<Dialect>::sendLogout(std::string_view reason) noexcept {
-    if (m_state.closing() || m_state.status == SessionStatus::Disconnected) {
+    if (m_state.sentLogout || m_state.status == SessionStatus::Disconnected) {
         return FF_OK();
     }
 
@@ -416,7 +431,7 @@ FFStatus Session<Dialect>::sendLogout(std::string_view reason) noexcept {
     }
 
     m_state.sentLogout = true;
-    m_state.status = SessionStatus::LogoutSent;
+    beginClosing(SessionStatus::LogoutSent);
     m_log->event(m_sidText, "logout sent");
 
     return FF_OK();
@@ -799,7 +814,7 @@ FFStatus Session<Dialect>::handleLogonReceived(const typename Dialect::Logon &ms
             return rc;
         }
 
-        connection().close();
+        connection().disconnect();
         return FF_FIX_SESSION_ERR(LOGON_FAILED, 0);
     }
 
@@ -859,7 +874,7 @@ FFStatus Session<Dialect>::handleLogoutReceived(const typename Dialect::Logout &
         }
     }
 
-    m_state.status = SessionStatus::Closing;
+    beginClosing(SessionStatus::Closing);
 
     if (m_cfg.connection.connectionType == ConnectionType::Initiator) {
         connection().close();

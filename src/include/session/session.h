@@ -59,6 +59,7 @@ class Session final : public SessionBase {
     std::recursive_mutex m_mutex;
 
     std::string m_sidText;
+    std::string m_logoutReason; // of a Logout that waits for a resend
 
 public:
     Session(FIXApplication &app,
@@ -127,6 +128,8 @@ private:
     FFStatus onConnected() noexcept override;
     FFStatus onDisconnected() noexcept override;
     FFStatus onTimer() noexcept override;
+
+    void beginClosing(SessionStatus status) noexcept;
 
     FFStatus sendLogon() noexcept;
     FFStatus sendLogout(std::string_view reason) noexcept;

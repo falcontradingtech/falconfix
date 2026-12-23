@@ -95,6 +95,15 @@ FFStatus TCPAcceptorConnection::writeAsync(const char *data, std::size_t size) n
     return ok ? FF_OK() : FF_SOCKET_ERR(WRITE_FAILED);
 }
 
+void TCPAcceptorConnection::disconnect() noexcept {
+    if (!transitionTransportState(TransportState::Connected, TransportState::Closing)) {
+        return;
+    }
+    if (const auto sock = currentSocket()) {
+        sock->closeAsync();
+    }
+}
+
 void TCPAcceptorConnection::close() noexcept {
     setTransportState(TransportState::Closing);
 

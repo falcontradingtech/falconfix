@@ -33,6 +33,7 @@ public:
     FFStatus start() noexcept override;
     FFStatus write(const char *data, std::size_t size) noexcept override;
     FFStatus writeAsync(const char *data, std::size_t size) noexcept override;
+    void disconnect() noexcept override;
     void close() noexcept override;
     void detach() noexcept override;
 

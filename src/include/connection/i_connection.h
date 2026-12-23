@@ -25,6 +25,10 @@ public:
     virtual FFStatus start() noexcept = 0;
     virtual FFStatus write(const char *data, std::size_t size) noexcept = 0;
     virtual FFStatus writeAsync(const char *data, std::size_t size) noexcept = 0;
+    // Ends the current connection and returns without waiting for it: the session hears of the end by
+    // onDisconnected(). An acceptor keeps listening and an initiator connects again.
+    virtual void disconnect() noexcept = 0;
+    // Ends the current connection and stops listening, for good.
     virtual void close() noexcept = 0;
     virtual void detach() noexcept = 0;
     virtual FFStatus onTimer() noexcept = 0;

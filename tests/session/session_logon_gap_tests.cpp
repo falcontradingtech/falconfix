@@ -38,7 +38,7 @@ public:
 class CapturingConnection final : public falconfix::IConnection {
 public:
 	std::vector<std::string> writes;
-	bool closeCalled{false};
+	bool disconnectCalled{false};
 
 	FFStatus start() noexcept override { return FF_OK(); }
 
@@ -52,7 +52,8 @@ public:
 		return FF_OK();
 	}
 
-	void close() noexcept override { closeCalled = true; }
+	void disconnect() noexcept override { disconnectCalled = true; }
+	void close() noexcept override {}
 	void detach() noexcept override {}
 	FFStatus onTimer() noexcept override { return FF_OK(); }
 };
@@ -121,7 +122,7 @@ TEST(FIXSessionTests, LogonWithSequenceGapIsProcessedAndRequestsResend) {
 
 	EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 	EXPECT_EQ(app.onLogonCount.load(), 1);
-	EXPECT_FALSE(connection.closeCalled);
+	EXPECT_FALSE(connection.disconnectCalled);
 	// Logon gap must not be consumed: target seq stays until the gap fill arrives.
 	EXPECT_EQ(session->nextTargetSeqNumForTest(), 1);
 

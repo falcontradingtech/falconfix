@@ -52,7 +52,7 @@ std::string encodeInboundMessage(Msg &msg,
 class CapturingConnection final : public falconfix::IConnection {
 public:
     std::vector<std::string> writes;
-    bool closeCalled{false};
+    bool disconnectCalled{false};
 
     FFStatus start() noexcept override { return FF_OK(); }
 
@@ -66,7 +66,8 @@ public:
         return FF_OK();
     }
 
-    void close() noexcept override { closeCalled = true; }
+    void disconnect() noexcept override { disconnectCalled = true; }
+    void close() noexcept override {}
     void detach() noexcept override {}
     FFStatus onTimer() noexcept override { return FF_OK(); }
 };
@@ -125,7 +126,7 @@ TEST(FIXSessionTests, DuplicateLogonTriggersLogoutAndDisconnect) {
     rc = session->onReceive(duplicateRaw.data(), duplicateRaw.size());
 
     EXPECT_FALSE(rc.ok());
-    EXPECT_TRUE(connection.closeCalled);
+    EXPECT_TRUE(connection.disconnectCalled);
     ASSERT_EQ(connection.writes.size(), 2U);
     EXPECT_NE(connection.writes[1].find("35=5"), std::string::npos);
     EXPECT_NE(connection.writes[1].find("duplicate logon"), std::string::npos);

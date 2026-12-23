@@ -140,6 +140,15 @@ FFStatus TCPInitiatorConnection::writeAsync(const char *data, std::size_t size) 
     return ok ? FF_OK() : FF_SOCKET_ERR(WRITE_FAILED);
 }
 
+void TCPInitiatorConnection::disconnect() noexcept {
+    if (!transitionTransportState(TransportState::Connected, TransportState::Closing)) {
+        return;
+    }
+    if (const auto sock = currentSocket()) {
+        sock->closeAsync();
+    }
+}
+
 void TCPInitiatorConnection::close() noexcept {
     setTransportState(TransportState::Closing);
     if (const auto sock = currentSocket()) {

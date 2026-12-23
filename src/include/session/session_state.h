@@ -31,7 +31,7 @@ struct SessionState {
 
     uint64_t lastSentMs{0};
     uint64_t lastReceivedMs{0};
-    uint64_t logoutSentMs{0};    
+    uint64_t closingSinceMs{0};
     uint64_t testRequestSentMs{0};    
     uint64_t testRequestID{0};
 

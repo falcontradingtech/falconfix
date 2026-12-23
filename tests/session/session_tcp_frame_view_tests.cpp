@@ -88,6 +88,7 @@ public:
     FFStatus start() noexcept override { return FF_OK(); }
     FFStatus write(const char *, std::size_t) noexcept override { return FF_OK(); }
     FFStatus writeAsync(const char *, std::size_t) noexcept override { return FF_OK(); }
+    void disconnect() noexcept override {}
     void close() noexcept override {}
     void detach() noexcept override {}
     FFStatus onTimer() noexcept override { return FF_OK(); }
