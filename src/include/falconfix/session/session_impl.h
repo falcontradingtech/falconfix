@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cinttypes>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <utility>
@@ -410,6 +411,7 @@ FFStatus Session<Dialect>::onConnected() noexcept {
     m_state.status = SessionStatus::Connected;
     m_state.connectedSinceMs = TickClock::getTickCount();
     m_state.gaveUp = false;
+    m_state.heartBtIntMs = m_cfg.connection.heartBtIntMs;
     m_in.clear();
     m_log->event(m_sidText, "connected");
 
@@ -496,7 +498,7 @@ FFStatus Session<Dialect>::onTimer() noexcept {
     }
 
     const uint64_t now = TickClock::getTickCount();
-    const uint64_t hb = m_cfg.connection.heartBtIntMs;
+    const uint64_t hb = m_state.heartBtIntMs;
     const uint64_t hbWithMargin = hb + static_cast<uint64_t>(hb / 2);
 
     if (m_state.awaitingTestResponse) {
@@ -533,7 +535,7 @@ FFStatus Session<Dialect>::sendLogon(bool resetSeqNums) noexcept {
     }
 
     msg.setEncryptMethod(0);
-    msg.setHeartBtInt(static_cast<int64_t>(m_cfg.connection.heartBtIntMs / 1000ULL));
+    msg.setHeartBtInt(static_cast<int64_t>(m_state.heartBtIntMs / 1000ULL));
 
     FFStatus rc = send(msg);
     if (!rc.ok()) [[unlikely]] {
@@ -959,7 +961,7 @@ FFStatus Session<Dialect>::handleLogonReceived(const typename Dialect::Logon &ms
         return FF_FIX_SESSION_ERR(LOGON_FAILED, session_tags::EncryptMethod);
     }
 
-    if (msg.getHeartBtInt() <= 0) {
+    if (msg.getHeartBtInt() <= 0 || msg.getHeartBtInt() > INT32_MAX) {
         m_log->event(m_sidText, "invalid HeartBtInt received");
 
         FFStatus rc = sendLogout("invalid HeartBtInt");
@@ -974,6 +976,9 @@ FFStatus Session<Dialect>::handleLogonReceived(const typename Dialect::Logon &ms
 
     const bool resetsSeqNums = msg.hasResetSeqNumFlag() && msg.getResetSeqNumFlag();
     if (!m_state.sentLogon) {
+        // The interval is the one the initiator asks for, and the answer confirms it.
+        m_state.heartBtIntMs = static_cast<uint64_t>(msg.getHeartBtInt()) * 1000ULL;
+
         // The answer to a Logon that starts again from 1 starts again from 1 too.
         FFStatus rc = sendLogon(resetsSeqNums || m_cfg.connection.resetOnLogon);
         if (!rc.ok()) [[unlikely]] {

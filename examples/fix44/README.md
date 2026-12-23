@@ -61,6 +61,8 @@ again from 1, and the server answers from 1 too.
 
 The client sends its Logon as soon as it connects; the server waits for it before it sends anything. `fromAdmin` of the
 server gets that Logon first: return an error there to refuse the client, and the connection ends without an answer.
+The interval of the heartbeats, `HeartBtInt`, is the one of the client: the server takes it from the Logon and answers
+with the same.
 
 ## Start your project from it
 

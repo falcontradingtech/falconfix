@@ -60,7 +60,7 @@ static constexpr std::string_view serverCfg = R"ini(
 ConnectionType=acceptor
 SocketAcceptHost=127.0.0.1
 SocketAcceptPort=32012
-HeartBtInt=1
+HeartBtInt=30
 StoreType=memory
 LogType=screen
 
@@ -70,12 +70,14 @@ SenderCompID=SERVER_TR
 TargetCompID=CLIENT_TR
 )ini";
 
+// It asks for an interval of 1 second and stays silent.
 static constexpr std::string_view clientCfg = R"ini(
 [DEFAULT]
 ConnectionType=initiator
 SocketConnectHost=127.0.0.1
 SocketConnectPort=32012
-HeartBtInt=30
+HeartBtInt=1
+DisableHeartbeat=Y
 StoreType=memory
 LogType=screen
 

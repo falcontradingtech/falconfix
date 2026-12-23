@@ -285,6 +285,7 @@ TEST_P(SessionFaultTests, InvalidHeartBtIntLogoutFailureIsReported) {
 
 TEST_P(SessionFaultTests, TestRequestSendFailureIsReported) {
 	heartBtIntMs = 40;
+	connectionType = falconfix::ConnectionType::Initiator; // the interval is its own
 	createSession();
 	logon();
 	std::this_thread::sleep_for(std::chrono::milliseconds(120));
@@ -453,6 +454,41 @@ TEST_P(SessionFaultTests, OnlyTheInitiatorSendsItsLogonOnConnecting) {
 	logon();
 	EXPECT_EQ(connection.writes.size(), 1U);
 	EXPECT_EQ(app.logons, 1);
+}
+
+TEST_P(SessionFaultTests, AnAcceptorTakesTheIntervalTheInitiatorAsksFor) {
+	EXPECT_TRUE(feed(inbound("A", 1, {{98, "0"}, {108, "1"}})).ok());
+	EXPECT_NE(connection.writes.back().find("\x01" "108=1\x01"), std::string::npos);
+	EXPECT_TRUE(session->onTimer().ok());
+	EXPECT_EQ(connection.writes.size(), 1U);
+	std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+	EXPECT_TRUE(session->onTimer().ok());
+	ASSERT_EQ(connection.writes.size(), 2U);
+	EXPECT_NE(connection.writes.back().find("\x01" "35=0\x01"), std::string::npos);
+
+	// The next connection may ask for another one.
+	(void)session->onDisconnected();
+	ASSERT_TRUE(session->onConnected().ok());
+	EXPECT_TRUE(feed(next("A", {{98, "0"}, {108, "60"}})).ok());
+	EXPECT_NE(connection.writes.back().find("\x01" "108=60\x01"), std::string::npos);
+}
+
+TEST_P(SessionFaultTests, AnInitiatorKeepsTheIntervalItAskedFor) {
+	heartBtIntMs = 1000;
+	connectionType = falconfix::ConnectionType::Initiator;
+	createSession();
+	EXPECT_NE(connection.writes.back().find("\x01" "108=1\x01"), std::string::npos);
+	EXPECT_TRUE(feed(inbound("A", 1, {{98, "0"}, {108, "60"}})).ok());
+	std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+	EXPECT_TRUE(session->onTimer().ok());
+	ASSERT_EQ(connection.writes.size(), 2U);
+	EXPECT_NE(connection.writes.back().find("\x01" "35=0\x01"), std::string::npos);
+}
+
+TEST_P(SessionFaultTests, AnIntervalThatIsTooLongIsRefused) {
+	EXPECT_FALSE(feed(inbound("A", 1, {{98, "0"}, {108, "2147483648"}})).ok());
+	EXPECT_NE(connection.writes.back().find("58=invalid HeartBtInt"), std::string::npos);
+	EXPECT_EQ(app.logons, 0);
 }
 
 TEST_P(SessionFaultTests, AnAcceptorAnswersNothingButALogon) {
