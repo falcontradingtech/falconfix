@@ -36,7 +36,7 @@ def _group_delims(cpp: str, message: str) -> list[tuple[str, str]]:
 
 
 def _components(cpp: str) -> list[str]:
-	skip = {"BeginString", "SignatureLength"}
+	skip = {"BeginString", "SignatureLength", "CheckSum"}
 	out = []
 	for tag in _COMPONENT_RE.findall(cpp):
 		if tag not in skip and tag not in out:

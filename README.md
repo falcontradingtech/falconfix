@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-blue)](https://en.wikipedia.org/wiki/C%2B%2B20)
 [![CMake 3.21+](https://img.shields.io/badge/CMake-3.21%2B-red)](https://cmake.org/)
-[![FIX 4.2/4.3/4.4](https://img.shields.io/badge/FIX-4.2%2C4.3%2C4.4-green)](https://www.fixtrading.org/)
+[![FIX 4.2/4.4](https://img.shields.io/badge/FIX-4.2%2C4.4-green)](https://www.fixtrading.org/)
 
 A high-performance, code-generated FIX (Financial Information Exchange) engine for classic FIX4.x protocol flows with automatic C++ generation from XML specifications.
 
@@ -52,7 +52,7 @@ FalconFIX provides:
 
 | Feature | Details |
 |---------|---------|
-| **Protocol Support** | FIX 4.2, 4.3, 4.4 fully supported |
+| **Protocol Support** | FIX 4.2 and 4.4 included; 4.3 with [your XML](#the-dictionaries) |
 | **Code Generation** | Automatic C++20 from XML specifications |
 | **Transport** | TCP + SSL/TLSv1.2/1.3 |
 | **Session Management** | Automatic keep-alive, sequence handling, state machine |
@@ -83,14 +83,15 @@ target_link_libraries(my_app PRIVATE falconfix::client falconfix::fix44)
 #include <falconfix/runtime/fix_runtime.h>
 ```
 
-[`examples/fix44`](examples/fix44/README.md) has a whole client and server, with their INIs: the place to start from.
+[`examples/fix44`](examples/fix44/README.md) has a whole client and server, with their INIs: the place to start from. There
+is also one of [FIX 4.2](examples/fix42/README.md), and one with [both versions in the same engine](examples/multi/README.md).
 
 FalconFIX needs Boost (Asio), fmt, OpenSSL and spdlog, which your project provides, for example with vcpkg.
 
 ## Features
 
 ### Protocol Support
-- **Versions**: FIX 4.2, 4.3, 4.4
+- **Versions**: FIX 4.2 and 4.4 included; 4.3 with [your XML](#the-dictionaries)
 - **Modes**: Initiator & Acceptor
 - **Transport**: TCP + SSL/TLS 1.2/1.3
 
@@ -127,6 +128,15 @@ falconfix_add_dictionary(fix44 "broker/FIX44.xml"
     MESSAGES NewOrderSingle ExecutionReport OrderCancelRequest)
 ```
 
+FalconFIX comes with the dictionaries of FIX 4.2 and 4.4, made from the official files of the FIX Trading Community
+([notice](falcongen/templates/NOTICE.md)):
+
+- **FIX 4.2 and 4.4** are the versions we test in full: every message, and the session.
+- **FIX 4.3** works with an XML of yours, passed in `<xml>`. Our tests run its session with a small dictionary, not with
+  every message of the version.
+- **FIX 4.0 and 4.1** do not work: they lack messages and fields the session needs, and the generator says which.
+- **The XML of a broker**, in the same format, takes the place of the one of its version.
+
 The code goes to `generated/<name>/` in the build folder and is never edited nor committed. When the XML, the INI or the
 generator changes, the next build generates it again and compiles only what is different.
 
@@ -160,7 +170,7 @@ See [`README-BUILD.md`](README-BUILD.md) for detailed build instructions by plat
 ## V1 Scope
 
 ### Included
-- FIX 4.2, 4.3, 4.4
+- FIX 4.2, 4.4
 - Initiator & Acceptor sessions
 - TCP & SSL/TLS transport
 - Code generation from XML
@@ -186,14 +196,14 @@ src/
 
 cmake/Dictionaries.cmake    # The FIX dictionaries of the build
 tests/                      # Unit tests
-examples/                   # A client and a server, the start of a project
+examples/                   # Clients and servers, the start of a project
 falcongen/                  # Code generator
 ```
 
 ## Author & License
 
 **Author**: Michel Tonetti, Herik Lima, Fabio Galuppo  
-**License**: MIT - See LICENSE file  
+**License**: MIT - See LICENSE file. The dictionaries of `falcongen/templates` are under the Apache License 2.0 ([notice](falcongen/templates/NOTICE.md))  
 **Repository**: https://github.com/falcontradingtech/falconfix
 
 ## Support

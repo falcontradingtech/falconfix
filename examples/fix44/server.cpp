@@ -37,27 +37,17 @@ public:
     falconfix::FIXRuntime *engine{nullptr};
     std::atomic<bool> loggedOut{false};
 
-    void onCreate(const SessionID &) override {
-    }
+    void onCreate(const SessionID &) override {}
 
-    void onLogon(const SessionID &) override {
-    }
+    void onLogon(const SessionID &) override {}
 
-    void onLogout(const SessionID &) override {
-        loggedOut = true;
-    }
+    void onLogout(const SessionID &) override { loggedOut = true; }
 
-    FFStatus toAdmin(FIXMessageRef, const SessionID &) noexcept override {
-        return FF_OK();
-    }
+    FFStatus toAdmin(FIXMessageRef, const SessionID &) noexcept override { return FF_OK(); }
 
-    FFStatus fromAdmin(FIXMessageRef, const SessionID &) noexcept override {
-        return FF_OK();
-    }
+    FFStatus fromAdmin(FIXMessageRef, const SessionID &) noexcept override { return FF_OK(); }
 
-    FFStatus toApp(FIXMessageRef, const SessionID &) noexcept override {
-        return FF_OK();
-    }
+    FFStatus toApp(FIXMessageRef, const SessionID &) noexcept override { return FF_OK(); }
 
     FFStatus fromApp(FIXMessageRef message, const SessionID &session) noexcept override {
         if (message.is<fix44::messages::NewOrderSingle>()) {
@@ -102,7 +92,8 @@ int main(int argc, char **argv) {
         engine.stop();
         sockets.stop();
         return started && app.loggedOut ? EXIT_SUCCESS : EXIT_FAILURE;
-    } catch (const std::exception &error) { // a mistake in the INI
+    }
+    catch (const std::exception &error) { // a mistake in the INI
         std::cerr << error.what() << '\n';
         return EXIT_FAILURE;
     }

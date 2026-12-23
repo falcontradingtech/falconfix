@@ -284,7 +284,8 @@ private:
                 const bool sent = sendLocked(sid, inc);
                 if (sent) {
                     m_incrementalsSent.fetch_add(1, std::memory_order_acq_rel);
-                } else {
+                }
+                else {
                     m_incrementalSendFailures.fetch_add(1, std::memory_order_acq_rel);
                 }
             }

@@ -47,7 +47,8 @@ public:
     FFStatus toAdmin(falconfix::FIXMessageRef msg, const falconfix::SessionID &) noexcept override {
         if (msg.is<fix44::messages::Logon>()) {
             ++logonOutCount;
-        } else if (msg.is<fix44::messages::Logout>()) {
+        }
+        else if (msg.is<fix44::messages::Logout>()) {
             ++logoutOutCount;
         }
         return FF_OK();
@@ -58,7 +59,8 @@ public:
     FFStatus fromAdmin(falconfix::FIXMessageRef msg, const falconfix::SessionID &) noexcept override {
         if (msg.is<fix44::messages::Heartbeat>()) {
             ++heartbeatInCount;
-        } else if (msg.is<fix44::messages::Logout>()) {
+        }
+        else if (msg.is<fix44::messages::Logout>()) {
             ++logoutInCount;
         }
         return FF_OK();
@@ -134,7 +136,8 @@ std::string makeEngineIni(std::string_view connectionType,
     if (connectionType == "acceptor") {
         out << "SocketAcceptHost=127.0.0.1\n";
         out << "SocketAcceptPort=" << port << "\n";
-    } else {
+    }
+    else {
         out << "SocketConnectHost=127.0.0.1\n";
         out << "SocketConnectPort=" << port << "\n";
     }

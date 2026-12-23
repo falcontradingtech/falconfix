@@ -83,6 +83,8 @@ def session_contract_errors(dictionary: Dictionary) -> list[str]:
     for name in SESSION_HEADER_FIELDS:
         if name not in header:
             errors.append(f"the header has no {name}")
+    if not dictionary.trailer or "CheckSum" not in dictionary.trailer.field_names():
+        errors.append("the trailer has no CheckSum")
 
     messages = {message.name: message for message in dictionary.messages}
     for name, (msgtype, _, fields) in SESSION_MESSAGES.items():

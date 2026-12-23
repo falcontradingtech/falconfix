@@ -8,6 +8,10 @@ add_compile_definitions(FALCONFIX_TESTS)
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR} support)
 
+# The XML of a counterparty: a small dictionary, only for the tests.
+falconfix_add_dictionary(fix43 dictionaries/FIX43.xml)
+list(APPEND FALCONFIX_DICTIONARY_LIBRARIES falconfix::fix43)
+
 # The tests of the generated code are generated too, for each dictionary of the build.
 include("${PROJECT_SOURCE_DIR}/cmake/FalconfixDictionaryTests.cmake")
 get_property(names GLOBAL PROPERTY FALCONFIX_DICTIONARIES)

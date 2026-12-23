@@ -189,23 +189,23 @@ def _header(version, cpp):
 	return "\n".join(L)
 
 
-def _trailer(version):
+def _trailer(version, cpp):
+	names = _names(cpp)
+	full = "".join(f"{TAGS[n]}={'123' if n == 'CheckSum' else _value(n)}|" for n in names)
 	ns = namespace_from_version(version)
 	suite = f"{ns}_TrailerGenTest"
 	L = [PRELUDE.format(kind="Trailer", version=version, include_root=include_root_from_version(version)), f"using {ns}::messages::Trailer;", ""]
 	L += [
 		f"TEST({suite}, DecodeEncodeAndReset) {{",
 		"    Trailer t;",
-		'    EXPECT_TRUE(decodeText(t, "93=1|89=A|10=123|"));',
-		"    EXPECT_TRUE(t.hasSignatureLength());",
-		"    EXPECT_TRUE(t.hasSignature());",
-		"    EXPECT_TRUE(t.hasCheckSum());",
+		f'    EXPECT_TRUE(decodeText(t, "{full}"));',
+		*[f"    EXPECT_TRUE(t.has{n}());" for n in names],
 		"    (void)t.checkRequired();",
 		"    std::array<char, 256> buf{};",
-		"    EXPECT_GT(t.encode(buf.data()).end - buf.data(), 0);",
+		# The CheckSum is written by the message: without the Signature the trailer has nothing to write.
+		f"    EXPECT_{'GT' if len(names) > 1 else 'EQ'}(t.encode(buf.data()).end - buf.data(), 0);",
 		"    t.reset();",
-		"    EXPECT_FALSE(t.hasSignature());",
-		"    EXPECT_FALSE(t.hasCheckSum());",
+		*[f"    EXPECT_FALSE(t.has{n}());" for n in names],
 		"    EXPECT_EQ(t.encode(buf.data()).end, buf.data());",
 		"}", "",
 		f"TEST({suite}, EmptyAndUnknownAndMalformed) {{",
@@ -224,8 +224,9 @@ def _trailer(version):
 
 def generate(src_dir: Path, version_dir: Path, version: str) -> None:
 	cpp = (src_dir / "messages" / "Header.cpp").read_text(encoding="utf-8")
+	trailer = (src_dir / "messages" / "Trailer.cpp").read_text(encoding="utf-8")
 	out = version_dir / "messages"
 	out.mkdir(parents=True, exist_ok=True)
 	(out / "Header_tests.cpp").write_text(_header(version, cpp), encoding="utf-8")
-	(out / "Trailer_tests.cpp").write_text(_trailer(version), encoding="utf-8")
+	(out / "Trailer_tests.cpp").write_text(_trailer(version, trailer), encoding="utf-8")
 	print(f"[ok] header and trailer tests {version}")

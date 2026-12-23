@@ -9,9 +9,7 @@
 
 namespace {
 
-int64_t parse(std::string_view text) {
-	return falconfix::parseUtcTimestamp(text.data(), text.data() + text.size());
-}
+int64_t parse(std::string_view text) { return falconfix::parseUtcTimestamp(text.data(), text.data() + text.size()); }
 
 } // namespace
 

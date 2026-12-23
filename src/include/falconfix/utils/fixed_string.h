@@ -311,8 +311,6 @@ template <std::size_t N>
 FixedString(const char (&)[N]) -> FixedString<N-1>;
 
 template <std::size_t N>
-constexpr FixedString<N>::FixedString(const char *s) noexcept {
-    assign(s);
-}
+constexpr FixedString<N>::FixedString(const char *s) noexcept { assign(s); }
 
 } // namespace falcon

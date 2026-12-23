@@ -54,7 +54,8 @@ std::string makeSSLConfig(std::string_view connectionType,
     if (connectionType == "acceptor") {
         out << "SocketAcceptHost=127.0.0.1\n";
         out << "SocketAcceptPort=" << port << "\n";
-    } else {
+    }
+    else {
         out << "SocketConnectHost=127.0.0.1\n";
         out << "SocketConnectPort=" << port << "\n";
     }
@@ -66,7 +67,8 @@ std::string makeSSLConfig(std::string_view connectionType,
     if (connectionType == "acceptor") {
         out << "SSLCertFile=" << certFile.string() << "\n";
         out << "SSLKeyFile=" << keyFile.string() << "\n";
-    } else if (verifyPeer) {
+    }
+    else if (verifyPeer) {
         out << "SSLCAFile=" << certFile.string() << "\n";
         if (!serverName.empty()) {
             out << "SSLServerName=" << serverName << "\n";

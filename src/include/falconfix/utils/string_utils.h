@@ -24,9 +24,7 @@ static constexpr char POINT='.';
 static constexpr uint64_t BASE=10;
 
 // The value of a digit; above 9 for any other character.
-constexpr uint8_t to_digit(char c) noexcept {
-    return static_cast<uint8_t>(c - VZERO);
-}
+constexpr uint8_t to_digit(char c) noexcept { return static_cast<uint8_t>(c - VZERO); }
 
 constexpr int32_t count_digits(int64_t n) {
     /*

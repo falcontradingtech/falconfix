@@ -33,30 +33,19 @@ public:
     std::atomic<bool> loggedOn{false};
     std::atomic<bool> reported{false};
 
-    void onCreate(const SessionID &) override {
-    }
+    void onCreate(const SessionID &) override {}
 
-    void onLogon(const SessionID &) override {
-        loggedOn = true;
-    }
+    void onLogon(const SessionID &) override { loggedOn = true; }
 
-    void onLogout(const SessionID &) override {
-        loggedOn = false;
-    }
+    void onLogout(const SessionID &) override { loggedOn = false; }
 
     // A session message (Logon, Heartbeat, Logout...) about to go out, and one received.
-    FFStatus toAdmin(FIXMessageRef, const SessionID &) noexcept override {
-        return FF_OK();
-    }
+    FFStatus toAdmin(FIXMessageRef, const SessionID &) noexcept override { return FF_OK(); }
 
-    FFStatus fromAdmin(FIXMessageRef, const SessionID &) noexcept override {
-        return FF_OK();
-    }
+    FFStatus fromAdmin(FIXMessageRef, const SessionID &) noexcept override { return FF_OK(); }
 
     // An application message about to go out, and one received.
-    FFStatus toApp(FIXMessageRef, const SessionID &) noexcept override {
-        return FF_OK();
-    }
+    FFStatus toApp(FIXMessageRef, const SessionID &) noexcept override { return FF_OK(); }
 
     FFStatus fromApp(FIXMessageRef message, const SessionID &) noexcept override {
         if (message.is<fix44::messages::ExecutionReport>()) {
@@ -103,7 +92,8 @@ int main(int argc, char **argv) {
         engine.stop(); // logs out
         sockets.stop();
         return ok ? EXIT_SUCCESS : EXIT_FAILURE;
-    } catch (const std::exception &error) { // a mistake in the INI
+    }
+    catch (const std::exception &error) { // a mistake in the INI
         std::cerr << error.what() << '\n';
         return EXIT_FAILURE;
     }

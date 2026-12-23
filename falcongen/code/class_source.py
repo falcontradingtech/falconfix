@@ -20,8 +20,10 @@ from code.cpp_class import CppClass, CppField, Kind, indent
 # What the message writes and reads itself, not the header or the trailer.
 FRAME_FIELDS = ("BeginString", "BodyLength", "MsgType", "CheckSum")
 
-# What the decode of a message sends to the header or to the trailer.
-PART_FIELDS = {"BeginString", "BodyLength", "CheckSum", "Signature", "SignatureLength"}
+
+def _part_fields(cls: CppClass) -> set[str]:
+    """What the decode of a message sends to the header or to the trailer."""
+    return {"BeginString", "BodyLength", *cls.trailer_tags}
 
 
 def source_file(cls: CppClass, namespace: str, include_root: str, begin_string: str) -> str:
@@ -154,7 +156,7 @@ def _component_routes(cls: CppClass) -> list[tuple[str, list[str]]]:
     """Each component with its tags: any of them leads to it, because the order of the fields is free."""
     taken = {item.name for item in cls.items if item.kind != "component"}
     if cls.kind == Kind.MESSAGE:
-        taken |= PART_FIELDS
+        taken |= _part_fields(cls)
     routes = []
     for item in cls.components:
         tags = [tag for tag in item.target.tag_names() if tag not in taken]
@@ -261,7 +263,7 @@ if (p >= end) {{
 """
     if is_message:
         cases = member_case("Header", ["BeginString"])
-        cases += member_case("Trailer", ["SignatureLength", "Signature", "CheckSum"])
+        cases += member_case("Trailer", cls.trailer_tags)
         cases += "".join(member_case(name, tags) for name, tags in _component_routes(cls))
         loop += _switch(cases) + "\n"
     loop += f"""++p;
@@ -282,7 +284,7 @@ if (p < end) {{
 
     not_mine = "return FF_OK();\n"
     if is_message:
-        mine = PART_FIELDS.union(cls.scope.tag_names())
+        mine = _part_fields(cls).union(cls.scope.tag_names())
         unexpected = "".join(f"case field_id::{name}: {error('UNEXPECTED_FIELD', 'tag')}\n"
                              for name in cls.numbers if name not in mine)
         not_mine = _switch(unexpected, f" {error('UNKNOWN_FIELD_ID', 'tag')}")

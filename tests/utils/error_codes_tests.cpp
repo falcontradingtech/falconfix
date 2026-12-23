@@ -311,13 +311,15 @@ TEST_F(ErrorCodesTests, StatusCanBeUsedInBooleanContext) {
 	if (successStatus) {
 		// Success path
 		EXPECT_TRUE(true);
-	} else {
+	}
+	else {
 		FAIL() << "Success status should be truthy";
 	}
 
 	if (failStatus) {
 		FAIL() << "Fail status should be falsy";
-	} else {
+	}
+	else {
 		// Failure path
 		EXPECT_TRUE(true);
 	}

@@ -1141,14 +1141,10 @@ void Session<Dialect>::setNextTargetSeqNumForTest(int64_t seqNum) noexcept {
 }
 
 template<typename Dialect>
-int64_t Session<Dialect>::nextSenderSeqNumForTest() const noexcept {
-    return m_store->nextSenderSeqNum();
-}
+int64_t Session<Dialect>::nextSenderSeqNumForTest() const noexcept { return m_store->nextSenderSeqNum(); }
 
 template<typename Dialect>
-int64_t Session<Dialect>::nextTargetSeqNumForTest() const noexcept {
-    return m_store->nextTargetSeqNum();
-}
+int64_t Session<Dialect>::nextTargetSeqNumForTest() const noexcept { return m_store->nextTargetSeqNum(); }
 
 template<typename Dialect>
 void Session<Dialect>::setAwaitingTestResponseForTest(bool awaiting, uint64_t testRequestID) noexcept {
@@ -1158,14 +1154,10 @@ void Session<Dialect>::setAwaitingTestResponseForTest(bool awaiting, uint64_t te
 }
 
 template<typename Dialect>
-bool Session<Dialect>::awaitingTestResponseForTest() const noexcept {
-    return m_state.awaitingTestResponse;
-}
+bool Session<Dialect>::awaitingTestResponseForTest() const noexcept { return m_state.awaitingTestResponse; }
 
 template<typename Dialect>
-uint64_t Session<Dialect>::testRequestIDForTest() const noexcept {
-    return m_state.testRequestID;
-}
+uint64_t Session<Dialect>::testRequestIDForTest() const noexcept { return m_state.testRequestID; }
 #endif
 
 } // namespace falconfix

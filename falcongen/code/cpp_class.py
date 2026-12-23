@@ -49,6 +49,7 @@ class CppClass:
     scope: Scope
     qualified_name: str  # with the classes it is nested in
     numbers: dict[str, int]
+    trailer_tags: list[str]  # of the dictionary: a broker may have more, or not have the Signature
     fields: dict[str, CppField] = field(default_factory=dict)
     groups: list["CppClass"] = field(default_factory=list)
 
@@ -80,9 +81,10 @@ class CppClass:
 def build(dictionary: Dictionary, sizes: TextSizes, kind: Kind, scope: Scope) -> CppClass:
     types = dictionary.field_types()
     numbers = dictionary.field_numbers()
+    trailer_tags = dictionary.trailer.tag_names() if dictionary.trailer else []
 
     def make(kind: Kind, scope: Scope, owner: str) -> CppClass:
-        cls = CppClass(kind, scope.name, scope, owner + scope.name, numbers)
+        cls = CppClass(kind, scope.name, scope, owner + scope.name, numbers, trailer_tags)
         group_kind = Kind.COMPONENT_GROUP if cls.in_components else Kind.MESSAGE_GROUP
         for item in scope.items:
             if item.kind == "field":

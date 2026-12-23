@@ -268,7 +268,8 @@ TEST_F(FIXConfigTests, ParseFileLoadsValidFile)
 	try {
 		const auto cfg = falconfix::FIXConfig::parseFile(filename);
 		EXPECT_EQ(falconfix::FIXConfig::get(cfg.defaults(), "key"), "value");
-	} catch (...) {
+	}
+	catch (...) {
 		deleteTempFile(filename);
 		throw;
 	}
@@ -286,7 +287,8 @@ TEST_F(FIXConfigTests, ParseFileWithMultipleSessions)
 		const auto cfg = falconfix::FIXConfig::parseFile(filename);
 		EXPECT_EQ(cfg.sectionCount(), 2);
 		EXPECT_TRUE(falconfix::FIXConfig::has(cfg.defaults(), "host"));
-	} catch (...) {
+	}
+	catch (...) {
 		deleteTempFile(filename);
 		throw;
 	}
@@ -307,7 +309,8 @@ TEST_F(FIXConfigTests, ParseFileEmptyFile)
 	try {
 		const auto cfg = falconfix::FIXConfig::parseFile(filename);
 		EXPECT_EQ(cfg.sectionCount(), 0);
-	} catch (...) {
+	}
+	catch (...) {
 		deleteTempFile(filename);
 		throw;
 	}

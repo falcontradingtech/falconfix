@@ -51,6 +51,13 @@ class SessionContract(unittest.TestCase):
             engine.session_contract_errors(spec), ["the header has no PossDupFlag", "Reject has no RefTagID"]
         )
 
+    def test_a_trailer_without_the_checksum(self):
+        spec = copy.deepcopy(self.fix44)
+        spec.trailer.items = [item for item in spec.trailer.items if item.name != "CheckSum"]
+        self.assertEqual(engine.session_contract_errors(spec), ["the trailer has no CheckSum"])
+        spec.trailer = None
+        self.assertEqual(engine.session_contract_errors(spec), ["the trailer has no CheckSum"])
+
     def test_a_wrong_msgtype_stops_the_generation(self):
         spec = copy.deepcopy(self.fix44)
         self.message(spec, "Logout").msgtype = "U5"
