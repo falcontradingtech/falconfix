@@ -1,4 +1,4 @@
-﻿# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #!/usr/bin/env python3
 
@@ -9,7 +9,7 @@ import json
 import shutil
 import subprocess
 import sys
-import xml.etree.ElementTree as ET
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,29 +17,15 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parent
 DEFAULT_XML_TEMPLATE = ROOT_DIR / "falcongen" / "templates" / "FIX44.xml"
 DEFAULT_OUTPUT_DIR = ROOT_DIR / "falconfix-lib"
-BUILD_PRESET = "linux-release"
-BUILD_DIR = ROOT_DIR / "build" / BUILD_PRESET
+BUILD_DIR = ROOT_DIR / "build" / "deploy"
 
-INTERNAL_LIBRARIES = [
-    ("falconfix_core", BUILD_DIR / "src" / "engine" / "cpp" / "FIX4.4" / "libfalconfix_core.a"),
-    ("falconfix_generated_protocols", BUILD_DIR / "src" / "engine" / "cpp" / "FIX4.4" / "libfalconfix_generated_protocols.a"),
-    ("falconfix_config", BUILD_DIR / "src" / "cpp" / "config" / "libfalconfix_config.a"),
-    ("falconfix_session", BUILD_DIR / "src" / "cpp" / "session" / "libfalconfix_session.a"),
-    ("falconfix_logger", BUILD_DIR / "src" / "cpp" / "logger" / "libfalconfix_logger.a"),
-    ("falconfix_connection", BUILD_DIR / "src" / "cpp" / "connection" / "libfalconfix_connection.a"),
-    ("socket", BUILD_DIR / "src" / "cpp" / "socket" / "libsocket.a"),
-]
-
-FIX_VERSION_TO_MACRO = {
-    "FIX4.0": "FALCONFIX_ENABLE_FIX40",
-    "FIX4.1": "FALCONFIX_ENABLE_FIX41",
-    "FIX4.2": "FALCONFIX_ENABLE_FIX42",
-    "FIX4.3": "FALCONFIX_ENABLE_FIX43",
-    "FIX4.4": "FALCONFIX_ENABLE_FIX44",
-    "FIX5.0": "FALCONFIX_ENABLE_FIX50",
-    "FIX5.0SP1": "FALCONFIX_ENABLE_FIX50SP1",
-    "FIX5.0SP2": "FALCONFIX_ENABLE_FIX50SP2",
-    "FIXT1.1": "FALCONFIX_ENABLE_FIXT11",
+# In the order of the link. The one of the dictionary, falconfix_<name>, comes before them.
+FRAMEWORK_LIBRARIES = {
+    "falconfix_config": "src/cpp/config",
+    "falconfix_session": "src/cpp/session",
+    "falconfix_logger": "src/cpp/logger",
+    "falconfix_connection": "src/cpp/connection",
+    "socket": "src/cpp/socket",
 }
 
 
@@ -87,22 +73,12 @@ def copy_tree_contents(source_dir: Path, destination_dir: Path) -> None:
             shutil.copy2(child, destination)
 
 
-def copy_selected_engine_headers(fix_version: str, destination_dir: Path) -> None:
-    source_dir = ROOT_DIR / "src" / "engine" / "include" / fix_version
-    if not source_dir.exists():
-        raise FileNotFoundError(f"Missing generated headers for {fix_version}: {source_dir}")
-    shutil.copytree(source_dir, destination_dir / fix_version, dirs_exist_ok=True)
-
-
-def collect_enabled_macros(fix_version: str) -> list[str]:
-    macro = FIX_VERSION_TO_MACRO.get(fix_version)
-    return [macro] if macro else []
-
-
-def write_deploy_cmake(output_dir: Path, enabled_macros: list[str]) -> None:
+def write_deploy_cmake(output_dir: Path, name: str) -> None:
     cmake_dir = output_dir / "cmake"
     cmake_dir.mkdir(parents=True, exist_ok=True)
-    macro_block = "\n".join(f'        "{macro}"' for macro in enabled_macros)
+    libraries = [f"falconfix_{name}", *FRAMEWORK_LIBRARIES]
+    imports = "\n".join(f"_falconfix_import_static(FalconFix::{library} lib{library}.a)" for library in libraries)
+    linked = ";".join(f"FalconFix::{library}" for library in libraries)
 
     content = f"""include_guard(GLOBAL)
 
@@ -125,21 +101,14 @@ function(_falconfix_import_static target_name file_name)
     )
 endfunction()
 
-_falconfix_import_static(FalconFix::socket libsocket.a)
-_falconfix_import_static(FalconFix::falconfix_connection libfalconfix_connection.a)
-_falconfix_import_static(FalconFix::falconfix_logger libfalconfix_logger.a)
-_falconfix_import_static(FalconFix::falconfix_session libfalconfix_session.a)
-_falconfix_import_static(FalconFix::falconfix_config libfalconfix_config.a)
-_falconfix_import_static(FalconFix::falconfix_generated_protocols libfalconfix_generated_protocols.a)
-_falconfix_import_static(FalconFix::falconfix_core libfalconfix_core.a)
+{imports}
 
 if(NOT TARGET FalconFix::falconfix)
     add_library(FalconFix::falconfix INTERFACE IMPORTED GLOBAL)
     set_target_properties(FalconFix::falconfix PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${{_falconfix_root}}/include"
-        INTERFACE_COMPILE_DEFINITIONS
-{macro_block if macro_block else '        ""'}
-        INTERFACE_LINK_LIBRARIES "FalconFix::falconfix_core;FalconFix::falconfix_generated_protocols;FalconFix::falconfix_config;FalconFix::falconfix_session;FalconFix::falconfix_logger;FalconFix::falconfix_connection;FalconFix::socket;fmt::fmt;spdlog::spdlog;OpenSSL::SSL;OpenSSL::Crypto;Boost::boost;Threads::Threads"
+        INTERFACE_COMPILE_DEFINITIONS "FALCONFIX_ENABLE_{name.upper()}"
+        INTERFACE_LINK_LIBRARIES "{linked};fmt::fmt;spdlog::spdlog;OpenSSL::SSL;OpenSSL::Crypto;Boost::boost;Threads::Threads"
     )
 endif()
 """
@@ -147,42 +116,43 @@ endif()
     (cmake_dir / "FalconFixDeploy.cmake").write_text(content, encoding="utf-8")
 
 
-def parse_fix_version(xml_template: Path) -> str:
-    root = ET.parse(xml_template).getroot()
-    major = root.attrib.get("major")
-    minor = root.attrib.get("minor")
-    servicepack = root.attrib.get("servicepack")
-    type_attr = root.attrib.get("type")
-
-    if not major or not minor:
-        raise ValueError(f"Could not derive FIX version from XML: {xml_template}")
-
-    if type_attr == "FIXT":
-        return f"FIXT{major}.{minor}"
-
-    if servicepack and servicepack != "0":
-        return f"FIX{major}.{minor}SP{servicepack}"
-
-    return f"FIX{major}.{minor}"
-
-
-def write_manifest(output_dir: Path, xml_template: Path, fix_version: str, enabled_macros: list[str]) -> None:
+def write_manifest(output_dir: Path, xml_template: Path, name: str) -> None:
     manifest = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "xml_template": str(xml_template),
-        "fix_version": fix_version,
-        "build_preset": BUILD_PRESET,
-        "libraries": [file_path.name for _, file_path in INTERNAL_LIBRARIES],
-        "compile_definitions": enabled_macros,
-        "include_roots": [
-            "include",
-        ],
+        "dictionary": name,
+        "libraries": [f"lib{library}.a" for library in (f"falconfix_{name}", *FRAMEWORK_LIBRARIES)],
+        "compile_definitions": [f"FALCONFIX_ENABLE_{name.upper()}"],
+        "include_roots": ["include"],
         "cmake_helper": "cmake/FalconFixDeploy.cmake",
     }
-    (output_dir / "manifest.json").write_text(
-        json.dumps(manifest, indent=2),
-        encoding="utf-8",
+    (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+
+def build(xml_template: Path, name: str) -> None:
+    """Builds in a folder of its own, with this dictionary only and without the tests, the benchmarks and the coverage."""
+    BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    dictionaries = BUILD_DIR / "Dictionaries.cmake"
+    dictionaries.write_text(f'falconfix_add_dictionary({name} "{xml_template.as_posix()}")\n', encoding="utf-8")
+    options = ["BUILD_TESTS=OFF", "BUILD_BENCHMARKS=OFF", "CODE_COVERAGE=OFF", f"DICTIONARIES_FILE={dictionaries}"]
+    run_command(
+        ["cmake", "-S", str(ROOT_DIR), "-B", str(BUILD_DIR), "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]
+        + [f"-DFALCONFIX_{option}" for option in options],
+        cwd=ROOT_DIR,
     )
+    run_command(
+        ["cmake", "--build", str(BUILD_DIR), "--target", f"falconfix_{name}", *FRAMEWORK_LIBRARIES], cwd=ROOT_DIR
+    )
+
+
+def dictionary_name(xml_template: Path) -> str:
+    """The name of the generated folder, such as fix44, is the one of the dictionary."""
+    with tempfile.TemporaryDirectory() as folder:
+        generator = ROOT_DIR / "falcongen" / "falcon-gen.py"
+        run_command(
+            [sys.executable, "-B", str(generator), "--xml-file", str(xml_template), "--output-dir", folder], cwd=ROOT_DIR
+        )
+        return next(Path(folder).iterdir()).name
 
 
 def main() -> int:
@@ -198,54 +168,27 @@ def main() -> int:
         print("[error] output directory cannot be the project root.", file=sys.stderr)
         return 1
 
-    fix_version = parse_fix_version(xml_template)
+    name = dictionary_name(xml_template)
     include_dir = output_dir / "include"
     libs_dir = output_dir / "libs"
 
     print(f"[info] xml template : {xml_template}", flush=True)
-    print(f"[info] fix version  : {fix_version}", flush=True)
+    print(f"[info] dictionary   : {name}", flush=True)
     print(f"[info] deploy dir   : {output_dir}", flush=True)
 
-    if fix_version != "FIX4.4":
-        print(
-            "[warn] The current CMake setup still anchors falconfix_core in src/engine/cpp/FIX4.4. "
-            "Other templates still feed falconfix_generated_protocols, but making that CMake target version-aware "
-            "would leave this flow more robust.",
-            flush=True,
-        )
-
-    run_command(
-        [
-            "bash",
-            "run.sh",
-            "--all",
-            "--output-dir",
-            "../src/engine",
-            str(xml_template),
-        ],
-        cwd=ROOT_DIR / "falcongen",
-    )
-
-    run_command(
-        ["bash", "build.sh", "--preset", BUILD_PRESET],
-        cwd=ROOT_DIR,
-    )
+    build(xml_template, name)
 
     reset_directory(output_dir)
-    include_dir.mkdir(parents=True, exist_ok=True)
-    libs_dir.mkdir(parents=True, exist_ok=True)
-
     copy_tree_contents(ROOT_DIR / "src" / "include", include_dir)
-    copy_selected_engine_headers(fix_version, include_dir)
+    copy_tree_contents(BUILD_DIR / "generated" / name / "include", include_dir)
 
-    for _, library_path in INTERNAL_LIBRARIES:
-        if not library_path.is_file():
-            raise FileNotFoundError(f"Expected build artifact not found: {library_path}")
-        shutil.copy2(library_path, libs_dir / library_path.name)
+    libs_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(BUILD_DIR / f"libfalconfix_{name}.a", libs_dir)
+    for library, folder in FRAMEWORK_LIBRARIES.items():
+        shutil.copy2(BUILD_DIR / folder / f"lib{library}.a", libs_dir)
 
-    enabled_macros = collect_enabled_macros(fix_version)
-    write_deploy_cmake(output_dir, enabled_macros)
-    write_manifest(output_dir, xml_template, fix_version, enabled_macros)
+    write_deploy_cmake(output_dir, name)
+    write_manifest(output_dir, xml_template, name)
 
     print("[ok] deploy package created successfully", flush=True)
     print(f"[ok] include dir: {include_dir}", flush=True)

@@ -23,9 +23,9 @@
 #include <store/memory_message_store.h>
 #include <store/message_store_base.h>
 
-#include <FIX4.2/engine/session.h>
-#include <FIX4.3/engine/session.h>
-#include <FIX4.4/engine/session.h>
+#include <falconfix/fix42/engine/session.h>
+#include <falconfix/fix43/engine/session.h>
+#include <falconfix/fix44/engine/session.h>
 
 #include <support/test_check_sum.h>
 

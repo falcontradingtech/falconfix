@@ -11,6 +11,8 @@ Only the files that change are written, so the build stays incremental.
 import re
 from pathlib import Path
 
+from code.common import include_root_from_version
+
 _UNEXPECTED_RE = re.compile(r"case field_id::(\w+): return FF_FIX_PARSE_ERR\(UNEXPECTED_FIELD")
 
 
@@ -273,8 +275,8 @@ def _render(version: str, message: str, unexpected: list[str], required_empty: b
 		"#include <string>",
 		"#include <string_view>",
 		"",
-		f"#include <{version}/core/field_id.h>",
-		f"#include <{version}/messages/{message}.h>",
+		f"#include <{include_root_from_version(version)}/core/field_id.h>",
+		f"#include <{include_root_from_version(version)}/messages/{message}.h>",
 		"#include <utils/fast_buffer.h>",
 		"",
 		"namespace {",
@@ -347,22 +349,21 @@ def _render(version: str, message: str, unexpected: list[str], required_empty: b
 	return "\n".join(lines)
 
 
-def generate(engine_dir: Path, version_dir: Path, version: str) -> None:
+def generate(include_dir: Path, src_dir: Path, version_dir: Path, version: str) -> None:
 	out_dir = version_dir / "messages"
 	out_dir.mkdir(parents=True, exist_ok=True)
 	written = 0
-	for source in sorted((engine_dir / "cpp" / version / "messages").glob("*.cpp")):
+	for source in sorted((src_dir / "messages").glob("*.cpp")):
 		message = source.stem
 		if message in ("Header", "Trailer"):
 			continue
 		cpp = source.read_text(encoding="utf-8")
-		header = (engine_dir / "include" / version / "messages" / f"{message}.h").read_text(encoding="utf-8")
+		header = (include_dir / "messages" / f"{message}.h").read_text(encoding="utf-8")
 		matches = _REQUIRED_RE.findall(header)
 		required_empty = bool(matches) and matches[-1].strip() in ("0ULL", "0", "0ull")
 		content = _render(version, message, _UNEXPECTED_RE.findall(cpp), required_empty, _group_delims(cpp, message),
 						  _components(cpp), _group_structs(cpp, message), _required_tags(header))
 		out = out_dir / f"{message}_tests.cpp"
-		if not out.exists() or out.read_text(encoding="utf-8") != content:
-			out.write_text(content, encoding="utf-8")
-			written += 1
+		out.write_text(content, encoding="utf-8")
+		written += 1
 	print(f"[ok] message tests {version}: {written} written in {out_dir}")

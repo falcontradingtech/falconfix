@@ -1,4 +1,4 @@
-﻿# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 cmake_minimum_required(VERSION 3.16)
 
@@ -140,7 +140,7 @@ include(cmake/AddApp.cmake)
 include(cmake/AddLib.cmake)
 include(cmake/AddTest.cmake)
 include(cmake/AddBenchmark.cmake)
-include(cmake/AddGeneratedProtocols.cmake)
+include(cmake/FalconfixDictionary.cmake)
 
 # ------------------------------------------------------------------------------
 # Include Dirs
@@ -148,7 +148,6 @@ include(cmake/AddGeneratedProtocols.cmake)
 
 include_directories(src)
 include_directories(src/include)
-include_directories(src/engine/include)
 include_directories(tests/support)
 include_directories(benchmark/support)
 include_directories(${Boost_INCLUDE_DIRS})
@@ -159,6 +158,19 @@ include_directories(${OPENSSL_INCLUDE_DIR})
 # ------------------------------------------------------------------------------
 
 add_subdirectory(src)
+
+set(FALCONFIX_DICTIONARIES_FILE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Dictionaries.cmake"
+    CACHE FILEPATH "The CMake file that adds the FIX dictionaries")
+include("${FALCONFIX_DICTIONARIES_FILE}")
+
+# What links with every dictionary of the build.
+get_property(names GLOBAL PROPERTY FALCONFIX_DICTIONARIES)
+list(TRANSFORM names PREPEND "falconfix::" OUTPUT_VARIABLE FALCONFIX_DICTIONARY_LIBRARIES)
+
 add_subdirectory(apps)
-add_subdirectory(tests)
-add_subdirectory(benchmark)
+if(FALCONFIX_BUILD_TESTS)
+    add_subdirectory(tests)
+endif()
+if(FALCONFIX_BUILD_BENCHMARKS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/benchmark")
+    add_subdirectory(benchmark)
+endif()

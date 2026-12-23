@@ -66,3 +66,8 @@ def namespace_from_version(version: str) -> str:
 
     suffix = "".join(ch for ch in lower if ch.isalnum())
     return f"fix{suffix}"
+
+
+def include_root_from_version(version: str) -> str:
+    """The folder of the generated headers, as the #include directives write it: falconfix/fix44."""
+    return f"falconfix/{namespace_from_version(version)}"

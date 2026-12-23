@@ -4,12 +4,12 @@
 
 #if defined(FALCONFIX_ENABLE_FIX43) && defined(FALCONFIX_ENABLE_FIX44)
 
-#include <FIX4.3/messages/Heartbeat.h>
-#include <FIX4.3/messages/MarketDataIncrementalRefresh.h>
-#include <FIX4.3/samples/fix_messages.h>
-#include <FIX4.4/messages/Heartbeat.h>
-#include <FIX4.4/messages/MarketDataIncrementalRefresh.h>
-#include <FIX4.4/samples/fix_messages.h>
+#include <falconfix/fix43/messages/Heartbeat.h>
+#include <falconfix/fix43/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix43/samples/fix_messages.h>
+#include <falconfix/fix44/messages/Heartbeat.h>
+#include <falconfix/fix44/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix44/samples/fix_messages.h>
 
 #include <app/fix_application.h>
 #include <runtime/fix_runtime.h>

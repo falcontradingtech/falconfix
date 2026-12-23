@@ -5,9 +5,9 @@
 #include <session/session_id.h>
 
 #if defined(FALCONFIX_ENABLE_FIX44)
-#include <FIX4.4/engine/session.h>
-#include <FIX4.4/engine/protocol.h>
-#include <FIX4.4/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix44/engine/session.h>
+#include <falconfix/fix44/engine/protocol.h>
+#include <falconfix/fix44/messages/MarketDataIncrementalRefresh.h>
 namespace falconfix::bench {
 using DefaultProtocol = fix44::Protocol;
 struct DefaultProtocolTraits {
@@ -21,9 +21,9 @@ struct DefaultProtocolTraits {
 };
 } // namespace falconfix::bench
 #elif defined(FALCONFIX_ENABLE_FIX43)
-#include <FIX4.3/engine/session.h>
-#include <FIX4.3/engine/protocol.h>
-#include <FIX4.3/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix43/engine/session.h>
+#include <falconfix/fix43/engine/protocol.h>
+#include <falconfix/fix43/messages/MarketDataIncrementalRefresh.h>
 namespace falconfix::bench {
 using DefaultProtocol = fix43::Protocol;
 struct DefaultProtocolTraits {
@@ -37,9 +37,9 @@ struct DefaultProtocolTraits {
 };
 } // namespace falconfix::bench
 #elif defined(FALCONFIX_ENABLE_FIX42)
-#include <FIX4.2/engine/session.h>
-#include <FIX4.2/engine/protocol.h>
-#include <FIX4.2/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix42/engine/session.h>
+#include <falconfix/fix42/engine/protocol.h>
+#include <falconfix/fix42/messages/MarketDataIncrementalRefresh.h>
 namespace falconfix::bench {
 using DefaultProtocol = fix42::Protocol;
 struct DefaultProtocolTraits {
@@ -53,9 +53,9 @@ struct DefaultProtocolTraits {
 };
 } // namespace falconfix::bench
 #elif defined(FALCONFIX_ENABLE_FIX41)
-#include <FIX4.1/engine/session.h>
-#include <FIX4.1/engine/protocol.h>
-#include <FIX4.1/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix41/engine/session.h>
+#include <falconfix/fix41/engine/protocol.h>
+#include <falconfix/fix41/messages/MarketDataIncrementalRefresh.h>
 namespace falconfix::bench {
 using DefaultProtocol = fix41::Protocol;
 struct DefaultProtocolTraits {
@@ -69,9 +69,9 @@ struct DefaultProtocolTraits {
 };
 } // namespace falconfix::bench
 #elif defined(FALCONFIX_ENABLE_FIX40)
-#include <FIX4.0/engine/session.h>
-#include <FIX4.0/engine/protocol.h>
-#include <FIX4.0/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix40/engine/session.h>
+#include <falconfix/fix40/engine/protocol.h>
+#include <falconfix/fix40/messages/MarketDataIncrementalRefresh.h>
 namespace falconfix::bench {
 using DefaultProtocol = fix40::Protocol;
 struct DefaultProtocolTraits {
@@ -85,9 +85,9 @@ struct DefaultProtocolTraits {
 };
 } // namespace falconfix::bench
 #elif defined(FALCONFIX_ENABLE_FIX50)
-#include <FIX5.0/engine/session.h>
-#include <FIX5.0/engine/protocol.h>
-#include <FIX5.0/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix50/engine/session.h>
+#include <falconfix/fix50/engine/protocol.h>
+#include <falconfix/fix50/messages/MarketDataIncrementalRefresh.h>
 namespace falconfix::bench {
 using DefaultProtocol = fix50::Protocol;
 struct DefaultProtocolTraits {
@@ -101,9 +101,9 @@ struct DefaultProtocolTraits {
 };
 } // namespace falconfix::bench
 #elif defined(FALCONFIX_ENABLE_FIX50SP1)
-#include <FIX5.0SP1/engine/session.h>
-#include <FIX5.0SP1/engine/protocol.h>
-#include <FIX5.0SP1/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix50sp1/engine/session.h>
+#include <falconfix/fix50sp1/engine/protocol.h>
+#include <falconfix/fix50sp1/messages/MarketDataIncrementalRefresh.h>
 namespace falconfix::bench {
 using DefaultProtocol = fix50::Protocol;
 struct DefaultProtocolTraits {
@@ -117,9 +117,9 @@ struct DefaultProtocolTraits {
 };
 } // namespace falconfix::bench
 #elif defined(FALCONFIX_ENABLE_FIX50SP2)
-#include <FIX5.0SP2/engine/session.h>
-#include <FIX5.0SP2/engine/protocol.h>
-#include <FIX5.0SP2/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix50sp2/engine/session.h>
+#include <falconfix/fix50sp2/engine/protocol.h>
+#include <falconfix/fix50sp2/messages/MarketDataIncrementalRefresh.h>
 namespace falconfix::bench {
 using DefaultProtocol = fix50::Protocol;
 struct DefaultProtocolTraits {

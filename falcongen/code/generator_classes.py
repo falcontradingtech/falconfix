@@ -18,7 +18,7 @@ from code.text_sizes import TextSizes
 
 
 def generate(include_dir: Path, cpp_dir: Path, dictionary: Dictionary, sizes: TextSizes) -> None:
-    """The folders are the ones of the version: include/FIX4.4 and cpp/FIX4.4."""
+    """The folders have one for the messages and one for the components."""
     classes = [("messages", Kind.PART, part) for part in (dictionary.header, dictionary.trailer) if part]
     classes += [("messages", Kind.MESSAGE, message) for message in dictionary.messages]
     for component in dictionary.components:
@@ -27,8 +27,8 @@ def generate(include_dir: Path, cpp_dir: Path, dictionary: Dictionary, sizes: Te
 
     for folder, kind, scope in classes:
         cls = build(dictionary, sizes, kind, scope)
-        header = header_file(cls, dictionary.namespace, dictionary.version)
-        source = source_file(cls, dictionary.namespace, dictionary.version, dictionary.begin_string)
+        header = header_file(cls, dictionary.namespace, dictionary.include_root)
+        source = source_file(cls, dictionary.namespace, dictionary.include_root, dictionary.begin_string)
         for path, text in ((include_dir / folder / f"{scope.name}.h", header),
                            (cpp_dir / folder / f"{scope.name}.cpp", source)):
             with open_generated_file(path, encoding="utf-8") as fh:

@@ -16,7 +16,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterator, NamedTuple, Optional, Union
 
-from code.common import namespace_from_version, normalize_name, normalize_version_string
+from code.common import (
+    include_root_from_version,
+    namespace_from_version,
+    normalize_name,
+    normalize_version_string,
+)
 
 
 # The types whose value may have any byte, the separator included: another field before it has its length.
@@ -104,7 +109,7 @@ class Message(Scope):
 
 @dataclass
 class Dictionary:
-    version: str  # "FIX4.4", the name of the folders and of the includes
+    version: str  # "FIX4.4"
     fields: list[Field]
     header: Optional[Scope]
     trailer: Optional[Scope]
@@ -114,6 +119,10 @@ class Dictionary:
     @property
     def namespace(self) -> str:
         return namespace_from_version(self.version)
+
+    @property
+    def include_root(self) -> str:
+        return include_root_from_version(self.version)
 
     @property
     def begin_string(self) -> str:

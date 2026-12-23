@@ -14,11 +14,11 @@
 #include <utils/fast_buffer.h>
 
 #if defined(FALCONFIX_ENABLE_FIX42)
-#include <FIX4.2/messages/NewOrderSingle.h>
+#include <falconfix/fix42/messages/NewOrderSingle.h>
 #endif
 #if defined(FALCONFIX_ENABLE_FIX44)
-#include <FIX4.4/messages/MarketDataSnapshotFullRefresh.h>
-#include <FIX4.4/messages/NewOrderSingle.h>
+#include <falconfix/fix44/messages/MarketDataSnapshotFullRefresh.h>
+#include <falconfix/fix44/messages/NewOrderSingle.h>
 #endif
 
 namespace {

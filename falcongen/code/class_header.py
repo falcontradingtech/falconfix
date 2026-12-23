@@ -11,19 +11,19 @@ from code.common import is_string_like
 from code.cpp_class import CppClass, Kind, indent
 
 
-def header_file(cls: CppClass, namespace: str, version: str) -> str:
+def header_file(cls: CppClass, namespace: str, include_root: str) -> str:
     folder = "components" if cls.in_components else "messages"
     if cls.in_components and cls.groups:
         body = (f"public:\n{indent(_nested_structs(cls))}private:\n{indent(_private(cls))}"
                 f"public:\n{indent(_public(cls, namespace))}")
     else:
         body = f"{indent(_private(cls))}public:\n{indent(_public(cls, namespace))}"
-    return (f"#pragma once\n\n{_includes(cls, version)}\nnamespace {namespace}::{folder} {{\n\n"
+    return (f"#pragma once\n\n{_includes(cls, include_root)}\nnamespace {namespace}::{folder} {{\n\n"
             f"class {cls.name} {{\n{body}}};\n\n}} // namespace {namespace}::{folder}\n")
 
 
-def _includes(cls: CppClass, version: str) -> str:
-    core = f"#include <{version}/core/"
+def _includes(cls: CppClass, include_root: str) -> str:
+    core = f"#include <{include_root}/core/"
     if cls.in_components:
         out = "#include <array>\n"
         out += "#include <cstddef>\n" if cls.groups else ""
@@ -40,11 +40,11 @@ def _includes(cls: CppClass, version: str) -> str:
         out += "#include <utility>\n#include <vector>\n" if cls.groups else ""
         out += f"{core}types.h>\n{core}null_fields.h>\n{core}field_id.h>\n"
         if cls.kind == Kind.MESSAGE:
-            out += (f"#include <{version}/engine/protocol.h>\n#include <{version}/messages/Header.h>\n"
-                    f"#include <{version}/messages/Trailer.h>\n")
+            out += (f"#include <{include_root}/engine/protocol.h>\n#include <{include_root}/messages/Header.h>\n"
+                    f"#include <{include_root}/messages/Trailer.h>\n")
         used = {item.name for item in cls.scope.walk() if item.kind == "component"}
     if used:
-        out += "\n" + "".join(f"#include <{version}/components/{name}.h>\n" for name in sorted(used))
+        out += "\n" + "".join(f"#include <{include_root}/components/{name}.h>\n" for name in sorted(used))
     return out
 
 

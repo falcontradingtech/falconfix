@@ -97,11 +97,11 @@ def session_contract_errors(dictionary: Dictionary) -> list[str]:
     return errors
 
 
-def _protocol_version(include_root: str) -> str:
+def _protocol_version(version: str) -> str:
     try:
-        return PROTOCOL_VERSIONS[include_root]
+        return PROTOCOL_VERSIONS[version]
     except KeyError as exc:
-        raise ValueError(f"unsupported FIX version format: {include_root}") from exc
+        raise ValueError(f"unsupported FIX version format: {version}") from exc
 
 
 def _msgtype_members(dictionary: Dictionary) -> dict[str, str]:
@@ -115,7 +115,7 @@ def _msgtype_members(dictionary: Dictionary) -> dict[str, str]:
     return {}
 
 
-def _write_protocol_header(out_path: Path, ns: str, include_root: str, begin_string: str):
+def _write_protocol_header(out_path: Path, ns: str, version: str, begin_string: str):
     with open_generated_file(out_path, encoding="utf-8") as fh:
         write_autogen_header(fh)
         fh.write(f"""#pragma once
@@ -136,7 +136,7 @@ struct Dialect;
 namespace {ns} {{
 
 struct Protocol {{
-    static constexpr falconfix::ProtocolVersion VERSION = falconfix::ProtocolVersion::{_protocol_version(include_root)};
+    static constexpr falconfix::ProtocolVersion VERSION = falconfix::ProtocolVersion::{_protocol_version(version)};
     static constexpr std::string_view BEGIN_STRING = "{begin_string}";
 
     using SessionType = falconfix::Session<{ns}::engine::Dialect>;
@@ -287,18 +287,18 @@ inline FFStatus dispatchInbound(SessionT &session,
 """)
 
 
-def generate(engine_dir: Path, dictionary: Dictionary):
+def generate(engine_dir: Path, cpp_dir: Path, dictionary: Dictionary):
     errors = session_contract_errors(dictionary)
     if errors:
         raise ValueError("the dictionary does not have what the FIX session needs:\n  " + "\n  ".join(errors))
 
     ns = dictionary.namespace
-    include_root = dictionary.version
-    cpp_engine_dir = engine_dir.parents[2] / "cpp" / include_root / "engine"
+    include_root = dictionary.include_root
+    cpp_engine_dir = cpp_dir / "engine"
     engine_dir.mkdir(parents=True, exist_ok=True)
     cpp_engine_dir.mkdir(parents=True, exist_ok=True)
 
-    _write_protocol_header(engine_dir / "protocol.h", ns, include_root, dictionary.begin_string)
+    _write_protocol_header(engine_dir / "protocol.h", ns, dictionary.version, dictionary.begin_string)
     _write_session_header(engine_dir / "session.h", ns, include_root, dictionary)
     _write_session_cpp(cpp_engine_dir / "session.cpp", ns, include_root)
     _write_inbound_dispatch_header(engine_dir / "inbound_dispatch.h", ns, include_root, dictionary)

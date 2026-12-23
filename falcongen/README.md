@@ -2,26 +2,29 @@
 
 This guide explains how to use the FalconGen tools to generate code, set the size of the text fields, and build/run benchmarks and roundtrip tests.
 
-## 1. Generating Output and Code
+## 1. Generating the Code
 
-FalconGen generates the C++ code from the XML; `tests/generators/` generates its tests. The main entry point is the Python script:
+The build runs the generator by itself, for each dictionary of `cmake/Dictionaries.cmake`, and writes to
+`build/<preset>/generated/`: there is nothing to run by hand, and the generated code is not in git. A change in an XML, in
+an INI or in the generator is applied by the next build.
 
-```
-falcongen/falcon-gen.py
-```
-
-### Typical Usage
-
-From the project root or the `falcongen/` directory, run:
+To look at the code of a dictionary without building, from this folder:
 
 ```
-python3 falcon-gen.py
+python3 falcon-gen.py --xml-file=templates/FIX44.xml
+python3 ../tests/generators/generate_tests.py --xml-file=templates/FIX44.xml --output-dir=output
 ```
 
-This will process the protocol XML and generate output in:
-- `falcongen/output/cpp/` (C++ source code)
-- `falcongen/output/include/` (C++ headers)
-- `falcongen/output/tests/` (test files, when run through `run.sh`)
+They write:
+- `output/fix44/include/falconfix/fix44/` (C++ headers)
+- `output/fix44/src/` (C++ sources)
+- `output/fix44/tests/` (the tests, by the second one)
+
+To see what a change in the generator does to the code of every template, against the last commit or another one:
+
+```
+python3 compare.py [commit] [--stat]
+```
 
 ## 2. The Size of the Text Fields
 
@@ -35,7 +38,7 @@ the field, and a message received with it is answered with a Reject.
 To change the sizes, copy the example of your version, [`config/text_sizes_FIX42.ini`](config/text_sizes_FIX42.ini) or
 [`config/text_sizes_FIX44.ini`](config/text_sizes_FIX44.ini). It lists every text field, commented, with its default size
 and the messages that use it. Remove the `#` of the lines you need, change their sizes and pass the file with
-`--config`, to `falcon-gen.py`, `run.sh` or `create_project.py`:
+`--config`, to `falcon-gen.py` or `create_project.py`, or with `CONFIG` in `falconfix_add_dictionary`:
 
 ```ini
 [defaults]
@@ -64,33 +67,17 @@ the line. Every message carries the memory of its text fields, so large sizes ma
 `tests/generators/samples.yaml` sets the values of the sample messages used by the tests: defaults, required fields and
 overrides of a message. If missing, it is created when the tests are generated.
 
-## 3. Building and Running Benchmarks
+## 3. Benchmarks and Roundtrip Tests
 
-To build and run the FalconGen benchmarks, use the provided script:
-
-```
-./falcongen/build_and_run_bench.sh
-```
-
-This script will:
-- Build the benchmark targets (using CMake and Ninja)
-- Run the generated benchmarks
-- Output results to the console and relevant log files
-
-## 4. Building and Running Roundtrip Tests
-
-To build and run the roundtrip protocol tests, use:
+Both are built by CMake with the rest of the project, on every system. From the root of the repository:
 
 ```
-./falcongen/build_and_run_roundtrip_tests.sh
-```
+cmake --build build/linux-release --target codec_bench
+build/linux-release/benchmark/codec/codec_bench
 
-This script will:
-- Build the roundtrip test targets
-- Execute the tests
-- Print a summary of the results
+ctest --test-dir build/linux-release -R RoundTrip_FIX4_4
+```
 
 ## Notes
 - Make sure you have all prerequisites installed (Python 3, CMake, Ninja, C++ compiler, etc).
-- If you modify a protocol XML or your INI, always re-run `falcon-gen.py` before building.
 - For advanced usage or troubleshooting, check the comments in each script or the main project README.

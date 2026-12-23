@@ -22,7 +22,7 @@ from code import generator_types
 from code.common import (
     emit_common_macros,
     emit_datetime_header,
-    normalize_generated_indentation,
+    generated_tree,
 )
 from code.dictionary import load
 from code import text_sizes
@@ -85,7 +85,12 @@ def parse_args():
                         dest="output_dir",
                         type=str,
                         default="output",
-                        help="Base folder")
+                        help="Where the folder of the dictionary goes, such as fix44")
+
+    parser.add_argument("--name",
+                        dest="name",
+                        type=str,
+                        help="The name expected for the dictionary, such as fix44: another one is an error")
 
     parser.add_argument("--fix-version",
                         dest="fix_version",
@@ -124,6 +129,8 @@ def run_code(args):
         sys.exit(f"[error] XML not found: {xml_path}")
 
     dictionary = load(xml_path, version=args.fix_version)
+    if args.name and args.name != dictionary.namespace:
+        raise ValueError(f"{xml_path} is of {dictionary.version}, whose name is {dictionary.namespace}, not {args.name}")
     sizes = text_sizes.load(Path(args.config), dictionary) if args.config else text_sizes.TextSizes()
     if args.message_filter:
         names = [part.strip() for part in args.message_filter.split(",") if part.strip()]
@@ -141,23 +148,22 @@ def run_code(args):
         print(f"[ok] example written: {args.write_config}")
         return
 
-    base = Path(args.output_dir)
-    include_dir = base / "include" / dictionary.version
-    cpp_dir = base / "cpp" / dictionary.version
-    core_dir = include_dir / "core"
-    utils_dir = include_dir / "utils"
+    # Each dictionary has its own folder: output/fix44/include/falconfix/fix44 and output/fix44/src.
+    base = Path(args.output_dir) / dictionary.namespace
+    with generated_tree(base / "include") as include, generated_tree(base / "src") as cpp_dir:
+        include_dir = include / dictionary.include_root
+        core_dir = include_dir / "core"
+        utils_dir = include_dir / "utils"
 
-    emit_common_macros(utils_dir, dictionary.namespace)
-    emit_datetime_header(utils_dir, dictionary.namespace, dictionary.version)
+        emit_common_macros(utils_dir, dictionary.namespace)
+        emit_datetime_header(utils_dir, dictionary.namespace, dictionary.include_root)
 
-    generator_types.generate(core_dir, dictionary)
-    generator_enums.generate(core_dir, dictionary)
-    generator_fields.generate(core_dir, dictionary, sizes)
-    generator_codec.generate(core_dir, utils_dir, dictionary)
-    generator_classes.generate(include_dir, cpp_dir, dictionary, sizes)
-    generator_engine.generate(include_dir / "engine", dictionary)
-
-    normalize_generated_indentation(base)
+        generator_types.generate(core_dir, dictionary)
+        generator_enums.generate(core_dir, dictionary)
+        generator_fields.generate(core_dir, dictionary, sizes)
+        generator_codec.generate(core_dir, utils_dir, dictionary)
+        generator_classes.generate(include_dir, cpp_dir, dictionary, sizes)
+        generator_engine.generate(include_dir / "engine", cpp_dir, dictionary)
 
     print(f"[ok] FalconFIX generated at: {base}")
 

@@ -9,7 +9,7 @@
 #include <session/session_settings.h>
 #include <store/memory_message_store.h>
 
-#include <FIX4.4/utils/datetime.h>
+#include <falconfix/fix44/utils/datetime.h>
 
 #include <support/app_test_support.h>
 

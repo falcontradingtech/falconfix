@@ -1,16 +1,17 @@
-﻿// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <iostream>
 #include <config/fix_config.h>
 #include <app/fix_application.h>
-#include <FIX4.4/core/types.h>
+#if defined(FALCONFIX_ENABLE_FIX44)
+#include <falconfix/fix44/core/types.h>
+#endif
 
 int main() {
     falconfix::FIXConfig cfg;
     std::cout << "FIX Client!\n";
 
-    // Simple integration test with FIX4.4 types from falconfix_core
-
+#if defined(FALCONFIX_ENABLE_FIX44)
     // Test basic types from FIX4.4
     fix44::types::INT seqnum = 42;
     fix44::types::PRICE price = 123.45;
@@ -22,6 +23,7 @@ int main() {
     std::cout << "Price: " << price << "\n";
     std::cout << "Quantity: " << quantity << "\n";
     std::cout << "Date: " << date << "\n";
+#endif
 
     return 0;
 }

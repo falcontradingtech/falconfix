@@ -17,9 +17,9 @@
 #include <app/fix_application.h>
 #include <connection/i_connection.h>
 #include <logger/message_log.h>
-#include <FIX4.2/engine/session.h>
-#include <FIX4.3/engine/session.h>
-#include <FIX4.4/engine/session.h>
+#include <falconfix/fix42/engine/session.h>
+#include <falconfix/fix43/engine/session.h>
+#include <falconfix/fix44/engine/session.h>
 #include <runtime/protocol_factory.h>
 #include <session/session_id.h>
 #include <session/session_settings.h>

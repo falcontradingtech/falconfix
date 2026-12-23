@@ -286,7 +286,7 @@ def _emit_char_enum(fh, enum_name: str, values):
 def generate(core_dir: Path, dictionary: Dictionary):
     """
     Generates include/.../core/enums.h
-    - core_dir is already .../include/FIX44/core (falcon-gen handles this)
+    - core_dir is already .../include/falconfix/fix44/core (falcon-gen handles this)
     """
     fields = dictionary.fields
     ns = dictionary.namespace

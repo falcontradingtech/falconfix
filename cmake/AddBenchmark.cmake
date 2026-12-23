@@ -21,7 +21,6 @@ macro(add_benchmark_custom benchmark_name)
     endif()
 
     target_compile_definitions(${benchmark_name} PRIVATE
-        FALCONFIX_ENABLE_FIX44
         FALCONFIX_ENABLE_CODEC_ERROR_PATHS=1
     )
 endmacro()

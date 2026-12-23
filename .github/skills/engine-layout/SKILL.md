@@ -1,10 +1,10 @@
 ---
 name: engine-layout
-description: How generated FIX code under src/engine/FIX4.x is organized and consumed (messages, fields, Protocol, Session, dispatch). Load when reading/using generated protocol code or wiring a new message handler.
+description: How the generated FIX code (falconfix/fix4x/...) is organized and consumed (messages, fields, Protocol, Session, dispatch). Load when reading/using generated protocol code or wiring a new message handler.
 ---
 # Engine layout (generated — edit falcongen, never these files)
 
-Per version `src/engine/include/FIX4.x/`:
+The build writes it, not git. Per dictionary, in `build/<preset>/generated/fix4x/include/falconfix/fix4x/`, included as `<falconfix/fix4x/...>`:
 | Dir | Content |
 |---|---|
 | `core/types.h` | scalar aliases `fix44::types::{INT,PRICE,QTY,UTCDATEONLY,...}` |
@@ -30,7 +30,7 @@ FFStatus fromApp(FIXMessageRef m, const SessionID &id) noexcept override {
 ```
 `m.is<Msg>()` checks protocol + `Msg::MSGTYPE`; `m.as<Msg>()` casts. Never keep the ref/ptr past the callback.
 
-`ProtocolFactory::createSession` selects the version by `SessionConfig` BeginString; only versions compiled in (`FALCONFIX_ENABLE_FIX4x`) are available. Apps link `falconfix_core` for the generated types.
+`ProtocolFactory::createSession` selects the version by `SessionConfig` BeginString; only versions compiled in (`FALCONFIX_ENABLE_FIX4x`) are available. Apps link `falconfix::fix44` for the generated types.
 
 ## Generated contracts (rely on these, don't reimplement)
 - Message struct `M`: `M::MSGTYPE`, `M::IS_ADMIN`, `using Protocol`, `M::setString(begin,end)` (parse, returns `FFStatus`), field getters/setters, `reset()`.

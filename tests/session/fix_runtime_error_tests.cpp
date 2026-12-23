@@ -19,7 +19,7 @@
 #include <support/test_runtime_support.h>
 
 #if defined(FALCONFIX_ENABLE_FIX42) && defined(FALCONFIX_ENABLE_FIX44)
-#include <FIX4.2/messages/Heartbeat.h>
+#include <falconfix/fix42/messages/Heartbeat.h>
 #endif
 
 namespace {

@@ -24,11 +24,11 @@ FRAME_FIELDS = ("BeginString", "BodyLength", "MsgType", "CheckSum")
 PART_FIELDS = {"BeginString", "BodyLength", "CheckSum", "Signature", "SignatureLength"}
 
 
-def source_file(cls: CppClass, namespace: str, version: str, begin_string: str) -> str:
+def source_file(cls: CppClass, namespace: str, include_root: str, begin_string: str) -> str:
     folder = "components" if cls.in_components else "messages"
-    includes = "".join(f"#include <{version}/utils/{name}.h>\n"
+    includes = "".join(f"#include <{include_root}/utils/{name}.h>\n"
                        for name in ("macros", "serializer", "tag_constants", "datetime"))
-    return (f"#include <{version}/{folder}/{cls.name}.h>\n\n#include <cstring>\n\n{includes}"
+    return (f"#include <{include_root}/{folder}/{cls.name}.h>\n\n#include <cstring>\n\n{includes}"
             f"#include <utils/field_codec.h>\n#include <utils/string_utils.h>\n\nnamespace {namespace}::{folder} {{\n\n"
             f"{_functions(cls, namespace, begin_string)}}} // namespace {namespace}::{folder}\n")
 

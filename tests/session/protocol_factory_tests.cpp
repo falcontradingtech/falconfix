@@ -10,7 +10,7 @@
 #include <session/session_settings.h>
 #include <store/memory_message_store.h>
 
-#include <FIX4.3/engine/protocol.h>
+#include <falconfix/fix43/engine/protocol.h>
 
 namespace {
 using namespace falconfix;

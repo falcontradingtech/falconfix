@@ -4,7 +4,7 @@
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 
 """
-Decodes and encodes every sample message and expects the same bytes: <tests>/<FIX_VERSION>/roundtrip.cpp.
+Decodes and encodes every sample message and expects the same bytes: <tests>/roundtrip.cpp.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-from code.common import normalize_version_string
+from code.common import include_root_from_version
 
 
 def _namespace_from_fix_version(fix_version: str) -> str:
@@ -41,7 +41,7 @@ def _parse_sample_names(samples_header: Path) -> list[str]:
 
 
 def _render_roundtrip_cpp(fix_version: str, namespace: str, suite_name: str, message_names: list[str]) -> str:
-    include_root = normalize_version_string(fix_version)
+    include_root = include_root_from_version(fix_version)
     lines: list[str] = []
     lines.append("// SPDX-License-Identifier: MIT")
     lines.append("// Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo")
@@ -112,8 +112,8 @@ def _render_roundtrip_cpp(fix_version: str, namespace: str, suite_name: str, mes
     return "\n".join(lines)
 
 
-def generate(engine_dir: Path, version_dir: Path, fix_version: str) -> None:
-    samples_header = engine_dir / "include" / fix_version / "samples" / "fix_messages.h"
+def generate(samples_dir: Path, version_dir: Path, fix_version: str) -> None:
+    samples_header = samples_dir / "fix_messages.h"
     message_names = _parse_sample_names(samples_header)
     if not message_names:
         raise RuntimeError(f"No sample entries found in: {samples_header}")

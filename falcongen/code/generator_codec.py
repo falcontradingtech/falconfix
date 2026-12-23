@@ -112,7 +112,7 @@ def generate(codec_dir: Path, utils_dir: Path, dictionary: Dictionary):
     """
     _ = codec_dir
     ns = dictionary.namespace
-    include_root = dictionary.version
+    include_root = dictionary.include_root
 
     utils_dir.mkdir(parents=True, exist_ok=True)
     _write_serializer_header(utils_dir / "serializer.h", ns, include_root)

@@ -11,6 +11,7 @@ This project supports two equivalent build flows on Linux:
 - `cmake`
 - `ninja`
 - a C++20 compiler (`g++` or `clang++`)
+- Python 3.9 or newer, which generates the code of the FIX dictionaries
 - `VCPKG_ROOT` set to your local vcpkg installation
 
 Example:

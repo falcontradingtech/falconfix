@@ -7,7 +7,7 @@
 component_tests.py
 -------------------------------------------------
 Generates comprehensive C++ unit tests for FIX components with 100% code coverage.
-Creates one test file per component in tests/engine/<FIX_VERSION>/components/<ComponentName>_tests.cpp
+Creates one test file per component in <tests>/components/<ComponentName>_tests.cpp
 
 Features:
   - Tests for all getters/setters (presence coverage)
@@ -20,10 +20,8 @@ Features:
 from __future__ import annotations
 from pathlib import Path
 import re
-import json
-from typing import Optional
 
-from code.common import namespace_from_version, normalize_version_string
+from code.common import include_root_from_version, namespace_from_version
 
 
 def _generate_serializer_tests_content(fix_version: str) -> str:
@@ -38,7 +36,7 @@ def _generate_serializer_tests_content(fix_version: str) -> str:
 	this file is not per-FIX-version content-wise (serializer.h logic is
 	identical across FIX4.2/4.3/4.4), so it targets a single namespace.
 	"""
-	include_root = normalize_version_string(fix_version)
+	include_root = include_root_from_version(fix_version)
 	ns = namespace_from_version(fix_version)
 
 	lines = [
@@ -286,7 +284,7 @@ def _generate_datetime_tests_content(fix_version: str) -> str:
 	gmtime_utc, and the now_* accessors / UtcSecondCache path (smoke asserts on
 	length and structure, since wall-clock values are non-deterministic).
 	"""
-	include_root = normalize_version_string(fix_version)
+	include_root = include_root_from_version(fix_version)
 	ns = namespace_from_version(fix_version)
 	version_prefix = fix_version.replace(".", "_")  # e.g. "FIX4.4" -> "FIX4_4"
 	suite = f"{version_prefix}_DateTimeTests"
@@ -400,67 +398,6 @@ def _generate_datetime_tests_content(fix_version: str) -> str:
 		"",
 	]
 	return "\n".join(lines)
-
-
-def _default_libs() -> list[str]:
-	return ["falconfix_config", "falconfix_session", "falconfix_core"]
-
-
-def _version_short(fix_version: str) -> str:
-	"""e.g. 'FIX4.4' -> '44'"""
-	return fix_version.upper().replace("FIX", "").replace(".", "")
-
-
-def _write_add_test_custom_cmakelists(dir_path: Path, target_name: str, libs: list[str]) -> Path:
-	"""(Re)create a CMakeLists.txt containing a single add_test_custom(...) call."""
-	dir_path.mkdir(parents=True, exist_ok=True)
-	cmake_file = dir_path / "CMakeLists.txt"
-	libs_str = " ".join(libs)
-	content = (
-		"# SPDX-License-Identifier: MIT\n"
-		"# Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo\n"
-		f'add_test_custom("{target_name}" {libs_str})\n'
-	)
-	cmake_file.write_text(content, encoding="utf-8")
-	print(f"[ok] {cmake_file}")
-	return cmake_file
-
-
-def _write_add_subdirectory_cmakelists(dir_path: Path, subdirs: list[str]) -> Path:
-	"""(Re)create the parent CMakeLists.txt with one add_subdirectory(...) per subdir."""
-	dir_path.mkdir(parents=True, exist_ok=True)
-	cmake_file = dir_path / "CMakeLists.txt"
-	lines = [
-		"# SPDX-License-Identifier: MIT",
-		"# Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo",
-	]
-	for subdir in subdirs:
-		lines.append(f"add_subdirectory({subdir})")
-	cmake_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-	print(f"[ok] {cmake_file}")
-	return cmake_file
-
-
-def ensure_engine_version_cmakelists(version_dir: Path, fix_version: str, subdirs: list[str] | None = None) -> Path:
-	"""
-	Create/update the CMakeLists.txt tree for a tests/<fix_version>/ directory so that:
-	  - tests/<fix_version>/CMakeLists.txt only has add_subdirectory(...) entries
-	  - tests/<fix_version>/components/CMakeLists.txt has its own add_test_custom(...)
-	  - tests/<fix_version>/utils/CMakeLists.txt has its own add_test_custom(...)
-
-	`version_dir` must point directly at the tests/<fix_version> directory
-	(e.g. tests/engine/FIX4.4, whether staged under an "output" root or in
-	the real repo tree) — it is NOT combined with any extra "tests" segment.
-	"""
-	subdirs = subdirs if subdirs is not None else ["components", "utils"]
-	short = _version_short(fix_version)
-	libs = _default_libs()
-
-	for subdir in subdirs:
-		target_name = f"fix{short}_{subdir}_tests"
-		_write_add_test_custom_cmakelists(version_dir / subdir, target_name, libs)
-
-	return _write_add_subdirectory_cmakelists(version_dir, subdirs)
 
 
 def _find_nested_struct_blocks(content: str) -> list[tuple[str, str, int, int]]:
@@ -662,7 +599,7 @@ def _to_camel_case(snake_str: str) -> str:
 
 def _generate_test_header(component: dict, fix_version: str) -> str:
 	"""Generate the #include section and setup"""
-	include_root = normalize_version_string(fix_version)
+	include_root = include_root_from_version(fix_version)
 	cpp_type = component.get('cpp_type', component['name'])
 	header_name = component.get('header_name', component['name'])
 
@@ -1358,8 +1295,8 @@ def generate_all_component_tests(
 	Generate test files for all components in a FIX version.
 
 	Args:
-		include_dir: Path to include/<FIX_VERSION>/components/
-		output_dir: Path to tests/engine/<FIX_VERSION>/components/
+		include_dir: Path to the headers of the version
+		output_dir: Path to <tests>/components/
 		fix_version: FIX version label (e.g., "FIX4.4")
 
 	Returns:
@@ -1429,9 +1366,9 @@ def generate_all_component_tests(
 	return stats
 
 
-def generate(engine_dir: Path, version_dir: Path, fix_version: str) -> None:
-	"""Write the components/ and utils/ tests of a version and their CMakeLists.txt."""
-	stats = generate_all_component_tests(engine_dir / "include" / fix_version, version_dir / "components", fix_version)
+def generate(include_dir: Path, version_dir: Path, fix_version: str) -> None:
+	"""Write the components/ and utils/ tests of a version."""
+	stats = generate_all_component_tests(include_dir, version_dir / "components", fix_version)
 	for error in stats['errors']:
 		print(f"[warn] {error}")
 
@@ -1440,5 +1377,4 @@ def generate(engine_dir: Path, version_dir: Path, fix_version: str) -> None:
 	(utils_dir / "serializer_tests.cpp").write_text(_generate_serializer_tests_content(fix_version), encoding="utf-8")
 	(utils_dir / "datetime_tests.cpp").write_text(_generate_datetime_tests_content(fix_version), encoding="utf-8")
 
-	ensure_engine_version_cmakelists(version_dir, fix_version)
 	print(f"[ok] component tests {fix_version}: {stats['generated']} generated")

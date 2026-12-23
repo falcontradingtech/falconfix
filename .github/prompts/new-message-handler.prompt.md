@@ -9,4 +9,4 @@ Load skill `engine-layout`. In the `FIXApplication` impl (see `tests/app/app_tes
 2. Use generated getters (skill `engine-layout` for field access); never parse raw bytes.
 3. Return `FF_OK()` on success or `FF_APP_ERR(REJECTED, 0)` / `FF_FIX_SESSION_ERR(...)` (skill `error-codes`); never throw.
 4. Add a test in `tests/app/` or the relevant suite: message accepted, rejected, wrong-type ignored.
-Don't touch `src/engine/**`.
+Don't touch the generated code (`build/<preset>/generated/**`).

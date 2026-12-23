@@ -13,14 +13,14 @@
 #include <utils/fast_buffer.h>
 
 #if defined(FALCONFIX_ENABLE_FIX42)
-#include <FIX4.2/messages/NewOrderList.h>
+#include <falconfix/fix42/messages/NewOrderList.h>
 #endif
 #if defined(FALCONFIX_ENABLE_FIX43)
-#include <FIX4.3/messages/NewOrderSingle.h>
+#include <falconfix/fix43/messages/NewOrderSingle.h>
 #endif
 #if defined(FALCONFIX_ENABLE_FIX44)
-#include <FIX4.4/messages/NewOrderMultileg.h>
-#include <FIX4.4/messages/NewOrderSingle.h>
+#include <falconfix/fix44/messages/NewOrderMultileg.h>
+#include <falconfix/fix44/messages/NewOrderSingle.h>
 #endif
 
 namespace {

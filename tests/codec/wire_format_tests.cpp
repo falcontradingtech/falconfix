@@ -7,13 +7,13 @@
 #include <utils/fast_buffer.h>
 
 #if defined(FALCONFIX_ENABLE_FIX42)
-#include <FIX4.2/messages/Heartbeat.h>
+#include <falconfix/fix42/messages/Heartbeat.h>
 #endif
 #if defined(FALCONFIX_ENABLE_FIX43)
-#include <FIX4.3/messages/Heartbeat.h>
+#include <falconfix/fix43/messages/Heartbeat.h>
 #endif
 #if defined(FALCONFIX_ENABLE_FIX44)
-#include <FIX4.4/messages/Heartbeat.h>
+#include <falconfix/fix44/messages/Heartbeat.h>
 #endif
 
 namespace {

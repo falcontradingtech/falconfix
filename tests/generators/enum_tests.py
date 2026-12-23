@@ -9,6 +9,8 @@ Tests of every to_cstr, parse_* and to_string_* helper of core/enums.h: <tests>/
 import re
 from pathlib import Path
 
+from code.common import include_root_from_version
+
 _TO_CSTR_RE = re.compile(r"to_cstr\((\w+) v\) noexcept \{(.*?)\n\}", re.S)
 _CASE_RE = re.compile(r"case \w+::(\w+)\s*:")
 _PARSE_RE = re.compile(r"inline bool parse_(\w+)\(const char \*s, (\w+) &out\)")
@@ -25,14 +27,14 @@ def _render(version: str, header: str) -> str:
 		"// SPDX-License-Identifier: MIT",
 		"// Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo",
 		"// Auto-generated enum helper tests. Do not edit by hand.",
-		f"// Header: {version}/core/enums.h",
+		f"// Header: {include_root_from_version(version)}/core/enums.h",
 		"",
 		"#include <gtest/gtest.h>",
 		"",
 		"#include <cstring>",
 		"",
-		f"#include <{version}/core/enums.h>",
-		f"#include <{version}/samples/fix_messages.h>",
+		f"#include <{include_root_from_version(version)}/core/enums.h>",
+		f"#include <{include_root_from_version(version)}/samples/fix_messages.h>",
 		"",
 		f"using namespace {ns}::enums;",
 		"",
@@ -103,8 +105,8 @@ def _render(version: str, header: str) -> str:
 	return "\n".join(lines)
 
 
-def generate(engine_dir: Path, version_dir: Path, version: str) -> None:
-	header = (engine_dir / "include" / version / "core" / "enums.h").read_text(encoding="utf-8")
+def generate(include_dir: Path, version_dir: Path, version: str) -> None:
+	header = (include_dir / "core" / "enums.h").read_text(encoding="utf-8")
 	out = version_dir / "utils" / "enums_tests.cpp"
 	out.parent.mkdir(parents=True, exist_ok=True)
 	out.write_text(_render(version, header), encoding="utf-8")

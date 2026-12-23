@@ -12,8 +12,8 @@
 #include <utils/fast_buffer.h>
 
 #if defined(FALCONFIX_ENABLE_FIX44)
-#include <FIX4.4/messages/ExecutionReport.h>
-#include <FIX4.4/messages/NewOrderSingle.h>
+#include <falconfix/fix44/messages/ExecutionReport.h>
+#include <falconfix/fix44/messages/NewOrderSingle.h>
 
 namespace {
 

@@ -1,3 +1,3 @@
-﻿# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
-add_lib_custom(falconfix_connection STATIC socket)
+add_lib_custom(falconfix_connection STATIC socket falconfix_core)

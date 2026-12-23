@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
-"""Header and trailer tests: <tests>/<FIX_VERSION>/messages/{Header,Trailer}_tests.cpp."""
+"""Header and trailer tests: <tests>/messages/{Header,Trailer}_tests.cpp."""
 import re
 from pathlib import Path
 
-NS = {"FIX4.2": "fix42", "FIX4.3": "fix43", "FIX4.4": "fix44"}
+from code.common import include_root_from_version, namespace_from_version
+
 TAGS = {
 	"BeginString": 8, "BodyLength": 9, "MsgType": 35, "SenderCompID": 49, "TargetCompID": 56,
 	"OnBehalfOfCompID": 115, "DeliverToCompID": 128, "SecureDataLen": 90, "SecureData": 91,
@@ -29,7 +30,7 @@ PRELUDE = """// SPDX-License-Identifier: MIT
 #include <array>
 #include <string>
 
-#include <{version}/messages/{kind}.h>
+#include <{include_root}/messages/{kind}.h>
 
 namespace {{
 
@@ -67,12 +68,12 @@ def _value(name):
 
 
 def _header(version, cpp):
-	ns = NS[version]
+	ns = namespace_from_version(version)
 	names = _names(cpp)
 	full = "".join(f"{TAGS[n]}={_value(n)}|" for n in names)
 	has_hops = "NoHops" in cpp
 	suite = f"{ns}_HeaderGenTest"
-	L = [PRELUDE.format(kind="Header", version=version), f"using {ns}::messages::Header;", ""]
+	L = [PRELUDE.format(kind="Header", version=version, include_root=include_root_from_version(version)), f"using {ns}::messages::Header;", ""]
 	L += [
 		f"TEST({suite}, DecodeAllFieldsEncodeAndReset) {{",
 		"    Header h;",
@@ -189,9 +190,9 @@ def _header(version, cpp):
 
 
 def _trailer(version):
-	ns = NS[version]
+	ns = namespace_from_version(version)
 	suite = f"{ns}_TrailerGenTest"
-	L = [PRELUDE.format(kind="Trailer", version=version), f"using {ns}::messages::Trailer;", ""]
+	L = [PRELUDE.format(kind="Trailer", version=version, include_root=include_root_from_version(version)), f"using {ns}::messages::Trailer;", ""]
 	L += [
 		f"TEST({suite}, DecodeEncodeAndReset) {{",
 		"    Trailer t;",
@@ -221,8 +222,8 @@ def _trailer(version):
 	return "\n".join(L)
 
 
-def generate(engine_dir: Path, version_dir: Path, version: str) -> None:
-	cpp = (engine_dir / "cpp" / version / "messages" / "Header.cpp").read_text(encoding="utf-8")
+def generate(src_dir: Path, version_dir: Path, version: str) -> None:
+	cpp = (src_dir / "messages" / "Header.cpp").read_text(encoding="utf-8")
 	out = version_dir / "messages"
 	out.mkdir(parents=True, exist_ok=True)
 	(out / "Header_tests.cpp").write_text(_header(version, cpp), encoding="utf-8")

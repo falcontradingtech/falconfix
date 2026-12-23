@@ -56,7 +56,7 @@ class SessionContract(unittest.TestCase):
         self.message(spec, "Logout").msgtype = "U5"
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(ValueError, "Logout has the MsgType U5, expected 5"):
-                engine.generate(Path(folder) / "include" / "FIX4.4" / "engine", spec)
+                engine.generate(Path(folder) / "include", Path(folder) / "src", spec)
 
 
 if __name__ == "__main__":

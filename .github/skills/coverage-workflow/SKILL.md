@@ -16,7 +16,7 @@ Output: `coverage\html\index.html` and `coverage\coverage.xml` (Cobertura). The 
 Group `//class` nodes by `filename` (one file can appear in several classes), take the max hits per line number, and compress zero-hit lines into ranges (`57-65,119-120`). Filter with a threshold close to 100% (for example `< 0.995`) when the team threshold is high; a low cut-off hides almost everything. Write the result to `coverage\uncovered.txt` and have the user paste it in batches (hand-written modules first, then session/frame files, then a sample of generated files).
 
 ## Decide where the fix goes
-- Generated code (`src/engine/**`): fix the test generator, never the generated file. Repeating uncovered line patterns across many files (for example group `decode` with `stop_on_repetition` and unknown-tag branches) come from one template, so one generator change improves all of them.
+- Generated code (`build/<preset>/generated/**`): fix the test generator, never the generated file. Repeating uncovered line patterns across many files (for example group `decode` with `stop_on_repetition` and unknown-tag branches) come from one template, so one generator change improves all of them.
 - Component tests: `tests/generators/component_tests.py` (`_generate_encode_decode_tests`).
 - Message tests: `tests/generators/message_tests.py`. Header/Trailer: `tests/generators/header_trailer_tests.py`.
 - Session, frame parser and inline helpers (`session_impl.h`, `session.h`, `tcp_frame_view.h`, `inbound_dispatch.h`): hand-written in `tests/session/session_all_versions_tests.cpp` (parameterized over FIX4.2/4.3/4.4, macro-based helper tests per namespace).

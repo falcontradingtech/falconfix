@@ -16,7 +16,7 @@
 #include <runtime/fix_runtime.h>
 #include <socket/boost/boost_socket_context.h>
 
-#include <FIX4.4/messages/Logon.h>
+#include <falconfix/fix44/messages/Logon.h>
 
 #include <support/app_test_support.h>
 #include <support/test_runtime_support.h>

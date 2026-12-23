@@ -21,8 +21,8 @@
 #include <socket/boost/boost_socket_context.h>
 #include <store/memory_message_store.h>
 
-#include <FIX4.4/messages/Heartbeat.h>
-#include <FIX4.4/messages/Logout.h>
+#include <falconfix/fix44/messages/Heartbeat.h>
+#include <falconfix/fix44/messages/Logout.h>
 
 #include <support/app_test_support.h>
 #include <support/test_runtime_support.h>

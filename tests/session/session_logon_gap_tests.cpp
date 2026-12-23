@@ -9,8 +9,8 @@
 #include <app/fix_application.h>
 #include <runtime/protocol_factory.h>
 
-#include <FIX4.4/engine/session.h>
-#include <FIX4.4/messages/Logon.h>
+#include <falconfix/fix44/engine/session.h>
+#include <falconfix/fix44/messages/Logon.h>
 #include <connection/i_connection.h>
 #include <logger/message_log.h>
 #include <store/memory_message_store.h>

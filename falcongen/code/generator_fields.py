@@ -48,7 +48,7 @@ def _align(lines, type_col=45, name_col=45):
 def generate(core_dir: Path, dictionary: Dictionary, sizes: TextSizes):
     fields = dictionary.fields
     ns = dictionary.namespace
-    include_root = dictionary.version
+    include_root = dictionary.include_root
 
     # ========================================================
     # 1. field_id.h

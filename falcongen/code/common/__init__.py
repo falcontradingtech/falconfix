@@ -22,8 +22,9 @@ from .fix_types import (
     max_value_encode_bytes,
     resolve_cpp_type,
 )
-from .indentation import normalize_generated_indentation
+from .generated_tree import generated_tree
 from .strings import (
+    include_root_from_version,
     namespace_from_version,
     normalize_name,
     normalize_version_string,

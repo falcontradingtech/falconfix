@@ -21,10 +21,10 @@
 #include <store/memory_message_store.h>
 #include <utils/fast_buffer.h>
 
-#include <FIX4.4/engine/session.h>
-#include <FIX4.4/messages/Logon.h>
-#include <FIX4.4/messages/Logout.h>
-#include <FIX4.4/messages/SequenceReset.h>
+#include <falconfix/fix44/engine/session.h>
+#include <falconfix/fix44/messages/Logon.h>
+#include <falconfix/fix44/messages/Logout.h>
+#include <falconfix/fix44/messages/SequenceReset.h>
 
 #include <support/test_runtime_support.h>
 

@@ -24,8 +24,8 @@ TEST(WriteTag, TheTagAndItsEqualsAreWritten) {
 }
 
 #if defined(FALCONFIX_ENABLE_FIX44)
-#include <FIX4.4/messages/News.h>
-#include <FIX4.4/messages/NewOrderSingle.h>
+#include <falconfix/fix44/messages/News.h>
+#include <falconfix/fix44/messages/NewOrderSingle.h>
 
 namespace {
 

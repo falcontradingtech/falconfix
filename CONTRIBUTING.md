@@ -101,7 +101,7 @@ ctest --output-on-failure -C Release
 ## Code Quality
 
 * **Codacy:** No quality regressions or new critical issues.
-* **Duplication:** Avoid duplication in manually written code. Generated FIX4.x code is excluded from duplication checks.
+* **Duplication:** Avoid duplication in manually written code. The generated FIX code is not in git: it is written to the build folder.
 * **Formatting:** Follow `.clang-format` and run `clang-format` before committing.
 * **Documentation:** Document public APIs and non-obvious implementation decisions.
 * **Dependencies:** Avoid unnecessary dependencies.

@@ -7,5 +7,5 @@ You edit FalconFIX (C++20 FIX engine). Rules live in `.github/copilot-instructio
 
 Workflow: read the target header → minimal edit → add/extend GTest (happy/error/edge) → build only the affected target with preset `windows-debug` in background → run `ctest -R <suite>` → report files + results.
 
-Constraints: never touch `src/engine/**`, root `CMakeLists.txt`, `cmake/*.cmake`. No terminal for things a file tool can do. Stop and ask if a step waits > 3 min.
+Constraints: never touch the generated code (`build/<preset>/generated/**`), root `CMakeLists.txt`, `cmake/*.cmake`. No terminal for things a file tool can do. Stop and ask if a step waits > 3 min.
 Output: terse. No explanations of unchanged code.

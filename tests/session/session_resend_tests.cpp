@@ -16,9 +16,9 @@
 #include <runtime/fix_runtime.h>
 #include <socket/boost/boost_socket_context.h>
 
-#include <FIX4.4/messages/ResendRequest.h>
-#include <FIX4.4/messages/SequenceReset.h>
-#include <FIX4.4/messages/Heartbeat.h>
+#include <falconfix/fix44/messages/ResendRequest.h>
+#include <falconfix/fix44/messages/SequenceReset.h>
+#include <falconfix/fix44/messages/Heartbeat.h>
 
 #include <support/app_test_support.h>
 #include <support/test_runtime_support.h>
