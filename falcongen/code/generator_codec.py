@@ -22,12 +22,13 @@ from code.common import (
 from code.dictionary import Dictionary
 
 
-def _tag_le_u32(tag_num: int) -> int:
-    raw = f"{tag_num}=".encode("ascii")
-    value = 0
-    for i, ch in enumerate(raw[:4]):
-        value |= ch << (8 * i)
-    return value
+def _tag_constant(number: int) -> tuple[str, str]:
+    """The type and the value of the integer whose bytes, from the lowest one, are the text "number="."""
+    raw = f"{number}=".encode("ascii")
+    size = 4 if len(raw) <= 4 else 8
+    if len(raw) > size:
+        raise ValueError(f"the tag {number} is too large, the largest one is 9999999")
+    return f"uint{size * 8}_t", f"0x{int.from_bytes(raw, 'little'):0{size * 2}x}u{'ll' if size == 8 else ''}"
 
 
 def _write_serializer_header(path: Path, ns: str, include_root: str):
@@ -91,8 +92,8 @@ def _write_tag_constants(path: Path, ns: str, dictionary: Dictionary):
         fh.write("#include <cstdint>\n\n")
         fh.write(f"namespace {ns}::tag_const {{\n\n")
         for f in dictionary.fields:
-            le = _tag_le_u32(f.number)
-            fh.write(f"inline constexpr uint32_t {f.name:<36} = 0x{le:08x}u; // {f.number}=\n")
+            cpp_type, value = _tag_constant(f.number)
+            fh.write(f"inline constexpr {cpp_type} {f.name:<36} = {value}; // {f.number}=\n")
         fh.write(f"\n}} // namespace {ns}::tag_const\n")
 
 

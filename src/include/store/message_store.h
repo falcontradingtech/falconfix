@@ -37,6 +37,7 @@ public:
     virtual int64_t nextSenderSeqNum() const noexcept = 0;
     virtual int64_t nextTargetSeqNum() const noexcept = 0;
 
+    // The messages stored with this number or a later one are forgotten: they did not leave, or are of an old sequence.
     virtual void setNextSenderSeqNum(int64_t seqNum) noexcept = 0;
     virtual void setNextTargetSeqNum(int64_t seqNum) noexcept = 0;
 

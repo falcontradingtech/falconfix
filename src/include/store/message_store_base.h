@@ -4,6 +4,7 @@
 
 #include <deque>
 #include <string>
+#include <string_view>
 
 #include <store/message_store.h>
 
@@ -62,6 +63,7 @@ public:
     int64_t nextTargetSeqNum() const noexcept override { return m_nextTargetSeqNum; }
 
     void setNextSenderSeqNum(int64_t seqNum) noexcept override {
+        forgetFrom(seqNum);
         m_nextSenderSeqNum = seqNum;
         persistMeta();
     }
@@ -90,6 +92,18 @@ public:
     }
 
 protected:
+    // A number that is used again takes the place of what was stored with it.
+    void keepOutgoing(int64_t seqNum, std::string_view msgType, bool admin, std::string_view raw) {
+        forgetFrom(seqNum);
+        m_outgoing.push_back({seqNum, std::string(msgType), admin, std::string(raw)});
+    }
+
+    void forgetFrom(int64_t seqNum) noexcept {
+        while (!m_outgoing.empty() && m_outgoing.back().seqNum >= seqNum) {
+            m_outgoing.pop_back();
+        }
+    }
+
     virtual void persistMeta() noexcept {}
     virtual void clearPersisted() noexcept {}
 };

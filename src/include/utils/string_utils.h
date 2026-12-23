@@ -57,9 +57,9 @@ constexpr int32_t count_digits(int64_t n) {
 
 inline std::size_t itoa(const int64_t value, char *out) {
     if (value<0) {
-        int64_t tmp=-value;
+        uint64_t tmp=0-static_cast<uint64_t>(value); // the lowest int64_t has no positive int64_t
         char *reverse=out;
-        reverse+=count_digits(tmp)+1;
+        reverse+=count_digits(value)+1;
         char *end=reverse;
         do {
             *(--reverse)=static_cast<char>(VZERO+tmp%BASE);

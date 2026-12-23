@@ -92,7 +92,7 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
     while (cursor < end) {
         TCPFrameView frame;
 
-        FFStatus rc = parseTCPFrame(cursor, static_cast<std::size_t>(end - cursor), frame);
+        FFStatus rc = parseTCPFrame<Dialect>(cursor, static_cast<std::size_t>(end - cursor), frame);
         if (isIncompleteTCPFrame(rc)) [[unlikely]] {
             if (usingPending) {
                 m_in.consume(static_cast<std::size_t>(cursor - data));
@@ -666,7 +666,7 @@ bool Session<Dialect>::buildPossDupReplay(std::string_view raw, std::string_view
     std::size_t pos = 0;
 
     while (pos < raw.size()) {
-        const std::size_t fieldEnd = raw.find(SOH, pos);
+        std::size_t fieldEnd = raw.find(SOH, pos);
         if (fieldEnd == std::string_view::npos) [[unlikely]] {
             return false;
         }
@@ -718,6 +718,14 @@ bool Session<Dialect>::buildPossDupReplay(std::string_view raw, std::string_view
                 continue;
 
             default:
+                if (const int32_t dataTag = Dialect::dataTagOf(tag); dataTag != 0) {
+                    // The length and its data go together, whatever the data has inside.
+                    const char *next = raw.data() + fieldEnd + 1;
+                    if (!skipDataField(next, raw.data() + raw.size(), dataTag, raw.data() + eq + 1, raw.data() + fieldEnd).ok()) [[unlikely]] {
+                        return false;
+                    }
+                    fieldEnd = static_cast<std::size_t>(next - raw.data()) - 1;
+                }
                 break;
         }
 
@@ -979,7 +987,7 @@ FFStatus Session<Dialect>::handleResendRequestReceived(const typename Dialect::R
     const int64_t beginSeqNum = msg.getBeginSeqNo();
 
     int64_t endSeqNum = msg.getEndSeqNo();
-    if (endSeqNum == 0) {
+    if (endSeqNum == 0 || endSeqNum >= m_store->nextSenderSeqNum()) { // nothing was sent after the last number
         endSeqNum = m_store->nextSenderSeqNum() - 1;
     }
 

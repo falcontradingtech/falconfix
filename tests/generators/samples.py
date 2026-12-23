@@ -285,7 +285,7 @@ class _Sampler:
             if kind == "field" and target.required and self.numbers[name] not in (8, 9, 35):
                 value = self.cfg["header_defaults"].get(name)
                 parts.append(self._tag(name, self._value(name) if value is None else value))
-        parts += self._items(message.items)
+        parts += self._items(message)
         return _fixup_lengths("".join(parts), delim)
 
     def _tag(self, name: str, value) -> str:
@@ -294,19 +294,20 @@ class _Sampler:
     def _value(self, name: str) -> str:
         return _fake_value_for(name, self.types[name], self.cfg, self.numbers[name])
 
-    def _items(self, items: list) -> list[str]:
+    def _items(self, scope: Scope) -> list[str]:
         out = []
-        for kind, name, target in items:
+        data_of = {length: data for data, length in scope.data_lengths().items()}
+        for kind, name, target in scope.items:
             if kind == "field" and (target.required or not self.cfg["only_required"]):
-                out.append(self._tag(name, self._value(name)))
+                out.append(self._tag(name, len(str(self._value(data_of[name]))) if name in data_of else self._value(name)))
             elif kind == "group":
                 out += self._group(name, target)
             elif kind == "component":
-                out += self._items(target.items)
+                out += self._items(target)
         return out
 
     def _group(self, name: str, scope: Scope) -> list[str]:
-        entry = self._items(scope.items)
+        entry = self._items(scope)
         count = int(self.cfg["group_repetitions"])
         return [self._tag(name, count)] + entry * count if entry and count else []
 

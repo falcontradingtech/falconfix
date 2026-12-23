@@ -2,7 +2,9 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 #include <utils/error_codes.h>
 #include <utils/string_utils.h>
@@ -19,6 +21,26 @@ struct EncodeResult {
     int32_t invalidTag{0};
     errors::Code code{errors::code::SUCCESS};
 };
+
+// Writes the SIZE characters of a tag and its '=', held in an integer. The bytes left of the integer are written too, and
+// the value of the field goes over them.
+template<std::size_t SIZE, typename Tag>
+inline void write_tag(char *&p, Tag tag) noexcept {
+    static_assert(SIZE <= sizeof(Tag));
+    std::memcpy(p, &tag, sizeof(tag));
+    p += SIZE;
+}
+
+// Reads a field of raw data, which may have the separator inside: it ends where its length says, and a separator must be
+// there. Moves p to after it. False when the length is not the one of the data.
+[[nodiscard]] inline bool read_data(const char *begin, const char *end, int64_t length, const char *&p, const char *&valueEnd) noexcept {
+    if (length < 0 || length >= end - begin || begin[length] != '\x01') [[unlikely]] {
+        return false;
+    }
+    valueEnd = begin + length;
+    p = valueEnd + 1;
+    return true;
+}
 
 [[nodiscard]] inline bool parse_bool(const char *begin, const char *end, bool &out) noexcept {
     if (end - begin != 1 || (*begin != 'Y' && *begin != 'N')) [[unlikely]] {

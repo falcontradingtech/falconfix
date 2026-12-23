@@ -161,18 +161,6 @@ def emit_common_macros(base_path: Path, namespace: str) -> None:
         f.write("        return static_cast<decltype(&(obj))>(o)->setField(tag, b, e);                    \\\n")
         f.write("    };                                                                                  \\\n")
         f.write("} while(0)\n\n")
-        f.write("// ----------------------------------------------------------------------------- \n")
-        f.write("// SERIALIZER\n")
-        f.write("// ----------------------------------------------------------------------------- \n")
-        f.write("#define WRITE_TAG1(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 1\n")
-        f.write("#define WRITE_TAG2(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 2\n")
-        f.write("#define WRITE_TAG3(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 3\n")
-        f.write("#define WRITE_TAG4(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 4\n")
-        f.write("#define WRITE_TAG5(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 5\n")
-        f.write("#define WRITE_TAG6(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 6\n")
-        f.write("#define WRITE_TAG7(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 7\n")
-        f.write("#define WRITE_TAG8(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 8\n")
-        f.write("#define WRITE_TAG9(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 9\n\n")
 
         write_namespace_open(f, namespace)
 

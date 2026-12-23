@@ -146,7 +146,10 @@ struct Protocol {{
 """)
 
 
-def _write_session_header(out_path: Path, ns: str, include_root: str):
+def _write_session_header(out_path: Path, ns: str, include_root: str, dictionary: Dictionary):
+    numbers = dictionary.field_numbers()
+    pairs = sorted((numbers[length], numbers[data]) for data, length in dictionary.data_lengths().items())
+    data_cases = "".join(f"        case {length}: return {data};\n" for length, data in pairs)
     includes = "".join(f"#include <{include_root}/messages/{name}.h>\n" for name in SESSION_MESSAGES)
     usings = "".join(f"    using {name} = {ns}::messages::{name};\n" for name in SESSION_MESSAGES)
     with open_generated_file(out_path, encoding="utf-8") as fh:
@@ -169,6 +172,13 @@ struct Dialect {{
 {usings}
     static auto now() noexcept {{ return {ns}::datetime::now_UTCTimestamp(); }}
     static int64_t nowEpochMs() noexcept {{ return {ns}::datetime::detail::now_epoch_ms(); }}
+
+    // The field of raw data that a length field announces, or 0 when the tag is not the one of a length.
+    static constexpr int32_t dataTagOf(int32_t lengthTag) noexcept {{
+        switch (lengthTag) {{
+{data_cases}        default: return 0;
+        }}
+    }}
 
     static FFStatus dispatchInbound(falconfix::Session<Dialect> &session,
                                     falconfix::FIXApplication &app,
@@ -289,7 +299,7 @@ def generate(engine_dir: Path, dictionary: Dictionary):
     cpp_engine_dir.mkdir(parents=True, exist_ok=True)
 
     _write_protocol_header(engine_dir / "protocol.h", ns, include_root, dictionary.begin_string)
-    _write_session_header(engine_dir / "session.h", ns, include_root)
+    _write_session_header(engine_dir / "session.h", ns, include_root, dictionary)
     _write_session_cpp(cpp_engine_dir / "session.cpp", ns, include_root)
     _write_inbound_dispatch_header(engine_dir / "inbound_dispatch.h", ns, include_root, dictionary)
     print(f"[ok] Generated engine files in {engine_dir} and {cpp_engine_dir}")

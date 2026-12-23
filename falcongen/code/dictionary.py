@@ -19,6 +19,10 @@ from typing import Iterator, NamedTuple, Optional, Union
 from code.common import namespace_from_version, normalize_name, normalize_version_string
 
 
+# The types whose value may have any byte, the separator included: another field before it has its length.
+DATA_TYPES = ("DATA", "XMLDATA")
+
+
 @dataclass
 class FieldValue:
     """One of the values the dictionary lists for a field."""
@@ -39,6 +43,8 @@ class Field:
 class FieldUse:
     """A field inside a scope."""
     required: bool
+    is_length: bool = False
+    is_data: bool = False
 
 
 class Item(NamedTuple):
@@ -84,6 +90,11 @@ class Scope:
             if item.kind != "field":
                 yield from item.target.walk()
 
+    def data_lengths(self) -> dict[str, str]:
+        """The fields of raw data directly in this scope, each one with the field before it, which has its length."""
+        return {data.name: length.name for length, data in zip(self.items, self.items[1:])
+                if length.kind == data.kind == "field" and length.target.is_length and data.target.is_data}
+
 
 @dataclass
 class Message(Scope):
@@ -115,6 +126,19 @@ class Dictionary:
 
     def field_numbers(self) -> dict[str, int]:
         return {entry.name: entry.number for entry in self.fields}
+
+    def data_lengths(self) -> dict[str, str]:
+        """Every field of raw data with the field that has its length."""
+        scopes = [scope for scope in (self.header, self.trailer, *self.messages, *self.components) if scope]
+        pairs = {}
+        for scope in scopes:
+            scopes.extend(item.target for item in scope.items if item.kind == "group")
+            for data, length in scope.data_lengths().items():
+                if pairs.setdefault(data, length) != length:
+                    raise ValueError(f"the dictionary has two lengths for {data}: {pairs[data]} and {length}")
+        lengths = list(pairs.values())
+        _check_unique(lengths, "the length of more than one data field")
+        return pairs
 
     def only(self, names: list[str]) -> "Dictionary":
         """The dictionary cut down to some messages, in this order, and what they depend on."""
@@ -150,7 +174,7 @@ def load(xml_path: Path, version: Optional[str] = None) -> Dictionary:
         values = [FieldValue(v.get("enum", ""), v.get("description", "")) for v in elem.iterfind("value")]
         fields[number] = Field(number, _name(elem), elem.get("type", "STRING").upper(), values)
     _check_unique([entry.name for entry in fields.values()], "fields")
-    field_names = {entry.name for entry in fields.values()}
+    types = {entry.name: entry.type for entry in fields.values()}
 
     # The components exist before their items are read, because one may refer to another that comes later.
     component_elems = root.findall("./components/component")
@@ -164,11 +188,13 @@ def load(xml_path: Path, version: Optional[str] = None) -> Dictionary:
             if (child.tag, name) in seen:
                 continue
             seen.add((child.tag, name))
-            known = components if child.tag == "component" else field_names
+            known = components if child.tag == "component" else types
             if name not in known:
                 raise ValueError(f"{scope.name} has the {child.tag} {name}, which the dictionary does not define")
             if child.tag == "field":
-                target = FieldUse(required=child.get("required") == "Y")
+                target = FieldUse(required=child.get("required") == "Y",
+                                  is_length=types[name] == "LENGTH" or name.endswith(("Len", "Length")),
+                                  is_data=types[name] in DATA_TYPES)
             elif child.tag == "group":
                 target = read(Scope(name), child)
             else:

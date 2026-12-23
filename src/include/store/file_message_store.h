@@ -67,12 +67,7 @@ public:
             return FF_OK();
 
         try {
-            m_outgoing.push_back({
-                seqNum,
-                std::string(msgType),
-                admin,
-                std::string(raw)
-            });
+            keepOutgoing(seqNum, msgType, admin, raw);
 
             return appendOutgoing(seqNum, msgType, admin, raw);
         }
@@ -186,12 +181,7 @@ private:
                 break;
             }
 
-            m_outgoing.push_back({
-                h.seqNum,
-                std::move(msgType),
-                h.admin != 0,
-                std::move(raw)
-            });
+            keepOutgoing(h.seqNum, msgType, h.admin != 0, raw);
         }
     }
 

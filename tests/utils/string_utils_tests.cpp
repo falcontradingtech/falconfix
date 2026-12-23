@@ -58,6 +58,7 @@ TEST(StringUtilsItoaTests, ConvertsPositiveValues) {
 }
 
 TEST(StringUtilsItoaTests, ConvertsNegativeValues) {
+	EXPECT_EQ(toStr(INT64_MIN), "-9223372036854775808");
 	EXPECT_EQ(toStr(-1), "-1");
 	EXPECT_EQ(toStr(-42), "-42");
 	EXPECT_EQ(toStr(-9999999), "-9999999");

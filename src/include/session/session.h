@@ -102,21 +102,26 @@ public:
             return rc;
         }
 
-        rc = connection().write(m_out.data(), m_out.size());
+        // Stored before it leaves: whatever the peer may have received can be sent again, even after a crash.
+        rc = m_store->storeOutgoing(seqNum, Msg::MSGTYPE, Msg::IS_ADMIN, {m_out.data(), m_out.size()});
         if (!rc.ok()) [[unlikely]] {
             return rc;
         }
+        m_store->incrNextSenderSeqNum();
 
-        rc = m_store->storeOutgoing(seqNum, Msg::MSGTYPE, Msg::IS_ADMIN, {m_out.data(), m_out.size()});
+        rc = connection().write(m_out.data(), m_out.size());
         if (!rc.ok()) [[unlikely]] {
+            // The peer did not get the whole message, and who called hears that it failed: it must not leave later, in
+            // a resend. The end of the connection may have reset the sequence meanwhile.
+            if (m_store->nextSenderSeqNum() == seqNum + 1) {
+                m_store->setNextSenderSeqNum(seqNum);
+            }
             return rc;
         }
 
         m_state.lastSentMs = TickClock::getTickCount();
 
         m_log->outgoing(m_sidText, {m_out.data(), m_out.size()});
-
-        m_store->incrNextSenderSeqNum();
         return FF_OK();
     }
 

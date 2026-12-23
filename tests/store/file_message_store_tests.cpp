@@ -99,6 +99,29 @@ TEST(FileMessageStoreTests, PersistsOutgoingAndSequenceAcrossInstances) {
     std::filesystem::remove_all(root);
 }
 
+TEST(FileMessageStoreTests, ANumberUsedAgainTakesThePlaceOfTheOldMessage) {
+    const auto root = makeTempStorePath("again");
+    const falconfix::SessionID sid("FIX.4.4", "AG", "AC");
+    const auto expectOutgoing = [](const falconfix::FileMessageStore &store) {
+        std::vector<falconfix::StoredMessageView> out;
+        ASSERT_TRUE(store.getOutgoing(1, 10, out).ok());
+        ASSERT_EQ(out.size(), 2U);
+        EXPECT_EQ(out[0].raw, "msg-1");
+        EXPECT_EQ(out[1].raw, "again");
+    };
+    {
+        falconfix::FileMessageStore store(root.string(), sid);
+        ASSERT_TRUE(store.storeOutgoing(1, "TEST", true, "msg-1").ok());
+        ASSERT_TRUE(store.storeOutgoing(2, "TEST", true, "msg-2").ok());
+        ASSERT_TRUE(store.storeOutgoing(3, "TEST", true, "msg-3").ok());
+        store.setNextSenderSeqNum(2);
+        ASSERT_TRUE(store.storeOutgoing(2, "TEST", true, "again").ok());
+        expectOutgoing(store);
+    }
+    expectOutgoing(falconfix::FileMessageStore(root.string(), sid));
+    std::filesystem::remove_all(root);
+}
+
 TEST(FileMessageStoreTests, ResetClearsPersistedDataAndSequenceNumbers) {
     const auto root = makeTempStorePath("reset");
     const falconfix::SessionID sid("FIX.4.4", "RS", "RC");

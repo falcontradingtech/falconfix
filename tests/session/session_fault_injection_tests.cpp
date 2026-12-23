@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -65,9 +66,13 @@ public:
 	bool failWrite{false};
 	bool disconnected{false};
 	bool closed{false};
+	std::function<void()> onWrite;
 
 	FFStatus start() noexcept override { return FF_OK(); }
 	FFStatus write(const char *data, std::size_t size) noexcept override {
+		if (onWrite) {
+			onWrite();
+		}
 		if (failWrite) {
 			return FF_SYS_ERR(BAD_ALLOC);
 		}
@@ -92,15 +97,21 @@ struct Preloaded {
 
 class PreloadedStore final : public falconfix::MessageStoreBase {
 public:
+	bool failOutgoing{false};
+
 	explicit PreloadedStore(const std::vector<Preloaded> &preload) noexcept : MessageStoreBase(true) {
 		for (const auto &p : preload) {
 			m_outgoing.push_back({p.seqNum, p.admin ? "0" : "D", p.admin, p.raw});
+			m_nextSenderSeqNum = p.seqNum + 1;
 		}
 	}
 
 	FFStatus storeOutgoing(int64_t seqNum, std::string_view msgType, bool admin,
 						   std::string_view raw) noexcept override {
-		m_outgoing.push_back({seqNum, std::string(msgType), admin, std::string(raw)});
+		if (failOutgoing) {
+			return FF_SYS_ERR(UNKNOWN);
+		}
+		keepOutgoing(seqNum, msgType, admin, raw);
 		return FF_OK();
 	}
 
@@ -145,6 +156,7 @@ protected:
 		connection.failWrite = false;
 		connection.disconnected = false;
 		connection.closed = false;
+		connection.onWrite = nullptr;
 		app.failAdmin = false;
 		app.inboundResult = FF_OK();
 		falconfix::SessionConfig cfg;
@@ -155,9 +167,11 @@ protected:
 		cfg.connection.validateRequiredFields = validateRequiredFields;
 		cfg.sessionID = falconfix::SessionID(GetParam().beginString, "SRV_MV", "CLI_MV");
 
+		auto newStore = std::make_unique<PreloadedStore>(preload);
+		store = newStore.get();
 		session = falconfix::ProtocolFactory::createSession(
 			app, cfg, std::make_unique<falconfix::NullMessageLog>(),
-			std::make_unique<PreloadedStore>(preload));
+			std::move(newStore));
 		ASSERT_NE(session, nullptr);
 		session->bindConnection(connection);
 		ASSERT_TRUE(session->onConnected().ok());
@@ -217,6 +231,7 @@ protected:
 	falconfix::ConnectionType connectionType{falconfix::ConnectionType::Acceptor};
 	FaultApp app;
 	FaultConnection connection;
+	PreloadedStore *store{nullptr}; // of the session
 	std::unique_ptr<falconfix::SessionBase> session;
 };
 
@@ -482,7 +497,7 @@ TEST_P(SessionFaultTests, AResentMessageHasANewSendingTime) {
 	EXPECT_EQ(sent.find("\x01" "52=20240101"), std::string::npos);
 
 	falconfix::TCPFrameView frame;
-	ASSERT_TRUE(falconfix::parseTCPFrame(sent.data(), sent.size(), frame).ok());
+	ASSERT_TRUE(falconfix::parseTCPFrame<fix44::engine::Dialect>(sent.data(), sent.size(), frame).ok());
 	EXPECT_EQ(frame.end, sent.data() + sent.size());
 	EXPECT_GT(frame.sendingTime, 20260101000000000);
 	uint32_t sum = 0;
@@ -490,6 +505,92 @@ TEST_P(SessionFaultTests, AResentMessageHasANewSendingTime) {
 		sum += static_cast<unsigned char>(c);
 	}
 	EXPECT_EQ(std::stoul(sent.substr(sent.size() - 4, 3)), sum % 256);
+}
+
+// What is inside a field of raw data is not read as fields of the message.
+TEST_P(SessionFaultTests, RawDataMayHaveSeparators) {
+	const std::string_view data = "x\x01" "34=77\x01" "56=OTHER\x01"; // 17 bytes
+	ASSERT_EQ(data.size(), 17U);
+	ASSERT_TRUE(feed(inbound("A", 1, {{98, "0"}, {108, "30"}, {95, "17"}, {96, data}})).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
+
+	createSession();
+	EXPECT_FALSE(feed(inbound("A", 1, {{98, "0"}, {108, "30"}, {95, "15"}, {96, data}})).ok());
+	EXPECT_NE(connection.writes.back().find("\x01" "371=96\x01"), std::string::npos);
+}
+
+TEST_P(SessionFaultTests, AResentMessageKeepsItsRawData) {
+	const std::string_view data = "x\x01" "52=y\x01" "10=000\x01"; // 14 bytes
+	ASSERT_EQ(data.size(), 14U);
+	preload = {{1, false, rawMessage(GetParam().beginString,
+									 {{35, "D"}, {49, "SRV_MV"}, {56, "CLI_MV"}, {34, "1"},
+									  {52, "20240101-00:00:00"}, {354, "14"}, {355, data}, {11, "X"}})}};
+	createSession();
+	logon();
+	const auto writesBefore = connection.writes.size();
+	ASSERT_TRUE(feed(next("2", {{7, "1"}, {16, "1"}})).ok());
+	ASSERT_EQ(connection.writes.size(), writesBefore + 1);
+	const std::string &sent = connection.writes.back();
+	EXPECT_NE(sent.find("\x01" "354=14\x01" "355=" + std::string(data) + "\x01" "11=X\x01"), std::string::npos);
+	falconfix::TCPFrameView frame;
+	EXPECT_TRUE(falconfix::parseTCPFrame<fix44::engine::Dialect>(sent.data(), sent.size(), frame).ok());
+}
+
+TEST_P(SessionFaultTests, AMessageIsStoredBeforeItLeaves) {
+	logon();
+	const int64_t seqNum = session->nextSenderSeqNumForTest();
+	int32_t writes = 0;
+	connection.onWrite = [&] {
+		++writes;
+		std::vector<falconfix::StoredMessageView> stored;
+		ASSERT_TRUE(store->getOutgoing(seqNum, seqNum, stored).ok());
+		EXPECT_EQ(stored.size(), 1U);
+		EXPECT_EQ(store->nextSenderSeqNum(), seqNum + 1);
+	};
+	EXPECT_TRUE(sendReject(1, "D", 3, "x").ok());
+	EXPECT_EQ(writes, 1);
+}
+
+TEST_P(SessionFaultTests, AMessageThatIsNotStoredDoesNotLeave) {
+	logon();
+	const int64_t seqNum = session->nextSenderSeqNumForTest();
+	const auto writesBefore = connection.writes.size();
+	store->failOutgoing = true;
+	EXPECT_FALSE(sendReject(1, "D", 3, "x").ok());
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+	EXPECT_EQ(session->nextSenderSeqNumForTest(), seqNum);
+}
+
+// Who called heard that it failed: it does not leave later, and its number is the one of the next message.
+TEST_P(SessionFaultTests, AMessageThatFailedToLeaveIsForgotten) {
+	logon();
+	const int64_t seqNum = session->nextSenderSeqNumForTest();
+	connection.failWrite = true;
+	EXPECT_FALSE(sendReject(1, "D", 3, "failed").ok());
+	EXPECT_EQ(session->nextSenderSeqNumForTest(), seqNum);
+
+	connection.failWrite = false;
+	EXPECT_TRUE(sendReject(1, "D", 3, "sent").ok());
+	std::vector<falconfix::StoredMessageView> stored;
+	ASSERT_TRUE(store->getOutgoing(seqNum, seqNum + 10, stored).ok());
+	ASSERT_EQ(stored.size(), 1U);
+	EXPECT_NE(stored[0].raw.find("58=sent"), std::string_view::npos);
+}
+
+TEST_P(SessionFaultTests, AResetWhileAWriteFailsHolds) {
+	logon();
+	ASSERT_TRUE(sendReject(1, "D", 3, "x").ok());
+	connection.failWrite = true;
+	connection.onWrite = [&] { store->reset(); };
+	EXPECT_FALSE(sendReject(1, "D", 3, "x").ok());
+	EXPECT_EQ(session->nextSenderSeqNumForTest(), 1);
+}
+
+TEST_P(SessionFaultTests, NothingIsResentAfterTheLastNumber) {
+	logon();
+	const int64_t nextSender = session->nextSenderSeqNumForTest();
+	ASSERT_TRUE(feed(next("2", {{7, "1"}, {16, "999999"}})).ok());
+	EXPECT_NE(connection.writes.back().find("\x01" "36=" + std::to_string(nextSender) + '\x01'), std::string::npos);
 }
 
 // A garbled message is ignored, whatever it says: no Reject, and the next one asks for it again.

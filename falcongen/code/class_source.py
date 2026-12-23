@@ -114,6 +114,16 @@ def _read_value(ns: str) -> str:
             f"{MISSING_SOH}const char *valueEnd = p;\n++p;\n")
 
 
+def _data_cases(cls: CppClass) -> str:
+    """After the value was read up to a separator: the one of a data field goes on up to its length."""
+    return "".join(
+        f"case field_id::{data}:\n"
+        f"    if (has{length}() && !falconfix::read_data(valueBegin, end, m_{length}, p, valueEnd)) [[unlikely]] {{\n"
+        "        return FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, tag);\n    }\n    break;\n"
+        for data, length in cls.scope.data_lengths().items()
+    )
+
+
 def _read_entries(name: str) -> str:
     """Reads the count of a group and its entries. A count that the bytes left cannot hold is refused before the
     memory is reserved: the shortest entry has four bytes."""
@@ -199,7 +209,7 @@ def _decode_nested(cls: CppClass, ns: str) -> str:
         cases = _component_cases(cls, f", {delimiter}, true")
 
     set_field = _set_or_leave("p = tag_start;\nbreak;\n") + "consumed = true;\n"
-    groups = _group_cases(cls, "consumed = true;\n")
+    groups = _group_cases(cls, "consumed = true;\n") + _data_cases(cls)
     entry_result = f"return consumed ? FF_OK() : FF_FIX_PARSE_ERR(DECODE_FAILED, field_id::{cls.name});\n"
     if cls.kind != Kind.MESSAGE_GROUP:
         loop = READ_TAG + stop + _switch(cases) + _read_value(ns) + _switch(groups) + set_field
@@ -266,8 +276,9 @@ if (p < end) {{
 """
     if is_message:
         loop += f"else {{\n    {error('MISSING_SOH', 'tag')}\n}}\n\n"
-    if cls.groups:
-        loop += _switch(_group_cases(cls)) + "\n"
+    after_value = _group_cases(cls) + _data_cases(cls)
+    if after_value:
+        loop += _switch(after_value) + "\n"
 
     not_mine = "return FF_OK();\n"
     if is_message:
@@ -300,10 +311,19 @@ def _encode_failure(cls: CppClass, code: str, entry: CppField) -> str:
 
 
 def _encode_items(cls: CppClass, ns: str) -> str:
+    data_of = {length: data for data, length in cls.scope.data_lengths().items()}
     out = ""
     for kind, name, _target in cls.items:
-        write_tag = f"WRITE_TAG{len(str(cls.numbers[name])) + 1}({ns}::tag_const::{name});" if kind != "component" else ""
-        if kind == "field":
+        write_tag = (f"falconfix::write_tag<{len(str(cls.numbers[name])) + 1}>(p, {ns}::tag_const::{name});"
+                     if kind != "component" else "")
+        if name in data_of:
+            # The length of a data field is always the one of the data, whether it was set or not.
+            data = data_of[name]
+            out += (f"if (has{data}()) {{ {write_tag} p += falconfix::itoa(static_cast<int64_t>(m_{data}.size()), p); "
+                    f"*p++ = {ns}::serialize::SOH; }}\n"
+                    f"else if (has{name}()) {{ {write_tag} {_encode_value(cls, cls.fields[name], ns)} "
+                    f"*p++ = {ns}::serialize::SOH; }}\n")
+        elif kind == "field":
             if cls.kind != Kind.PART or name not in FRAME_FIELDS:
                 value = _encode_value(cls, cls.fields[name], ns)
                 out += f"if (has{name}()) {{ {write_tag} {value} *p++ = {ns}::serialize::SOH; }}\n"

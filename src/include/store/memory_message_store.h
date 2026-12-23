@@ -22,12 +22,7 @@ public:
             return FF_OK();
 
         try {
-            m_outgoing.push_back({
-                seqNum,
-                std::string(msgType),
-                admin,
-                std::string(raw)
-            });
+            keepOutgoing(seqNum, msgType, admin, raw);
 
             return FF_OK();
         }

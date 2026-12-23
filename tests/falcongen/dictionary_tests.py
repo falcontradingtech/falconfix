@@ -20,6 +20,7 @@ sys.modules["code"] = _package
 _spec.loader.exec_module(_package)
 
 dictionary = importlib.import_module("code.dictionary")
+generator_codec = importlib.import_module("code.generator_codec")
 
 FIELDS = "<field number='1' name='Account' type='string'/><field number='11' name='ClOrdID' type='STRING'/>" \
          "<field number='78' name='NoAllocs' type='NUMINGROUP'/><field number='79' name='AllocAccount' type='STRING'/>" \
@@ -84,6 +85,33 @@ class DictionaryModel(unittest.TestCase):
     def test_repeated_names(self):
         with self.assertRaisesRegex(ValueError, "the dictionary repeats fields: Text"):
             self.load(fields=FIELDS + "<field number='99' name='Text' type='STRING'/>")
+
+    def test_the_length_of_a_data_field_is_the_field_before_it(self):
+        fields = ("<field number='95' name='RawDataLength' type='LENGTH'/><field number='96' name='RawData' type='DATA'/>"
+                  "<field number='348' name='IssuerLen' type='INT'/><field number='349' name='Issuer' type='data'/>"
+                  "<field number='58' name='Text' type='STRING'/><field number='78' name='NoAllocs' type='NUMINGROUP'/>")
+
+        def message(name, *names):
+            return f"<message name='{name}' msgtype='{name}'>" + "".join(f"<field name='{n}'/>" for n in names) + "</message>"
+
+        inner = "<group name='NoAllocs'><field name='IssuerLen'/><field name='Issuer'/></group></message>"
+        loaded = self.load(fields=fields, components="",
+                           messages=message("A", "RawDataLength", "RawData", "Text").replace("</message>", inner))
+        self.assertEqual(loaded.messages[0].data_lengths(), {"RawData": "RawDataLength"})
+        self.assertEqual(loaded.data_lengths(), {"RawData": "RawDataLength", "Issuer": "IssuerLen"})
+
+        loaded = self.load(fields=fields, components="", messages=message("A", "RawDataLength", "Text", "RawData"))
+        self.assertEqual(loaded.data_lengths(), {})
+        for messages in (message("A", "RawDataLength", "RawData") + message("B", "IssuerLen", "RawData"),
+                         message("A", "RawDataLength", "RawData") + message("B", "RawDataLength", "Issuer")):
+            with self.assertRaises(ValueError):
+                self.load(fields=fields, components="", messages=messages).data_lengths()
+
+    def test_the_constant_of_a_tag(self):
+        self.assertEqual(generator_codec._tag_constant(8), ("uint32_t", "0x00003d38u"))
+        self.assertEqual(generator_codec._tag_constant(5001), ("uint64_t", "0x0000003d31303035ull"))
+        with self.assertRaisesRegex(ValueError, "too large"):
+            generator_codec._tag_constant(10000000)
 
     def test_every_template_loads(self):
         for path in sorted((FALCONGEN / "templates").glob("*.xml")):

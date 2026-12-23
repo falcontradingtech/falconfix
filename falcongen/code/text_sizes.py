@@ -24,13 +24,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from code.common import is_string_like
-from code.dictionary import Dictionary
+from code.dictionary import DATA_TYPES, Dictionary
 
 MAX_SIZE = 65535
 
 # The fields written for a person to read, by the end of their name. The ones of the DATA types are free text too.
 FREE_TEXT_NAMES = ("Text", "Desc", "Issuer", "Headline", "Subject", "URLLink", "Dtls", "Parameters")
-FREE_TEXT_TYPES = ("DATA", "XMLDATA")
 
 _VALUE = re.compile(r"(\d+)(\s+truncate)?")
 
@@ -50,7 +49,7 @@ class TextSizes:
     def of(self, name: str, fix_type: str) -> TextSize:
         if name in self.fields:
             return self.fields[name]
-        is_free = fix_type in FREE_TEXT_TYPES or name.endswith(FREE_TEXT_NAMES)
+        is_free = fix_type in DATA_TYPES or name.endswith(FREE_TEXT_NAMES)
         return self.free_text if is_free else self.text
 
 

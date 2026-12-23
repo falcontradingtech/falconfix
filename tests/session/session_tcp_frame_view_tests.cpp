@@ -115,7 +115,7 @@ TEST(FIXSessionTests, TCPFrameViewParsesConcatenatedFramesSequentially) {
     const std::string data = makeConcatenatedFrames();
 
     falconfix::TCPFrameView first;
-    FFStatus rc = falconfix::parseTCPFrame(data.data(), data.size(), first);
+    FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(data.data(), data.size(), first);
 
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     EXPECT_EQ(first.begin, data.data());
@@ -128,7 +128,7 @@ TEST(FIXSessionTests, TCPFrameViewParsesConcatenatedFramesSequentially) {
     falconfix::TCPFrameView second;
     const char *secondBegin = first.end;
     const std::size_t secondSize = static_cast<std::size_t>((data.data() + data.size()) - secondBegin);
-    rc = falconfix::parseTCPFrame(secondBegin, secondSize, second);
+    rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(secondBegin, secondSize, second);
 
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     EXPECT_EQ(second.begin, first.end);
@@ -143,7 +143,7 @@ TEST(FIXSessionTests, TCPFrameViewReportsIncompleteFrameWithoutParseError) {
     ASSERT_NE(split, std::string::npos);
 
     falconfix::TCPFrameView frame;
-    FFStatus rc = falconfix::parseTCPFrame(data.data(), split, frame);
+    FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(data.data(), split, frame);
 
     EXPECT_TRUE(falconfix::isIncompleteTCPFrame(rc));
     EXPECT_EQ(rc.domain, falconfix::errors::Domain::socket);
@@ -156,7 +156,7 @@ TEST(FIXSessionTests, TCPFrameViewRefusesASendingTimeOutOfTheStandard) {
         data.replace(data.find("52=") + 3, text.size(), text);
 
         falconfix::TCPFrameView frame;
-        const FFStatus rc = falconfix::parseTCPFrame(data.data(), data.size(), frame);
+        const FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(data.data(), data.size(), frame);
         EXPECT_FALSE(rc.ok()) << text;
         EXPECT_FALSE(falconfix::isIncompleteTCPFrame(rc)) << text;
     }

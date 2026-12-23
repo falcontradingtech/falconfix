@@ -657,22 +657,21 @@ TEST(SessionRules, EachVersionDefinesItsReasons) {
 	}                                                                                              \
 																								   \
 	TEST(NAME, ParseTCPFrameBranches) {                                                            \
-		using falconfix::parseTCPFrame;                                                           \
 		using falconfix::TCPFrameView;                                                            \
 		const std::string_view bs = #NS == std::string_view("fix42") ? "FIX.4.2" :                 \
 			#NS == std::string_view("fix43") ? "FIX.4.3" : "FIX.4.4";                              \
 		const std::string base = "35=0|49=A|56=B|34=1|52=20240101-00:00:00|";                      \
 		TCPFrameView v;                                                                            \
 		const std::string ok = framed(bs, base + "43=Y|97=Y|");                                    \
-		EXPECT_TRUE(parseTCPFrame(ok.data(), ok.size(), v).ok());                                  \
+		EXPECT_TRUE(falconfix::parseTCPFrame<NS::engine::Dialect>(ok.data(), ok.size(), v).ok());                                  \
 		EXPECT_TRUE(v.possDup);                                                                    \
 		EXPECT_TRUE(v.possResend);                                                                 \
 		const std::string unk = framed(bs, "35=ZZ|49=A|56=B|34=1|52=20240101-00:00:00|");          \
-		(void)parseTCPFrame(unk.data(), unk.size(), v);                                            \
-		EXPECT_FALSE(parseTCPFrame(nullptr, 30, v).ok());                                          \
-		EXPECT_TRUE(falconfix::isIncompleteTCPFrame(parseTCPFrame(ok.data(), 5, v)));             \
+		(void)falconfix::parseTCPFrame<NS::engine::Dialect>(unk.data(), unk.size(), v);                                            \
+		EXPECT_FALSE(falconfix::parseTCPFrame<NS::engine::Dialect>(nullptr, 30, v).ok());                                          \
+		EXPECT_TRUE(falconfix::isIncompleteTCPFrame(falconfix::parseTCPFrame<NS::engine::Dialect>(ok.data(), 5, v)));             \
 		for (std::size_t n = 20; n < ok.size(); ++n) {                                             \
-			(void)parseTCPFrame(ok.data(), n, v);                                                  \
+			(void)falconfix::parseTCPFrame<NS::engine::Dialect>(ok.data(), n, v);                                                  \
 		}                                                                                          \
 		const std::string cases[] = {                                                              \
 			sohText("X=FIX|9=5|35=0|10=000|"),                                                     \
@@ -711,7 +710,7 @@ TEST(SessionRules, EachVersionDefinesItsReasons) {
 			sohText("8=FIX.4.4999999999999999|9=5|1234567890"),                                    \
 		};                                                                                         \
 		for (const auto &c : cases) {                                                              \
-			(void)parseTCPFrame(c.data(), c.size(), v);                                            \
+			(void)falconfix::parseTCPFrame<NS::engine::Dialect>(c.data(), c.size(), v);                                            \
 		}                                                                                          \
 	}
 

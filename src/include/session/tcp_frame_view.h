@@ -8,6 +8,7 @@
 
 #include <session/session_tags.h>
 #include <utils/error_codes.h>
+#include <utils/field_codec.h>
 #include <utils/string_utils.h>
 #include <utils/utc_timestamp.h>
 
@@ -81,6 +82,23 @@ inline FFStatus readFrameValue(const char *&p, const char *end, const char *&beg
     return FF_OK();
 }
 
+// After a length field: goes over the field of raw data it announces, when it is the next one, without looking for the
+// separator or for other fields inside it.
+[[nodiscard]] inline FFStatus skipDataField(const char *&p, const char *end, int32_t dataTag, const char *lengthBegin, const char *lengthEnd) noexcept {
+    const char *begin = p;
+    int32_t tag = 0;
+    if (!readFrameTag(begin, end, tag).ok() || tag != dataTag) {
+        return FF_OK();
+    }
+
+    int64_t length = 0;
+    const char *dataEnd = nullptr;
+    if (!parse_int64(lengthBegin, lengthEnd, length) || !read_data(begin, end, length, p, dataEnd)) [[unlikely]] {
+        return FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, dataTag);
+    }
+    return FF_OK();
+}
+
 // The CheckSum of a message: the sum of its bytes up to the CheckSum field, modulo 256.
 [[nodiscard]] inline uint8_t checkSumOf(const char *begin, const char *end) noexcept {
     uint8_t sum = 0;
@@ -90,6 +108,8 @@ inline FFStatus readFrameValue(const char *&p, const char *end, const char *&beg
     return sum;
 }
 
+// Finds the end of a message and reads what the session needs of it. The Dialect says which fields have raw data.
+template<typename Dialect>
 inline FFStatus parseTCPFrame(const char *data,
                               std::size_t size,
                               TCPFrameView &out) noexcept {
@@ -224,6 +244,10 @@ inline FFStatus parseTCPFrame(const char *data,
             break;
 
         default:
+            if (const int32_t dataTag = Dialect::dataTagOf(tag); dataTag != 0) [[unlikely]] {
+                rc = skipDataField(p, out.bodyEnd, dataTag, valueBegin, valueEnd);
+                if (!rc.ok()) [[unlikely]] return rc;
+            }
             break;
         }
     }
