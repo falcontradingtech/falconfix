@@ -57,6 +57,13 @@ class DictionaryModel(unittest.TestCase):
     def test_the_given_version_wins(self):
         self.assertEqual(self.load(version="4.2").version, "FIX4.2")
 
+    def test_begin_string_is_the_version_of_the_session(self):
+        self.assertEqual(self.load().begin_string, "FIX.4.4")
+        self.assertEqual(self.load(version="4.2").begin_string, "FIX.4.2")
+        for version in ("FIX5.0", "FIX5.0SP2"):
+            loaded = self.load(version=version)
+            self.assertEqual((loaded.version, loaded.begin_string), (version, "FIXT.1.1"))
+
     def test_only_some_messages(self):
         cut = self.load().only(["Other"])
         self.assertEqual([message.name for message in cut.messages], ["Other"])

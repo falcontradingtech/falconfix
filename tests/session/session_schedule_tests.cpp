@@ -145,7 +145,7 @@ std::string makeEngineIni(std::string_view connectionType,
     out << "EndTime=" << window.endTime << "\n";
     out << "ResetSeqNumsDaily=" << (resetSeqNumsDaily ? "Y" : "N") << "\n\n";
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << senderCompID << "\n";
     out << "TargetCompID=" << targetCompID << "\n";
     return out.str();
@@ -238,7 +238,7 @@ EndTime=17:00:00
 ResetSeqNumsDaily=Y
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT_SCHED_INI
 TargetCompID=SERVER_SCHED_INI
 )ini";
@@ -256,7 +256,7 @@ EndTime=06:00:00
 ResetSeqNumsDaily=N
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT_SCHED_OVN_INI
 TargetCompID=SERVER_SCHED_OVN_INI
 )ini";
@@ -275,7 +275,7 @@ EndTime=17:00:00
 ResetSeqNumsDaily=Y
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT_SCHED_NONSTOP
 TargetCompID=SERVER_SCHED_NONSTOP
 )ini";
@@ -291,7 +291,7 @@ LogType=none
 TimeZone=America/New_York
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT_SCHED_TZ
 TargetCompID=SERVER_SCHED_TZ
 )ini";

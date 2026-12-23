@@ -78,7 +78,7 @@ void appendBytes(const std::filesystem::path &path, std::string_view bytes) {
 
 TEST(FileMessageStoreTests, PersistsOutgoingAndSequenceAcrossInstances) {
     const auto root = makeTempStorePath("persist");
-    const falconfix::SessionID sid("FIX4.4", "FS", "FC");
+    const falconfix::SessionID sid("FIX.4.4", "FS", "FC");
     {
         falconfix::FileMessageStore store(root.string(), sid);
         ASSERT_TRUE(store.storeOutgoing(1, "TEST", true, "msg-1").ok());
@@ -101,7 +101,7 @@ TEST(FileMessageStoreTests, PersistsOutgoingAndSequenceAcrossInstances) {
 
 TEST(FileMessageStoreTests, ResetClearsPersistedDataAndSequenceNumbers) {
     const auto root = makeTempStorePath("reset");
-    const falconfix::SessionID sid("FIX4.4", "RS", "RC");
+    const falconfix::SessionID sid("FIX.4.4", "RS", "RC");
     {
         falconfix::FileMessageStore store(root.string(), sid);
         ASSERT_TRUE(store.storeOutgoing(1, "TEST", true, "x").ok());
@@ -122,7 +122,7 @@ TEST(FileMessageStoreTests, ResetClearsPersistedDataAndSequenceNumbers) {
 
 TEST(FileMessageStoreTests, RestoresValidPrefixBeforeTruncatedRecord) {
     const auto root = makeTempStorePath("truncated");
-    const falconfix::SessionID sid("FIX4.4", "TR", "TC");
+    const falconfix::SessionID sid("FIX.4.4", "TR", "TC");
 
     {
         falconfix::FileMessageStore store(root.string(), sid);
@@ -155,7 +155,7 @@ TEST(FileMessageStoreTests, RestoresValidPrefixBeforeTruncatedRecord) {
 
 TEST(FileMessageStoreTests, StopsGracefullyOnInvalidRecordHeader) {
     const auto root = makeTempStorePath("bad_header");
-    const falconfix::SessionID sid("FIX4.4", "BH", "BC");
+    const falconfix::SessionID sid("FIX.4.4", "BH", "BC");
 
     {
         falconfix::FileMessageStore store(root.string(), sid);
@@ -185,7 +185,7 @@ TEST(FileMessageStoreTests, StopsGracefullyOnInvalidRecordHeader) {
 
 TEST(FileMessageStoreTests, StopsGracefullyOnInvalidRawSize) {
     const auto root = makeTempStorePath("bad_raw");
-    const falconfix::SessionID sid("FIX4.4", "BR", "BC");
+    const falconfix::SessionID sid("FIX.4.4", "BR", "BC");
 
     {
         falconfix::FileMessageStore store(root.string(), sid);
@@ -215,7 +215,7 @@ TEST(FileMessageStoreTests, StopsGracefullyOnInvalidRawSize) {
 
 TEST(FileMessageStoreTests, StopsGracefullyOnInvalidMsgTypeSize) {
     const auto root = makeTempStorePath("bad_type");
-    const falconfix::SessionID sid("FIX4.4", "BT", "BC");
+    const falconfix::SessionID sid("FIX.4.4", "BT", "BC");
 
     {
         falconfix::FileMessageStore store(root.string(), sid);
@@ -245,7 +245,7 @@ TEST(FileMessageStoreTests, StopsGracefullyOnInvalidMsgTypeSize) {
 
 TEST(FileMessageStoreTests, IgnoresIncomingFileCorruptionDuringRestore) {
     const auto root = makeTempStorePath("incoming_corrupt");
-    const falconfix::SessionID sid("FIX4.4", "IC", "BC");
+    const falconfix::SessionID sid("FIX.4.4", "IC", "BC");
 
     {
         falconfix::FileMessageStore store(root.string(), sid);
@@ -278,7 +278,7 @@ TEST(FileMessageStoreTests, IgnoresIncomingFileCorruptionDuringRestore) {
 
 TEST(FileMessageStoreTests, StopsGracefullyOnAbsurdRawSizeLargerThanFile) {
     const auto root = makeTempStorePath("absurd_raw");
-    const falconfix::SessionID sid("FIX4.4", "AR", "BC");
+    const falconfix::SessionID sid("FIX.4.4", "AR", "BC");
 
     {
         falconfix::FileMessageStore store(root.string(), sid);
@@ -311,7 +311,7 @@ TEST(FileMessageStoreTests, StopsGracefullyOnAbsurdRawSizeLargerThanFile) {
 
 TEST(FileMessageStoreTests, StoreOutgoingReportsErrorOnOversizedRaw) {
     const auto root = makeTempStorePath("oversized");
-    const falconfix::SessionID sid("FIX4.4", "OS", "OC");
+    const falconfix::SessionID sid("FIX.4.4", "OS", "OC");
 
     falconfix::FileMessageStore store(root.string(), sid);
 
@@ -329,7 +329,7 @@ TEST(FileMessageStoreTests, StoreOutgoingReportsErrorOnOversizedRaw) {
 
 TEST(FileMessageStoreTests, StoreOutgoingReportsBadAllocOnUnallocatableRaw) {
     const auto root = makeTempStorePath("unallocatable");
-    const falconfix::SessionID sid("FIX4.4", "BA", "BC");
+    const falconfix::SessionID sid("FIX.4.4", "BA", "BC");
 
     falconfix::FileMessageStore store(root.string(), sid);
 
@@ -351,7 +351,7 @@ TEST(FileMessageStoreTests, StoreOutgoingReportsBadAllocOnUnallocatableRaw) {
 
 #if defined(_MSC_VER)
 TEST(FileMessageStoreTests, ConstructorFallsBackToResetWhenBasePathCannotBeConverted) {
-    const falconfix::SessionID sid("FIX4.4", "CP", "CC");
+    const falconfix::SessionID sid("FIX.4.4", "CP", "CC");
 
     // MSVC rejects narrow paths longer than INT_MAX before reading any byte, so the
     // constructor's catch handler resets the store to its default state.
@@ -370,7 +370,7 @@ TEST(FileMessageStoreTests, ConstructorFallsBackToResetWhenBasePathCannotBeConve
 
 TEST(MessageStoreFactoryTests, CreatesAllConfiguredStoreTypes) {
     falconfix::SessionConfig cfg{};
-    cfg.sessionID = falconfix::SessionID("FIX4.4", "SF", "TF");
+    cfg.sessionID = falconfix::SessionID("FIX.4.4", "SF", "TF");
     cfg.storage.storeType = falconfix::StoreType::None;
     {
         auto store = falconfix::MessageStoreFactory::create(cfg);
@@ -392,7 +392,7 @@ TEST(MessageStoreFactoryTests, CreatesAllConfiguredStoreTypes) {
 
 TEST(FileMessageStoreTests, PersistMessagesFalseSkipsMessageStorageButTracksSeqNums) {
     const auto root = makeTempStorePath("persist_false");
-    const falconfix::SessionID sid("FIX4.4", "SPNM", "TPNM");
+    const falconfix::SessionID sid("FIX.4.4", "SPNM", "TPNM");
 
     {
         falconfix::FileMessageStore store(root.string(), sid, /*persistMessages=*/false);
@@ -415,7 +415,7 @@ TEST(FileMessageStoreTests, PersistMessagesFalseSkipsMessageStorageButTracksSeqN
 
 TEST(MessageStoreFactoryTests, UnknownStoreTypeFallsBackToNullStore) {
     falconfix::SessionConfig cfg{};
-    cfg.sessionID = falconfix::SessionID("FIX4.4", "SUF", "TUF");
+    cfg.sessionID = falconfix::SessionID("FIX.4.4", "SUF", "TUF");
     cfg.storage.storeType = static_cast<falconfix::StoreType>(0xFF);
 
     auto store = falconfix::MessageStoreFactory::create(cfg);
@@ -424,7 +424,7 @@ TEST(MessageStoreFactoryTests, UnknownStoreTypeFallsBackToNullStore) {
 
 TEST(MessageStoreFactoryTests, PersistMessagesFalseProducesEmptyGetOutgoing) {
     falconfix::SessionConfig cfg{};
-    cfg.sessionID = falconfix::SessionID("FIX4.4", "SFPM", "TFPM");
+    cfg.sessionID = falconfix::SessionID("FIX.4.4", "SFPM", "TFPM");
     cfg.storage.storeType = falconfix::StoreType::Memory;
     cfg.storage.persistMessages = false;
 
@@ -445,7 +445,7 @@ TEST(FileMessageStoreTests, UnwritableDataFilesReportErrors) {
     // open fail deterministically (portable on Windows and Linux), exercising the
     // open-failure branches of appendOutgoing (line 122) and storeIncoming (96).
     const auto root = makeTempStorePath("unwritable_data");
-    const falconfix::SessionID sid("FIX4.4", "UW", "UC");
+    const falconfix::SessionID sid("FIX.4.4", "UW", "UC");
 
     falconfix::FileMessageStore store(root.string(), sid);
 
@@ -463,7 +463,7 @@ TEST(FileMessageStoreTests, UnwritableMetaFileIsIgnored) {
     // so its ofstream open fails. persistMeta swallows the failure (line 202), yet
     // the in-memory sequence numbers keep advancing.
     const auto root = makeTempStorePath("unwritable_meta");
-    const falconfix::SessionID sid("FIX4.4", "UM", "MC");
+    const falconfix::SessionID sid("FIX.4.4", "UM", "MC");
 
     falconfix::FileMessageStore store(root.string(), sid);
 

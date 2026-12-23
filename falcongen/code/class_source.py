@@ -23,17 +23,17 @@ FRAME_FIELDS = ("BeginString", "BodyLength", "MsgType", "CheckSum")
 PART_FIELDS = {"BeginString", "BodyLength", "CheckSum", "Signature", "SignatureLength"}
 
 
-def source_file(cls: CppClass, namespace: str, version: str) -> str:
+def source_file(cls: CppClass, namespace: str, version: str, begin_string: str) -> str:
     folder = "components" if cls.in_components else "messages"
     includes = "".join(f"#include <{version}/utils/{name}.h>\n"
                        for name in ("macros", "parser", "serializer", "tag_constants", "datetime"))
     return (f"#include <{version}/{folder}/{cls.name}.h>\n\n#include <cstring>\n\n{includes}"
             f"#include <utils/string_utils.h>\n\nnamespace {namespace}::{folder} {{\n\n"
-            f"{_functions(cls, namespace, version)}}} // namespace {namespace}::{folder}\n")
+            f"{_functions(cls, namespace, begin_string)}}} // namespace {namespace}::{folder}\n")
 
 
-def _functions(cls: CppClass, ns: str, version: str) -> str:
-    out = "".join(_functions(group, ns, version) for group in cls.groups)
+def _functions(cls: CppClass, ns: str, begin_string: str) -> str:
+    out = "".join(_functions(group, ns, begin_string) for group in cls.groups)
     out += _reset(cls) + _check_required(cls)
     if cls.kind in (Kind.MESSAGE, Kind.PART):
         out += _decode_message(cls, ns)
@@ -41,7 +41,7 @@ def _functions(cls: CppClass, ns: str, version: str) -> str:
         out += _decode_groups(cls, ns)
     else:
         out += _decode_nested(cls, ns)
-    out += _to_string(cls, ns, version) if cls.kind == Kind.MESSAGE else _encode(cls, ns)
+    out += _to_string(cls, ns, begin_string) if cls.kind == Kind.MESSAGE else _encode(cls, ns)
     return out + _set_field(cls, ns)
 
 
@@ -312,7 +312,7 @@ def _encode_value(entry: CppField, ns: str) -> str:
     if entry.fix_type in TEMPORAL_TIME_TYPES:
         return f"{ns}::serialize::write_utctimeonly(p, {member}, includeMilliseconds);"
     if entry.fix_type in TEMPORAL_TIMESTAMP_TYPES:
-        return f"p += {ns}::datetime::format_UTCTimestamp_compact({member}, p, includeMilliseconds);"
+        return f"p += {ns}::datetime::format_UTCTimestamp({member}, p, includeMilliseconds);"
     return f"p += falconfix::{'dtoa' if category == 'float' else 'itoa'}({member}, p);"
 
 
@@ -322,12 +322,13 @@ def _encode(cls: CppClass, ns: str) -> str:
                      f"{_encode_items(cls, ns)}{gap}return p;\n")
 
 
-def _to_string(cls: CppClass, ns: str, version: str) -> str:
+def _to_string(cls: CppClass, ns: str, begin_string: str) -> str:
+    body_length_at = len(f"8={begin_string}|9=")
     return _function(
         f"FFStatus {cls.name}::toString(falconfix::FastBuffer &out, bool includeMilliseconds) const noexcept",
-        f"""static constexpr std::string_view HDR = "8={version}\\x01""9=000000\\x01""35={cls.scope.msgtype}\\x01";
-static constexpr std::size_t HDR_BL_POS = 11;
-static constexpr std::size_t HDR_CALC_OFFSET = 18;
+        f"""static constexpr std::string_view HDR = "8={begin_string}\\x01""9=000000\\x01""35={cls.scope.msgtype}\\x01";
+static constexpr std::size_t HDR_BL_POS = {body_length_at};
+static constexpr std::size_t HDR_CALC_OFFSET = {body_length_at + 7};
 
 out.clear();
 if (!out.reserve_noexcept(compute_buffer_size())) [[unlikely]] {{
@@ -400,6 +401,8 @@ def _decode_value(entry: CppField, ns: str) -> str:
         return f"{ns}::parser::parse_date32(begin, end)"
     if entry.fix_type in TEMPORAL_TIME_TYPES:
         return f"{ns}::parser::parse_timeonly32(begin, end)"
+    if entry.fix_type in TEMPORAL_TIMESTAMP_TYPES:
+        return f"{ns}::parser::parse_timestamp64(begin, end)"
     if category == "float":
         return f"{ns}::parser::parse_double(begin, end)"
     return "falconfix::atoi(begin, end)"

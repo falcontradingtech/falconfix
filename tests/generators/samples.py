@@ -41,7 +41,7 @@ from code.dictionary import Dictionary, Scope
 # LOAD SAMPLES CONFIG
 # ---------------------------------------------------------
 
-def _load_samples_config(config_file: Path, default_fix_version: str | None = None):
+def _load_samples_config(config_file: Path):
     """
     Loads samples.yaml.
     If does not exist -> creates automatically with safe seguros.
@@ -52,8 +52,7 @@ def _load_samples_config(config_file: Path, default_fix_version: str | None = No
         with open_generated_file(config_file, encoding="utf-8") as fh:
             write_generated_line_header(fh, "#")
             fh.write(
-f"""fix_version: {default_fix_version}
-only_required: false
+"""only_required: false
 group_repetitions: 1
 delimiter: SOH
 checksum: true
@@ -62,7 +61,7 @@ header_defaults:
   SenderCompID: BRK
   TargetCompID: CLT
   MsgSeqNum: 1
-  SendingTime: 20250101000000000
+  SendingTime: "20250101-10:20:30.456"
 
 default_values:
 
@@ -86,7 +85,7 @@ default_values:
   PERCENTAGE: 99
 
   ## ───────── DATES / TIME ─────────
-  UTCTIMESTAMP: "20250101000000000"
+  UTCTIMESTAMP: "20250101-10:20:30.456"
   UTCDATE: "20250101"
   UTCDATEONLY: "20250101"
   UTCTIMEONLY: "10:00:00.000"
@@ -137,10 +136,6 @@ override_fields:
     else:
         cfg["_delim"] = str(cfg["delimiter"])
 
-    # FIX version (can be overwritten pela do XML)
-    if default_fix_version:
-        cfg["fix_version"] = default_fix_version
-
     return cfg
 
 
@@ -163,7 +158,7 @@ AUTO_DEFAULTS = {
     "LOCALMKTDATE":   "20250101",
     "UTCTIMEONLY":    "00:00:00.000",   # FIX canonical
     "TZTIMEONLY":     "00:00:00.000Z",  # canonical with UTC zone suffix
-    "UTCTIMESTAMP":   "20250101000000000",  # continuous (compatible with serializer)
+    "UTCTIMESTAMP":   "20250101-10:20:30.456",
     "MONTHYEAR":      "012025",  # MMYYYY
 }
 
@@ -278,13 +273,14 @@ class _Sampler:
 
     def __init__(self, dictionary: Dictionary, cfg: dict):
         self.cfg = cfg
+        self.begin_string = dictionary.begin_string
         self.header = dictionary.header
         self.types = dictionary.field_types()
         self.numbers = dictionary.field_numbers()
 
     def message(self, message) -> str:
         delim = self.cfg["_delim"]
-        parts = [f"8={self.cfg['fix_version']}{delim}", f"9=000000{delim}", f"35={message.msgtype}{delim}"]
+        parts = [f"8={self.begin_string}{delim}", f"9=000000{delim}", f"35={message.msgtype}{delim}"]
         for kind, name, target in self.header.items if self.header else []:
             if kind == "field" and target.required and self.numbers[name] not in (8, 9, 35):
                 value = self.cfg["header_defaults"].get(name)
@@ -320,7 +316,7 @@ def _cpp_literal(sample: str) -> str:
 
 
 def generate(samples_dir: Path, config_file: Path, dictionary: Dictionary) -> None:
-    cfg = _load_samples_config(config_file, dictionary.version)
+    cfg = _load_samples_config(config_file)
     ns = dictionary.namespace
 
     samples_dir.mkdir(parents=True, exist_ok=True)

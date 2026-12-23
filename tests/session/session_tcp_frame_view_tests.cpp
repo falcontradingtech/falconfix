@@ -24,9 +24,9 @@ constexpr char kSOH = '\x01';
 std::string makeConcatenatedFrames() {
     std::string out;
 
-    out += "8=FIX4.4";
+    out += "8=FIX.4.4";
     out += kSOH;
-    out += "9=000063";
+    out += "9=000067";
     out += kSOH;
     out += "35=A";
     out += kSOH;
@@ -36,18 +36,18 @@ std::string makeConcatenatedFrames() {
     out += kSOH;
     out += "34=1";
     out += kSOH;
-    out += "52=20260511181904346";
+    out += "52=20260511-18:19:04.346";
     out += kSOH;
     out += "98=0";
     out += kSOH;
     out += "108=60";
     out += kSOH;
-    out += "10=096";
+    out += "10=097";
     out += kSOH;
 
-    out += "8=FIX4.4";
+    out += "8=FIX.4.4";
     out += kSOH;
-    out += "9=000073";
+    out += "9=000077";
     out += kSOH;
     out += "35=x";
     out += kSOH;
@@ -57,13 +57,13 @@ std::string makeConcatenatedFrames() {
     out += kSOH;
     out += "34=2";
     out += kSOH;
-    out += "52=20260511181904346";
+    out += "52=20260511-18:19:04.346";
     out += kSOH;
     out += "320=SECLIST_REQ";
     out += kSOH;
     out += "559=4";
     out += kSOH;
-    out += "10=195";
+    out += "10=196";
     out += kSOH;
 
     return out;
@@ -121,6 +121,7 @@ TEST(FIXSessionTests, TCPFrameViewParsesConcatenatedFramesSequentially) {
     EXPECT_LT(first.end, data.data() + data.size());
     EXPECT_EQ(first.msgType, "A");
     EXPECT_EQ(first.msgSeqNum, 1);
+    EXPECT_EQ(first.sendingTime, 20260511181904346);
     EXPECT_EQ(*first.end, '8');
 
     falconfix::TCPFrameView second;
@@ -137,7 +138,7 @@ TEST(FIXSessionTests, TCPFrameViewParsesConcatenatedFramesSequentially) {
 
 TEST(FIXSessionTests, TCPFrameViewReportsIncompleteFrameWithoutParseError) {
     const std::string data = makeConcatenatedFrames();
-    const std::size_t split = data.find("10=096");
+    const std::size_t split = data.find("10=097");
     ASSERT_NE(split, std::string::npos);
 
     falconfix::TCPFrameView frame;
@@ -146,6 +147,51 @@ TEST(FIXSessionTests, TCPFrameViewReportsIncompleteFrameWithoutParseError) {
     EXPECT_TRUE(falconfix::isIncompleteTCPFrame(rc));
     EXPECT_EQ(rc.domain, falconfix::errors::Domain::socket);
     EXPECT_EQ(rc.code, falconfix::errors::code::socket::BUFFER_UNDERFLOW);
+}
+
+TEST(FIXSessionTests, TCPFrameViewRefusesASendingTimeOutOfTheStandard) {
+    for (const std::string_view text : {"20260511181904346----", "20260511-18:19:04,346", "20260231-18:19:04.346"}) {
+        std::string data = makeConcatenatedFrames();
+        data.replace(data.find("52=") + 3, text.size(), text);
+
+        falconfix::TCPFrameView frame;
+        const FFStatus rc = falconfix::parseTCPFrame(data.data(), data.size(), frame);
+        EXPECT_FALSE(rc.ok()) << text;
+        EXPECT_FALSE(falconfix::isIncompleteTCPFrame(rc)) << text;
+    }
+}
+
+TEST(FIXSessionTests, SessionChecksTheSendingTimeItReceives) {
+    const falconfix::SessionID clientSid(app_test_support::beginString(), "CLIENT_ST", "SERVER_ST");
+
+    const auto receive = [&](const std::string &raw) {
+        TestApp app;
+        TestConnection connection;
+
+        falconfix::SessionConfig cfg;
+        cfg.protocol.version = falconfix::ProtocolVersion::FIX44;
+        cfg.connection.heartBtIntMs = 30000;
+        cfg.connection.validateSendingTime = true;
+        cfg.connection.maxLatencyMs = 60000;
+        cfg.sessionID = falconfix::SessionID(app_test_support::beginString(), "SERVER_ST", "CLIENT_ST");
+
+        auto session = falconfix::ProtocolFactory::createSession(
+            app,
+            cfg,
+            std::make_unique<falconfix::NullMessageLog>(),
+            std::make_unique<falconfix::MemoryMessageStore>()
+        );
+        session->bindConnection(connection);
+        EXPECT_TRUE(session->onConnected().ok());
+        (void)session->onReceive(raw.data(), raw.size());
+        return app.onLogonCount.load();
+    };
+
+    std::string raw = encodeInboundLogon(1, clientSid);
+    EXPECT_EQ(receive(raw), 1);
+
+    raw.replace(raw.find("52=") + 3, 4, "2020");
+    EXPECT_EQ(receive(raw), 0);
 }
 
 TEST(FIXSessionTests, SessionAccumulatesFragmentedTCPFrame) {

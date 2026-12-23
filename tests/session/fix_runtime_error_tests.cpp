@@ -42,7 +42,7 @@ std::string acceptorConfig(int port) {
 	out << "StoreType=memory\n";
 	out << "LogType=none\n\n";
 	out << "[SESSION]\n";
-	out << "BeginString=FIX4.4\n";
+	out << "BeginString=FIX.4.4\n";
 	out << "SenderCompID=SERVER\n";
 	out << "TargetCompID=CLIENT\n";
 	return out.str();
@@ -227,7 +227,7 @@ TEST(FIXRuntimeTests, AcceptorBindFailureIsReported) {
 	cfg << "StoreType=memory\n";
 	cfg << "LogType=none\n\n";
 	cfg << "[SESSION]\n";
-	cfg << "BeginString=FIX4.4\n";
+	cfg << "BeginString=FIX.4.4\n";
 	cfg << "SenderCompID=SERVER\n";
 	cfg << "TargetCompID=CLIENT\n";
 

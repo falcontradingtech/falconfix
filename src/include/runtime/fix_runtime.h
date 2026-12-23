@@ -3,6 +3,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <vector>
 #include <thread>
 #include <atomic>
@@ -71,6 +72,7 @@ public:
             );
             if (!session) [[unlikely]] {
                 const auto rc = FF_FIX_SESSION_ERR(SESSION_CREATE_FAILED, 0);
+                m_log->error("no FIX version for BeginString=" + std::string(cfg.sessionID.beginString().view()));
                 m_log->error(falconfix::errors::format_error(rc));
                 return rc;
             }

@@ -456,7 +456,7 @@ std::string makeServerCfg(uint16_t port) {
         << "StoreType=memory\n"
         << "LogType=none\n\n"
         << "[SESSION]\n"
-        << "BeginString=FIX4.4\n"
+        << "BeginString=FIX.4.4\n"
         << "SenderCompID=SERVER\n"
         << "TargetCompID=CLIENT\n";
     return out.str();
@@ -473,7 +473,7 @@ std::string makeClientCfg(uint16_t port) {
         << "StoreType=memory\n"
         << "LogType=none\n\n"
         << "[SESSION]\n"
-        << "BeginString=FIX4.4\n"
+        << "BeginString=FIX.4.4\n"
         << "SenderCompID=CLIENT\n"
         << "TargetCompID=SERVER\n";
     return out.str();

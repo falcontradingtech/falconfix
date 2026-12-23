@@ -27,7 +27,7 @@ def generate(include_dir: Path, cpp_dir: Path, dictionary: Dictionary) -> None:
     for folder, kind, scope in classes:
         cls = build(dictionary, kind, scope)
         header = header_file(cls, dictionary.namespace, dictionary.version)
-        source = source_file(cls, dictionary.namespace, dictionary.version)
+        source = source_file(cls, dictionary.namespace, dictionary.version, dictionary.begin_string)
         for path, text in ((include_dir / folder / f"{scope.name}.h", header),
                            (cpp_dir / folder / f"{scope.name}.cpp", source)):
             with open_generated_file(path, encoding="utf-8") as fh:

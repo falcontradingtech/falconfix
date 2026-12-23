@@ -49,7 +49,7 @@ std::string makeConfig(std::string_view connectionType,
     out << "StoreType=memory\n";
     out << "LogType=screen\n\n";
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << sender << "\n";
     out << "TargetCompID=" << target << "\n";
     return out.str();

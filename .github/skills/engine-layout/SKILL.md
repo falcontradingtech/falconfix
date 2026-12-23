@@ -11,7 +11,7 @@ Per version `src/engine/include/FIX4.x/`:
 | `core/enums.h`, `core/fields.h` | field enums and tag/field definitions |
 | `messages/*.h` | one struct per FIX message (`ExecutionReport`, `NewOrderSingle`, ...); each has `static constexpr MSGTYPE`, `using Protocol = ...` |
 | `components/*.h` | repeating-group / component structs (`AllocGrp`, `Parties`, ...) |
-| `engine/protocol.h` | `struct Protocol { VERSION, BEGIN_STRING="FIX4.4" }` + fwd `class Session` |
+| `engine/protocol.h` | `struct Protocol { VERSION, BEGIN_STRING="FIX.4.4" }` + fwd `class Session` |
 | `engine/session.h` | `Dialect` (session messages, dispatch, clock) and `Session = falconfix::Session<Dialect>`; the session itself is `src/include/session/session.h` |
 | `engine/inbound_dispatch.h` | the switch from MsgType to message class |
 | `src/include/session/{tcp_frame_view,dispatch,outbound_prepare}.h` | framing, decode→route and header helpers, handwritten, the same for every version |

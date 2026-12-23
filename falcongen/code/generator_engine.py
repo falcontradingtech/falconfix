@@ -115,7 +115,7 @@ def _msgtype_members(dictionary: Dictionary) -> dict[str, str]:
     return {}
 
 
-def _write_protocol_header(out_path: Path, ns: str, include_root: str):
+def _write_protocol_header(out_path: Path, ns: str, include_root: str, begin_string: str):
     with open_generated_file(out_path, encoding="utf-8") as fh:
         write_autogen_header(fh)
         fh.write(f"""#pragma once
@@ -137,7 +137,7 @@ namespace {ns} {{
 
 struct Protocol {{
     static constexpr falconfix::ProtocolVersion VERSION = falconfix::ProtocolVersion::{_protocol_version(include_root)};
-    static constexpr std::string_view BEGIN_STRING = "{include_root}";
+    static constexpr std::string_view BEGIN_STRING = "{begin_string}";
 
     using SessionType = falconfix::Session<{ns}::engine::Dialect>;
 }};
@@ -288,7 +288,7 @@ def generate(engine_dir: Path, dictionary: Dictionary):
     engine_dir.mkdir(parents=True, exist_ok=True)
     cpp_engine_dir.mkdir(parents=True, exist_ok=True)
 
-    _write_protocol_header(engine_dir / "protocol.h", ns, include_root)
+    _write_protocol_header(engine_dir / "protocol.h", ns, include_root, dictionary.begin_string)
     _write_session_header(engine_dir / "session.h", ns, include_root)
     _write_session_cpp(cpp_engine_dir / "session.cpp", ns, include_root)
     _write_inbound_dispatch_header(engine_dir / "inbound_dispatch.h", ns, include_root, dictionary)

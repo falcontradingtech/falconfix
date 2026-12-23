@@ -4,6 +4,7 @@
 
 #include <session/session_id.h>
 #include <utils/fast_buffer.h>
+#include <utils/utc_timestamp.h>
 
 #include <FIX4.4/engine/session.h>
 #include <FIX4.4/messages/Heartbeat.h>
@@ -30,7 +31,7 @@ std::string_view extractTagValue(std::string_view fixMessage, std::string_view t
 } // namespace
 
 TEST(FIXSessionTests, TimestampSerializationRespectsMillisecondsInTimeStampSetting) {
-    const falconfix::SessionID sid("FIX4.4", "CLIENT_TS", "SERVER_TS");
+    const falconfix::SessionID sid("FIX.4.4", "CLIENT_TS", "SERVER_TS");
 
     fix44::messages::Heartbeat withMilliseconds;
     ASSERT_TRUE(falconfix::prepareOutbound<fix44::engine::Dialect>(withMilliseconds, 1, sid).ok());
@@ -40,7 +41,9 @@ TEST(FIXSessionTests, TimestampSerializationRespectsMillisecondsInTimeStampSetti
 
     const auto sendingTimeWithMilliseconds = extractTagValue(withMillisecondsBuffer.view(), "52=");
     ASSERT_FALSE(sendingTimeWithMilliseconds.empty());
-    EXPECT_EQ(sendingTimeWithMilliseconds.size(), 17U);
+    EXPECT_EQ(sendingTimeWithMilliseconds.size(), 21U);
+    EXPECT_GT(falconfix::parseUtcTimestamp(sendingTimeWithMilliseconds.data(),
+                                           sendingTimeWithMilliseconds.data() + sendingTimeWithMilliseconds.size()), 0);
 
     fix44::messages::Heartbeat withoutMilliseconds;
     ASSERT_TRUE(falconfix::prepareOutbound<fix44::engine::Dialect>(withoutMilliseconds, 1, sid).ok());
@@ -50,5 +53,7 @@ TEST(FIXSessionTests, TimestampSerializationRespectsMillisecondsInTimeStampSetti
 
     const auto sendingTimeWithoutMilliseconds = extractTagValue(withoutMillisecondsBuffer.view(), "52=");
     ASSERT_FALSE(sendingTimeWithoutMilliseconds.empty());
-    EXPECT_EQ(sendingTimeWithoutMilliseconds.size(), 14U);
+    EXPECT_EQ(sendingTimeWithoutMilliseconds.size(), 17U);
+    EXPECT_GT(falconfix::parseUtcTimestamp(sendingTimeWithoutMilliseconds.data(),
+                                           sendingTimeWithoutMilliseconds.data() + sendingTimeWithoutMilliseconds.size()), 0);
 }

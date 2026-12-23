@@ -83,7 +83,7 @@ def generate(core_dir: Path, dictionary: Dictionary):
         fh.write("// --------------------------------------------------------------\n")
         fh.write("// Temporal encodings — minimal, deterministic types\n")
         fh.write("// Representations:\n")
-        fh.write("//   UTCTIMESTAMP  → milliseconds since Unix epoch (int64_t)\n")
+        fh.write("//   UTCTIMESTAMP  → YYYYMMDDHHMMSSmmm numeric (int64_t)\n")
         fh.write("//   UTCDATEONLY   → YYYYMMDD numeric (int32_t)\n")
         fh.write("//   UTCTIMEONLY   → HHMMSSmmm numeric (int32_t)\n")
         fh.write("//   LOCALMKTDATE  → YYYYMMDD numeric (int32_t)\n")

@@ -424,8 +424,8 @@ def _generate_parser_tests_content(fix_version: str) -> str:
 		"}",
 		"",
 		f"TEST_F({suite}, ParseTimestamp64_Valid) {{",
-		'\tauto [b, e] = range("20260101123456");',
-		"\tEXPECT_EQ(parse_timestamp64(b, e), 20260101123456LL);",
+		'\tauto [b, e] = range("20260101-12:34:56.789");',
+		"\tEXPECT_EQ(parse_timestamp64(b, e), 20260101123456789LL);",
 		"}",
 		"",
 		f"TEST_F({suite}, ParseTimestamp64_InvalidReturnsZero) {{",
@@ -492,20 +492,6 @@ def _generate_datetime_tests_content(fix_version: str) -> str:
 		'\tEXPECT_EQ(capture(len), "20261231-23:59:59");',
 		"}",
 		"",
-		f"TEST_F({suite}, FormatUTCTimestampCompact_WithMillis) {{",
-		"\tconst auto compact = makeCompact(2026, 1, 2, 3, 4, 5, 678);",
-		"\tconst auto len = format_UTCTimestamp_compact(static_cast<UTCTIMESTAMP>(compact), buffer, true);",
-		"\tEXPECT_EQ(len, 17u);",
-		'\tEXPECT_EQ(capture(len), "20260102030405678");',
-		"}",
-		"",
-		f"TEST_F({suite}, FormatUTCTimestampCompact_WithoutMillis) {{",
-		"\tconst auto compact = makeCompact(2026, 1, 2, 3, 4, 5, 678);",
-		"\tconst auto len = format_UTCTimestamp_compact(static_cast<UTCTIMESTAMP>(compact), buffer, false);",
-		"\tEXPECT_EQ(len, 14u);",
-		'\tEXPECT_EQ(capture(len), "20260102030405");',
-		"}",
-		"",
 		f"TEST_F({suite}, FormatUTCDateOnly) {{",
 		"\tconst auto len = format_UTCDateOnly(static_cast<UTCDATEONLY>(20260102), buffer);",
 		"\tEXPECT_EQ(len, 8u);",
@@ -523,17 +509,6 @@ def _generate_datetime_tests_content(fix_version: str) -> str:
 		"\tconst auto len = format_LocalMktDate(static_cast<LOCALMKTDATE>(20260102), buffer);",
 		"\tEXPECT_EQ(len, 8u);",
 		'\tEXPECT_EQ(capture(len), "20260102");',
-		"}",
-		"",
-		f"TEST_F({suite}, NowUTCTimestampStr_WithMillis) {{",
-		"\tconst auto len = now_UTCTimestampStr(buffer, true);",
-		"\tEXPECT_EQ(len, 17u);",
-		"\tEXPECT_TRUE(buffer[14] >= '0' && buffer[14] <= '9');",
-		"}",
-		"",
-		f"TEST_F({suite}, NowUTCTimestampStr_WithoutMillis) {{",
-		"\tconst auto len = now_UTCTimestampStr(buffer, false);",
-		"\tEXPECT_EQ(len, 14u);",
 		"}",
 		"",
 		f"TEST_F({suite}, NowFIXUTCTimestampStr_WithMillis) {{",
@@ -1042,8 +1017,10 @@ def _inline_value_expr(param_type: str) -> str:
 		return "123.456"
 	if 'BOOLEAN' in param_type:
 		return "true"
+	if param_type.endswith('UTCTIMESTAMP'):
+		return "20260102030405678"
 	# Remaining numeric / temporal aliases (INT/LONG/SEQNUM/LENGTH/NUMINGROUP/
-	# DAYOFMONTH/UTCTIMESTAMP/LOCALMKTDATE/UTCDATEONLY/UTCTIMEONLY/TZTIMEONLY).
+	# DAYOFMONTH/LOCALMKTDATE/UTCDATEONLY/UTCTIMEONLY/TZTIMEONLY).
 	if '<' not in param_type and param_type.startswith('types::'):
 		return "12345"
 	return ""

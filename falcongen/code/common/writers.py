@@ -237,7 +237,6 @@ struct UtcSecondCache {{
     int64_t compact_base{{0}};       // YYYYMMDDHHMMSS000
     int32_t date{{0}};               // YYYYMMDD
     int32_t time_ms_base{{0}};       // ms since midnight, without current ms
-    char compact_prefix[14]{{}};     // YYYYMMDDHHMMSS
     char fix_prefix[18]{{}};         // YYYYMMDD-HH:MM:SS.
 
     inline void update(int64_t sec) noexcept {{
@@ -264,12 +263,6 @@ struct UtcSecondCache {{
                 (((((static_cast<int64_t>(y) * 100 + mon) * 100 + d) * 100 + h) * 100 + m) * 100 + s)
             ) * 1000;
 
-        write4(compact_prefix + 0, y);
-        write2(compact_prefix + 4, mon);
-        write2(compact_prefix + 6, d);
-        write2(compact_prefix + 8, h);
-        write2(compact_prefix + 10, m);
-        write2(compact_prefix + 12, s);
 
         write4(fix_prefix + 0, y);
         write2(fix_prefix + 4, mon);
@@ -310,24 +303,6 @@ inline int64_t now_epoch_ms() noexcept {{
 
     auto &cache = detail::utc_cache_for(sec);
     return static_cast<UTCTIMESTAMP>(cache.compact_base + ms);
-}}
-
-inline std::size_t now_UTCTimestampStr(char *out, bool includeMilliseconds = true) noexcept {{
-    const int64_t epoch_ms = detail::now_epoch_ms();
-    const int64_t sec = epoch_ms / 1000;
-    const int32_t ms = static_cast<int32_t>(epoch_ms - sec * 1000);
-
-    auto &cache = detail::utc_cache_for(sec);
-
-    std::memcpy(out, cache.compact_prefix, 14);
-    if (includeMilliseconds) {{
-        write3(out + 14, ms);
-        out[17] = '\\0';
-        return 17;
-    }}
-
-    out[14] = '\\0';
-    return 14;
 }}
 
 inline std::size_t now_FIXUTCTimestampStr(char *out, bool includeMilliseconds = true) noexcept {{
@@ -395,31 +370,6 @@ inline std::size_t now_FIXUTCTimestampStr(char *out, bool includeMilliseconds = 
 
     out[17] = '\\0';
     return 17;
-}}
-
-[[nodiscard]] inline std::size_t format_UTCTimestamp_compact(UTCTIMESTAMP compact, char *out, bool includeMilliseconds = true) noexcept {{
-    const int32_t ms = static_cast<int32_t>(compact % 1000);
-    const int32_t sec = static_cast<int32_t>((compact / 1000) % 100);
-    const int32_t min = static_cast<int32_t>((compact / 100000) % 100);
-    const int32_t hour = static_cast<int32_t>((compact / 10000000) % 100);
-    const int32_t day = static_cast<int32_t>((compact / 1000000000LL) % 100);
-    const int32_t mon = static_cast<int32_t>((compact / 100000000000LL) % 100);
-    const int32_t year = static_cast<int32_t>(compact / 10000000000000LL);
-
-    write4(out + 0, year);
-    write2(out + 4, mon);
-    write2(out + 6, day);
-    write2(out + 8, hour);
-    write2(out + 10, min);
-    write2(out + 12, sec);
-    if (includeMilliseconds) {{
-        write3(out + 14, ms);
-        out[17] = '\\0';
-        return 17;
-    }}
-
-    out[14] = '\\0';
-    return 14;
 }}
 
 [[nodiscard]] inline std::size_t format_UTCDateOnly(UTCDATEONLY yyyymmdd, char *out) noexcept {{

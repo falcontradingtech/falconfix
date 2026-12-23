@@ -2,15 +2,14 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #pragma once
 
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
-#include <system_error>
 
 #include <session/session_tags.h>
 #include <utils/error_codes.h>
 #include <utils/string_utils.h>
+#include <utils/utc_timestamp.h>
 
 namespace falconfix {
 
@@ -27,7 +26,7 @@ struct TCPFrameView {
     int32_t bodyLength{0};
     int64_t msgSeqNum{0};
 
-    int64_t sendingTimeMs{0};
+    int64_t sendingTime{0}; // YYYYMMDDHHMMSSmmm
 
     const char *bodyBegin{nullptr};
     const char *bodyEnd{nullptr};
@@ -79,11 +78,6 @@ inline FFStatus readFrameValue(const char *&p, const char *end, const char *&beg
     ++p;
 
     return FF_OK();
-}
-
-[[nodiscard]] inline int64_t parseSendingTime(const char *begin, const char *end) noexcept {
-    int64_t value = 0;
-    return std::from_chars(begin, end, value).ec == std::errc() ? value : 0;
 }
 
 inline FFStatus parseTCPFrame(const char *data,
@@ -179,8 +173,8 @@ inline FFStatus parseTCPFrame(const char *data,
             break;
 
         case session_tags::SendingTime:
-            out.sendingTimeMs = parseSendingTime(valueBegin, valueEnd);
-            if (out.sendingTimeMs <= 0) [[unlikely]] {
+            out.sendingTime = parseUtcTimestamp(valueBegin, valueEnd);
+            if (out.sendingTime == 0) [[unlikely]] {
                 return FF_FIX_PARSE_ERR(DECODE_FAILED, session_tags::SendingTime);
             }
             break;

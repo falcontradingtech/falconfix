@@ -59,7 +59,7 @@ StoreType=memory
 LogType=screen
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=SERVER
 TargetCompID=CLIENT
 )ini";
@@ -74,7 +74,7 @@ StoreType=memory
 LogType=screen
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT
 TargetCompID=SERVER
 )ini";

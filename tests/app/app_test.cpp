@@ -80,7 +80,7 @@ TEST(AppModelTests, SendToTargetCallsRegisteredToAppHandler) {
     falconfix::FIXMessageRef view{};
     view.ptr = &msg;
     view.msgType = app_test_support::TestMessage::MSGTYPE;
-    view.protocol = falconfix::protocolVersionOf<app_test_support::TestProtocol>();
+    view.protocol = app_test_support::TestProtocol::VERSION;
 
     const auto rc = app.toApp(view, sid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);

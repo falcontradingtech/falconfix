@@ -66,7 +66,7 @@ public:
                   std::unique_ptr<MessageStore> store) {
 
 #if defined(FALCONFIX_ENABLE_FIX40)
-        if (cfg.sessionID.beginString() == fix40::Protocol::BEGIN_STRING) {
+        if (cfg.protocol.version == fix40::Protocol::VERSION) {
             return fix40::engine::makeSession(
                 app,
                 cfg,
@@ -77,7 +77,7 @@ public:
 #endif
 
 #if defined(FALCONFIX_ENABLE_FIX41)
-        if (cfg.sessionID.beginString() == fix41::Protocol::BEGIN_STRING) {
+        if (cfg.protocol.version == fix41::Protocol::VERSION) {
             return fix41::engine::makeSession(
                 app,
                 cfg,
@@ -88,7 +88,7 @@ public:
 #endif
 
 #if defined(FALCONFIX_ENABLE_FIX42)
-        if (cfg.sessionID.beginString() == fix42::Protocol::BEGIN_STRING) {
+        if (cfg.protocol.version == fix42::Protocol::VERSION) {
             return fix42::engine::makeSession(
                 app,
                 cfg,
@@ -99,7 +99,7 @@ public:
 #endif
 
 #if defined(FALCONFIX_ENABLE_FIX43)
-        if (cfg.sessionID.beginString() == fix43::Protocol::BEGIN_STRING) {
+        if (cfg.protocol.version == fix43::Protocol::VERSION) {
             return fix43::engine::makeSession(
                 app,
                 cfg,
@@ -110,7 +110,7 @@ public:
 #endif
 
 #if defined(FALCONFIX_ENABLE_FIX44)
-        if (cfg.protocol.version == ProtocolVersion::FIX44) {
+        if (cfg.protocol.version == fix44::Protocol::VERSION) {
             return fix44::engine::makeSession(
                 app,
                 cfg,
@@ -121,7 +121,7 @@ public:
 #endif
 
 #if defined(FALCONFIX_ENABLE_FIX50)
-        if (cfg.sessionID.beginString() == fix50::Protocol::BEGIN_STRING) {
+        if (cfg.protocol.version == fix50::Protocol::VERSION) {
             return fix50::engine::makeSession(
                 app,
                 cfg,
@@ -132,7 +132,7 @@ public:
 #endif
 
 #if defined(FALCONFIX_ENABLE_FIX50SP1)
-        if (cfg.sessionID.beginString() == fix50sp1::Protocol::BEGIN_STRING) {
+        if (cfg.protocol.version == fix50sp1::Protocol::VERSION) {
             return fix50sp1::engine::makeSession(
                 app,
                 cfg,
@@ -143,7 +143,7 @@ public:
 #endif
 
 #if defined(FALCONFIX_ENABLE_FIX50SP2)
-        if (cfg.sessionID.beginString() == fix50sp2::Protocol::BEGIN_STRING) {
+        if (cfg.protocol.version == fix50sp2::Protocol::VERSION) {
             return fix50sp2::engine::makeSession(
                 app,
                 cfg,
@@ -154,7 +154,7 @@ public:
 #endif
 
 #if defined(FALCONFIX_ENABLE_FIXT11)
-        if (cfg.sessionID.beginString() == fixt11::Protocol::BEGIN_STRING) {
+        if (cfg.protocol.version == fixt11::Protocol::VERSION) {
             return fixt11::engine::makeSession(
                 app,
                 cfg,

@@ -339,8 +339,8 @@ TEST_P(SessionFaultTests, PendingBufferReserveFailureIsReported) {
 INSTANTIATE_TEST_SUITE_P(
 	Versions,
 	SessionFaultTests,
-	::testing::Values(VersionParam{"FIX4.2", falconfix::ProtocolVersion::FIX42},
-					  VersionParam{"FIX4.3", falconfix::ProtocolVersion::FIX43},
-					  VersionParam{"FIX4.4", falconfix::ProtocolVersion::FIX44}));
+	::testing::Values(VersionParam{"FIX.4.2", falconfix::ProtocolVersion::FIX42},
+					  VersionParam{"FIX.4.3", falconfix::ProtocolVersion::FIX43},
+					  VersionParam{"FIX.4.4", falconfix::ProtocolVersion::FIX44}));
 
 } // namespace

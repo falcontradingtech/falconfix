@@ -30,7 +30,7 @@ std::string wrap(const std::string &defaultsBody, const std::string &sessionExtr
 	ini += defaultsBody;
 	ini +=
 		"\n[SESSION]\n"
-		"BeginString=FIX4.4\n"
+		"BeginString=FIX.4.4\n"
 		"SenderCompID=CLIENT\n"
 		"TargetCompID=SERVER\n";
 	ini += sessionExtra;
@@ -110,7 +110,7 @@ TEST(SessionSettingsParsingTests, ParsesAcceptorConnection) {
 		"StoreType=memory\n"
 		"LogType=none\n\n"
 		"[SESSION]\n"
-		"BeginString=FIX4.4\n"
+		"BeginString=FIX.4.4\n"
 		"SenderCompID=SERVER\n"
 		"TargetCompID=CLIENT\n"};
 
@@ -217,30 +217,29 @@ TEST(SessionSettingsParsingTests, InvalidTimeFormatYieldsZeroSeconds) {
 TEST(SessionSettingsParsingTests, ParseProtocolVersionCoversAllVersions) {
 	using PV = falconfix::ProtocolVersion;
 	using SS = falconfix::SessionSettings;
-	EXPECT_EQ(SS::parseProtocolVersion("FIX4.0"), PV::FIX40);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX4.1"), PV::FIX41);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX4.2"), PV::FIX42);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX4.3"), PV::FIX43);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX4.4"), PV::FIX44);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX5.0"), PV::FIX50);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX5.0SP1"), PV::FIX50SP1);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX5.0SP2"), PV::FIX50SP2);
-	EXPECT_EQ(SS::parseProtocolVersion("FIXT1.1"), PV::FIXT11);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.4.0"), PV::FIX40);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.4.1"), PV::FIX41);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.4.2"), PV::FIX42);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.4.3"), PV::FIX43);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.4.4"), PV::FIX44);
+	EXPECT_EQ(SS::parseProtocolVersion("FIXT.1.1"), PV::FIXT11);
 	EXPECT_EQ(SS::parseProtocolVersion("BOGUS"), PV::Unknown);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX4.4"), PV::Unknown);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.5.0SP2"), PV::Unknown);
 }
 
 TEST(SessionSettingsParsingTests, ProtocolVersionNameCoversAllVersions) {
 	using PV = falconfix::ProtocolVersion;
 	using SS = falconfix::SessionSettings;
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX40), "FIX4.0");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX41), "FIX4.1");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX42), "FIX4.2");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX43), "FIX4.3");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX44), "FIX4.4");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX50), "FIX5.0");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX50SP1), "FIX5.0SP1");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX50SP2), "FIX5.0SP2");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIXT11), "FIXT1.1");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX40), "FIX.4.0");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX41), "FIX.4.1");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX42), "FIX.4.2");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX43), "FIX.4.3");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX44), "FIX.4.4");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX50), "FIX.5.0");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX50SP1), "FIX.5.0SP1");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX50SP2), "FIX.5.0SP2");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIXT11), "FIXT.1.1");
 	EXPECT_EQ(SS::protocolVersionName(PV::Unknown), "UNKNOWN");
 }
 
@@ -264,7 +263,7 @@ TEST(SessionSettingsParsingTests, UnknownConnectionStoreAndLogTypesFallBackToDef
         "StoreType=weird\n"
         "LogType=weird\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"};
 
@@ -336,7 +335,7 @@ TEST(SessionSettingsParsingTests, FromFileLoadsSettingsFromDisk) {
 			   "StoreType=memory\n"
 			   "LogType=none\n\n"
 			   "[SESSION]\n"
-			   "BeginString=FIX4.4\n"
+			   "BeginString=FIX.4.4\n"
 			   "SenderCompID=CLIENT\n"
 			   "TargetCompID=SERVER\n";
 	}

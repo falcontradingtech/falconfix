@@ -492,29 +492,26 @@ SessionID SessionSettings::buildSessionID(const SessionConfig::Params &parameter
 }
 
 ProtocolVersion SessionSettings::parseProtocolVersion(std::string_view beginString) noexcept {
-    if (beginString == "FIX4.0") return ProtocolVersion::FIX40;
-    if (beginString == "FIX4.1") return ProtocolVersion::FIX41;
-    if (beginString == "FIX4.2") return ProtocolVersion::FIX42;
-    if (beginString == "FIX4.3") return ProtocolVersion::FIX43;
-    if (beginString == "FIX4.4") return ProtocolVersion::FIX44;
-    if (beginString == "FIX5.0") return ProtocolVersion::FIX50;
-    if (beginString == "FIX5.0SP1") return ProtocolVersion::FIX50SP1;
-    if (beginString == "FIX5.0SP2") return ProtocolVersion::FIX50SP2;
-    if (beginString == "FIXT1.1") return ProtocolVersion::FIXT11;
+    if (beginString == "FIX.4.0") return ProtocolVersion::FIX40;
+    if (beginString == "FIX.4.1") return ProtocolVersion::FIX41;
+    if (beginString == "FIX.4.2") return ProtocolVersion::FIX42;
+    if (beginString == "FIX.4.3") return ProtocolVersion::FIX43;
+    if (beginString == "FIX.4.4") return ProtocolVersion::FIX44;
+    if (beginString == "FIXT.1.1") return ProtocolVersion::FIXT11;
     return ProtocolVersion::Unknown;
 }
 
 std::string_view SessionSettings::protocolVersionName(ProtocolVersion version) noexcept {
     switch (version) {
-    case ProtocolVersion::FIX40: return "FIX4.0";
-    case ProtocolVersion::FIX41: return "FIX4.1";
-    case ProtocolVersion::FIX42: return "FIX4.2";
-    case ProtocolVersion::FIX43: return "FIX4.3";
-    case ProtocolVersion::FIX44: return "FIX4.4";
-    case ProtocolVersion::FIX50: return "FIX5.0";
-    case ProtocolVersion::FIX50SP1: return "FIX5.0SP1";
-    case ProtocolVersion::FIX50SP2: return "FIX5.0SP2";
-    case ProtocolVersion::FIXT11: return "FIXT1.1";
+    case ProtocolVersion::FIX40: return "FIX.4.0";
+    case ProtocolVersion::FIX41: return "FIX.4.1";
+    case ProtocolVersion::FIX42: return "FIX.4.2";
+    case ProtocolVersion::FIX43: return "FIX.4.3";
+    case ProtocolVersion::FIX44: return "FIX.4.4";
+    case ProtocolVersion::FIX50: return "FIX.5.0";
+    case ProtocolVersion::FIX50SP1: return "FIX.5.0SP1";
+    case ProtocolVersion::FIX50SP2: return "FIX.5.0SP2";
+    case ProtocolVersion::FIXT11: return "FIXT.1.1";
     default: return "UNKNOWN";
     }
 }

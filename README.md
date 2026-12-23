@@ -216,7 +216,7 @@ SocketConnectPort=5001
 HeartBtInt=30
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT
 TargetCompID=SERVER
 ```
@@ -231,7 +231,7 @@ SocketAcceptPort=5001
 HeartBtInt=30
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=SERVER
 TargetCompID=CLIENT
 ```

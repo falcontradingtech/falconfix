@@ -131,7 +131,7 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
         }
 
         if (m_cfg.connection.validateSendingTime) {
-            rc = validateSendingTime(frame.sendingTimeMs);
+            rc = validateSendingTime(frame.sendingTime > 0 ? utcTimestampToEpochMs(frame.sendingTime) : 0);
             if (!rc.ok()) [[unlikely]] {
                 m_log->event(m_sidText, errors::format_error(rc));
                 (void)sendReject(

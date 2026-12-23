@@ -214,8 +214,8 @@ def max_value_encode_bytes(fix_type: str, field_name: str, string_size_map: Dict
       BOOLEAN: 1 byte
       CHAR: 1 byte
       UTCDATEONLY/LOCALMKTDATE (YYYYMMDD as int32): 8 bytes
-      UTCTIMEONLY (HHMMSSmmm as int32): 9 bytes
-      UTCTIMESTAMP (YYYYMMDDHHMMSSmmm as int64): 17 bytes
+      UTCTIMEONLY (HH:MM:SS.sss): 12 bytes
+      UTCTIMESTAMP (YYYYMMDD-HH:MM:SS.sss): 21 bytes
       STRING-like<N>: N bytes
     """
     if string_size_map is None:
@@ -232,9 +232,9 @@ def max_value_encode_bytes(fix_type: str, field_name: str, string_size_map: Dict
     if t in TEMPORAL_DATE_TYPES:
         return 8
     if t in TEMPORAL_TIME_TYPES:
-        return 9
+        return 12
     if t in TEMPORAL_TIMESTAMP_TYPES:
-        return 17
+        return 21
     # STRING-like: look up by field name, then type, then default
     from .strings import normalize_name
     fname = normalize_name(field_name)

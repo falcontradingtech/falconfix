@@ -31,7 +31,7 @@ std::string makeAcceptorConfig(int32_t port,
     out << "ResetOnLogout=Y\n";
     out << "ResetOnDisconnect=Y\n\n";
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << sender << "\n";
     out << "TargetCompID=" << target << "\n";
     return out.str();
@@ -55,7 +55,7 @@ std::string makeInitiatorFailoverConfig(int32_t primaryPort,
     out << "ResetOnLogout=Y\n";
     out << "ResetOnDisconnect=Y\n\n";
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << sender << "\n";
     out << "TargetCompID=" << target << "\n";
     return out.str();

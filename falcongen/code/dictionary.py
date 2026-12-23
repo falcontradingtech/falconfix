@@ -104,6 +104,12 @@ class Dictionary:
     def namespace(self) -> str:
         return namespace_from_version(self.version)
 
+    @property
+    def begin_string(self) -> str:
+        """What goes in tag 8. From FIX 5.0 on it is the version of the session, not the one of the messages."""
+        number = self.version.removeprefix("FIX")
+        return f"FIX.{number}" if number.startswith("4.") else "FIXT.1.1"
+
     def field_types(self) -> dict[str, str]:
         return {entry.name: entry.type for entry in self.fields}
 

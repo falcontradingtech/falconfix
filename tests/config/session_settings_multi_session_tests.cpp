@@ -122,7 +122,7 @@ TEST_F(SessionSettingsTests, ParsesAlternateInitiatorEndpoints)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -155,7 +155,7 @@ TEST_F(SessionSettingsTests, RejectsNonConsecutiveAlternateInitiatorEndpoints)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -178,7 +178,7 @@ TEST_F(SessionSettingsTests, RejectsMismatchedAlternateInitiatorEndpointPair)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -204,7 +204,7 @@ TEST_F(SessionSettingsTests, AcceptsLegacyAliasesForSSLAndTimeouts)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -232,7 +232,7 @@ TEST_F(SessionSettingsTests, ParsesSSLServerName)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -257,7 +257,7 @@ TEST_F(SessionSettingsTests, ParsesMillisecondsInTimeStamp)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -281,7 +281,7 @@ TEST_F(SessionSettingsTests, ParsesEnableResendRequest)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -304,7 +304,7 @@ TEST_F(SessionSettingsTests, ValidateSendingTimeDefaultsToFalse)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -335,7 +335,7 @@ TEST_F(SessionSettingsTests, CanonicalSettingNamesTakePrecedenceOverLegacyAliase
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -365,7 +365,7 @@ TEST_F(SessionSettingsTests, ParsesNonStopSessionAndDisablesScheduleWindow)
         "EndTime=17:00:00\n"
         "ResetSeqNumsDaily=Y\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -395,7 +395,7 @@ TEST_F(SessionSettingsTests, ParsesTimeZoneForSchedule)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -422,7 +422,7 @@ TEST_F(SessionSettingsTests, RejectsInvalidScheduleTimeZone)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -447,7 +447,7 @@ TEST_F(SessionSettingsTests, ParsesScheduleWeekdays)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -474,7 +474,7 @@ TEST_F(SessionSettingsTests, RejectsInvalidWeekdaysToken)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -501,7 +501,7 @@ TEST_F(SessionSettingsTests, RejectsWeekdaysTogetherWithStartDayAndEndDay)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -527,7 +527,7 @@ TEST_F(SessionSettingsTests, ParsesStartDayAndEndDayWeeklySchedule)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -555,7 +555,7 @@ TEST_F(SessionSettingsTests, RejectsStartDayWithoutEndDay)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -581,7 +581,7 @@ TEST_F(SessionSettingsTests, RejectsUseLocalTimeTogetherWithTimeZone)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -606,7 +606,7 @@ TEST_F(SessionSettingsTests, ParsesUseLocalTimeSchedule)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
