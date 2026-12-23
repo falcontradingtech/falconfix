@@ -55,7 +55,9 @@ FileLogKeepFiles=10                      # required here
 | `none` | Not kept, the default: the other side gets a gap fill in their place | Start from 1 |
 
 `PersistMessages=N` keeps the numbers and not the messages. With `StoreType=file` on one side, use it on the other too:
-the one that goes on does not accept the messages of the one that starts again from 1, and the session does not open.
+the one that goes on answers the Logon of the one that starts again from 1 with a Logout, `MsgSeqNum too low, expecting 8
+but received 1`, and ends the connection. With `ResetOnLogon=Y` on the client, its Logon asks to start
+again from 1, and is accepted.
 
 ## Start your project from it
 

@@ -138,6 +138,7 @@ private:
     FFStatus handleFrame(const TCPFrameView &frame) noexcept;
     FFStatus handleMalformedFrame(const TCPFrameView &frame, const FFStatus &error) noexcept;
     FFStatus refuseMessage(const TCPFrameView &frame, const FFStatus &error) noexcept;
+    FFStatus refuseLowSeqNum(const TCPFrameView &frame) noexcept;
     FFStatus consumeMessage(const TCPFrameView &frame, bool advance) noexcept;
     FFStatus requestResend(int64_t untilSeqNum) noexcept;
     FFStatus answerLogout() noexcept;

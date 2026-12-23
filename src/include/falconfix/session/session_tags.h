@@ -21,5 +21,6 @@ inline constexpr int32_t PossResend = 97;
 inline constexpr int32_t EncryptMethod = 98;
 inline constexpr int32_t HeartBtInt = 108;
 inline constexpr int32_t GapFillFlag = 123;
+inline constexpr int32_t ResetSeqNumFlag = 141;
 
 } // namespace falconfix::session_tags

@@ -291,7 +291,9 @@ TEST(FIXSessionTests, ResendRequestReplaysApplicationMessageWithPossDup) {
 TEST(FIXSessionTests, ResendRequestGroupsGapFillsAndReplaysAppMessages) {
     const int kPort = falconfix::test::nextTestPort();
     const auto serverCfg = makeConfig("acceptor", kPort, "SERVER", "CLIENT");
-    const auto clientCfg = makeConfig("initiator", kPort, "CLIENT", "SERVER");
+    // The client asks for nothing by itself while the history of the server is prepared.
+    auto clientCfg = makeConfig("initiator", kPort, "CLIENT", "SERVER");
+    clientCfg.insert(clientCfg.find("[SESSION]"), "EnableResendRequest=N\n");
 
     falconfix::socket::BoostSocketContext socketEngine;
     ASSERT_TRUE(socketEngine.start(2));
@@ -346,9 +348,6 @@ TEST(FIXSessionTests, ResendRequestGroupsGapFillsAndReplaysAppMessages) {
     auto *clientSession = clientEngine.findSession(clientSid);
     ASSERT_NE(serverSession, nullptr);
     ASSERT_NE(clientSession, nullptr);
-
-    // Keep client from opening automatic gap flow while we prepare server history.
-    clientSession->setNextTargetSeqNumForTest(100);
 
     // Build mixed range in server history: 2=admin, 3=missing, 4=app, 5=admin.
     fix44::messages::Heartbeat admin2;

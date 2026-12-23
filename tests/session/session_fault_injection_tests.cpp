@@ -355,6 +355,68 @@ TEST_P(SessionFaultTests, AnOldPossDupIsIgnored) {
 	EXPECT_EQ(session->nextTargetSeqNumForTest(), 3);
 }
 
+TEST_P(SessionFaultTests, ANumberAlreadyUsedEndsTheSession) {
+	logon();
+	EXPECT_TRUE(feed(inbound("0", 2)).ok());
+	const auto writesBefore = connection.writes.size();
+	const int32_t inboundBefore = app.inbound;
+	// The next one of the same read has the right number, and is not read all the same.
+	const FFStatus rc = feed(inbound("1", 2, {{112, "again"}}) + inbound("1", 3, {{112, "next"}}));
+	EXPECT_EQ(rc.code, falconfix::errors::code::fix::session::SEQ_NUM_TOO_LOW);
+	ASSERT_EQ(connection.writes.size(), writesBefore + 1);
+	EXPECT_NE(connection.writes.back().find("\x01" "35=5\x01"), std::string::npos);
+	EXPECT_NE(connection.writes.back().find("58=MsgSeqNum too low, expecting 3 but received 2\x01"), std::string::npos);
+	EXPECT_TRUE(connection.disconnected);
+	EXPECT_EQ(app.inbound, inboundBefore);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 3);
+
+	EXPECT_TRUE(feed(inbound("0", 3)).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 3);
+
+	(void)session->onDisconnected(); // a new connection is read as usual
+	ASSERT_TRUE(session->onConnected().ok());
+	EXPECT_TRUE(feed(inbound("A", 3, {{98, "0"}, {108, "30"}})).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 4);
+}
+
+TEST_P(SessionFaultTests, AMalformedMessageWithANumberAlreadyUsedEndsTheSession) {
+	logon();
+	EXPECT_FALSE(feed(inbound("0", 1, {{52, "bad"}})).ok());
+	EXPECT_NE(connection.writes.back().find("58=MsgSeqNum too low, expecting 2 but received 1\x01"), std::string::npos);
+	EXPECT_TRUE(connection.disconnected);
+}
+
+// One side goes on from a file and the other starts again from 1.
+TEST_P(SessionFaultTests, ALogonWithANumberAlreadyUsedIsRefused) {
+	session->setNextTargetSeqNumForTest(8);
+	EXPECT_FALSE(feed(inbound("A", 1, {{98, "0"}, {108, "30"}})).ok());
+	EXPECT_NE(connection.writes.back().find("58=MsgSeqNum too low, expecting 8 but received 1\x01"), std::string::npos);
+	EXPECT_TRUE(connection.disconnected);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 8);
+}
+
+TEST_P(SessionFaultTests, ALogonThatResetsTheSequenceIsAccepted) {
+	session->setNextTargetSeqNumForTest(8);
+	const auto writesBefore = connection.writes.size();
+	EXPECT_TRUE(feed(inbound("A", 1, {{98, "0"}, {108, "30"}, {141, "Y"}})).ok());
+	EXPECT_FALSE(connection.disconnected);
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
+	EXPECT_TRUE(feed(inbound("0", 2)).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 3);
+}
+
+TEST_P(SessionFaultTests, ANumberAlreadyUsedAfterOurLogoutWaitsForItsAnswer) {
+	logon();
+	EXPECT_TRUE(session->doLogout("bye").ok());
+	const auto writesBefore = connection.writes.size();
+	EXPECT_FALSE(feed(inbound("0", 1)).ok());
+	EXPECT_FALSE(connection.disconnected);
+	EXPECT_FALSE(feed(inbound("5", 1)).ok());
+	EXPECT_TRUE(connection.disconnected);
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+}
+
 // A refused message counts as received: the next one opens no gap, so the refused one is not asked for again.
 TEST_P(SessionFaultTests, ARefusedMessageAdvancesTheSequence) {
 	struct Refused {

@@ -35,6 +35,7 @@ struct TCPFrameView {
     bool possDup{false};
     bool possResend{false};
     bool gapFill{false};
+    bool resetSeqNum{false};
 };
 
 [[nodiscard]] inline bool isIncompleteTCPFrame(const FFStatus &rc) noexcept {
@@ -241,6 +242,10 @@ inline FFStatus parseTCPFrame(const char *data,
 
         case session_tags::GapFillFlag:
             out.gapFill = valueBegin < valueEnd && *valueBegin == 'Y';
+            break;
+
+        case session_tags::ResetSeqNumFlag:
+            out.resetSeqNum = valueBegin < valueEnd && *valueBegin == 'Y';
             break;
 
         default:

@@ -28,6 +28,7 @@ struct SessionState {
     bool awaitingResend{false};
     bool resetSeqNumsOnDisconnect{false};
     bool awaitingTestResponse{false};
+    bool gaveUp{false}; // the connection is being ended: what still arrives on it is not read
 
     uint64_t lastSentMs{0};
     uint64_t lastReceivedMs{0};

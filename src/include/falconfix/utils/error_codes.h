@@ -140,7 +140,8 @@ namespace session {
     static constexpr Code RESEND_FAILED             = -5011;
     static constexpr Code SEQUENCE_RESET_FAILED     = -5012;
     static constexpr Code REJECTED_BY_APPLICATION   = -5013;
-    static constexpr Code INVALID_SEQUENCE_RESET = -5014;
+    static constexpr Code INVALID_SEQUENCE_RESET    = -5014;
+    static constexpr Code SEQ_NUM_TOO_LOW           = -5015;
 }
 
 } // namespace fix
@@ -273,6 +274,7 @@ namespace application {
     case code::fix::session::SEQUENCE_RESET_FAILED: return "fix::session::sequence_reset_failed";
     case code::fix::session::REJECTED_BY_APPLICATION: return "fix::session::rejected_by_application";
     case code::fix::session::INVALID_SEQUENCE_RESET: return "fix::session::invalid_sequence_reset";
+    case code::fix::session::SEQ_NUM_TOO_LOW: return "fix::session::seq_num_too_low";
 
     case code::application::REJECTED: return "application::rejected";
     case code::application::CALLBACK_FAILED: return "application::callback_failed";

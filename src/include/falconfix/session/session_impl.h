@@ -5,6 +5,9 @@
 // The definitions of session.h. Only the generated engine/session.cpp of each version includes this file, to
 // instantiate its session once.
 
+#include <array>
+#include <cinttypes>
+#include <cstdio>
 #include <cstring>
 #include <utility>
 #include <vector>
@@ -64,7 +67,7 @@ template<typename Dialect>
 FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcept {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
 
-    if (m_state.status == SessionStatus::Disconnected) {
+    if (m_state.status == SessionStatus::Disconnected || m_state.gaveUp) {
         return FF_OK();
     }
 
@@ -129,7 +132,7 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
         if (!rc.ok() && result.ok()) [[unlikely]] {
             result = rc;
         }
-        if (m_state.status == SessionStatus::Disconnected) {
+        if (m_state.status == SessionStatus::Disconnected || m_state.gaveUp) {
             break;
         }
 
@@ -158,8 +161,10 @@ FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
     m_log->incoming(m_sidText, {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)});
     m_state.lastReceivedMs = TickClock::getTickCount();
 
-    // A SequenceReset without GapFillFlag gets a sequence out of trouble, so it holds whatever its own number.
-    const bool resetsSequence = frame.msgType == Dialect::SequenceReset::MSGTYPE && !frame.gapFill;
+    // These get a sequence out of trouble, so they hold whatever their own number: a SequenceReset without GapFillFlag,
+    // and a Logon that starts again from 1.
+    const bool resetsSequence = (frame.msgType == Dialect::SequenceReset::MSGTYPE && !frame.gapFill) ||
+        (frame.msgType == Dialect::Logon::MSGTYPE && frame.resetSeqNum);
     const SeqNumState seqNumState = resetsSequence
         ? SeqNumState::Expected
         : classifySeqNum(frame.msgSeqNum, m_store->nextTargetSeqNum(), frame.possDup);
@@ -185,7 +190,7 @@ FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
         return FF_OK();
 
     case SeqNumState::InvalidOld:
-        return FF_FIX_SESSION_ERR(SEQUENCE_GAP, static_cast<int32_t>(frame.msgSeqNum));
+        return refuseLowSeqNum(frame);
     }
 
     if (m_cfg.connection.validateSendingTime) {
@@ -243,13 +248,36 @@ FFStatus Session<Dialect>::handleMalformedFrame(const TCPFrameView &frame, const
             break;
 
         case SeqNumState::PossDupOld:
-        case SeqNumState::InvalidOld:
             break;
+
+        case SeqNumState::InvalidOld:
+            m_log->event(m_sidText, errors::format_error(error));
+            return refuseLowSeqNum(frame);
         }
     }
 
     m_log->event(m_sidText, errors::format_error(error));
     return error;
+}
+
+// A number already used, without PossDupFlag: the two sides do not agree on the sequence, and no message can put it
+// right. The peer is told why and the connection ends; whoever runs the session decides which side is to be reset.
+template<typename Dialect>
+FFStatus Session<Dialect>::refuseLowSeqNum(const TCPFrameView &frame) noexcept {
+    std::array<char, 96> text{};
+    (void)std::snprintf(text.data(), text.size(), "MsgSeqNum too low, expecting %" PRId64 " but received %" PRId64,
+                        m_store->nextTargetSeqNum(), frame.msgSeqNum);
+    m_log->event(m_sidText, text.data());
+
+    const FFStatus error = FF_FIX_SESSION_ERR(SEQ_NUM_TOO_LOW, session_tags::MsgSeqNum);
+    if (m_state.sentLogout && frame.msgType != Dialect::Logout::MSGTYPE) {
+        return error; // already leaving: only the answer to our Logout is missing
+    }
+
+    const FFStatus rc = sendLogout(text.data());
+    m_state.gaveUp = true;
+    connection().disconnect();
+    return rc.ok() ? error : rc;
 }
 
 // Answers with a Reject. The message counts as received: otherwise the next one would open a gap, and the refused
@@ -321,6 +349,7 @@ FFStatus Session<Dialect>::onConnected() noexcept {
 
     m_state.status = SessionStatus::Connected;
     m_state.connectedSinceMs = TickClock::getTickCount();
+    m_state.gaveUp = false;
     m_in.clear();
     m_log->event(m_sidText, "connected");
 

@@ -434,6 +434,7 @@ TEST_F(ErrorCodesTests, FixSessionCodeStringRepresentations) {
 	EXPECT_EQ(code_name(code::fix::session::SEQUENCE_RESET_FAILED), "fix::session::sequence_reset_failed");
 	EXPECT_EQ(code_name(code::fix::session::REJECTED_BY_APPLICATION), "fix::session::rejected_by_application");
 	EXPECT_EQ(code_name(code::fix::session::INVALID_SEQUENCE_RESET), "fix::session::invalid_sequence_reset");
+	EXPECT_EQ(code_name(code::fix::session::SEQ_NUM_TOO_LOW), "fix::session::seq_num_too_low");
 }
 
 // ============================================================================
