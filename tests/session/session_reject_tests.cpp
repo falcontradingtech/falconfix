@@ -8,7 +8,7 @@
 #include <app/fix_application.h>
 #include <runtime/protocol_factory.h>
 
-#include <FIX4.4/engine/outbound_prepare.h>
+#include <FIX4.4/engine/session.h>
 #include <FIX4.4/messages/BusinessMessageReject.h>
 #include <FIX4.4/messages/Reject.h>
 #include <connection/i_connection.h>
@@ -51,7 +51,7 @@ template<typename Msg>
 std::string encodeInboundMessage(Msg &msg,
                                  int64_t seqNum,
                                  const falconfix::SessionID &sid) {
-    FFStatus rc = fix44::engine::prepareOutbound(msg, seqNum, sid);
+    FFStatus rc = falconfix::prepareOutbound<fix44::engine::Dialect>(msg, seqNum, sid);
     EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
     falconfix::FastBuffer out;
@@ -255,7 +255,7 @@ TEST(FIXSessionTests, UnsupportedMsgTypeTriggersSessionReject) {
     ASSERT_TRUE(reject.hasSessionRejectReason());
     EXPECT_EQ(
         reject.getSessionRejectReason(),
-        static_cast<fix44::types::INT>(fix44::enums::SessionRejectReason::INVALID_MSGTYPE)
+        static_cast<int64_t>(falconfix::RejectReason::InvalidMsgType)
     );
     ASSERT_TRUE(reject.hasText());
     EXPECT_EQ(reject.getText().view(), "unsupported message type");
@@ -315,7 +315,7 @@ TEST(FIXSessionTests, InvalidTagNumberTriggersSessionReject) {
     EXPECT_EQ(reject.getRefTagID(), 9999);
     EXPECT_EQ(
         reject.getSessionRejectReason(),
-        static_cast<fix44::types::INT>(fix44::enums::SessionRejectReason::INVALID_TAG_NUMBER)
+        static_cast<int64_t>(falconfix::RejectReason::InvalidTagNumber)
     );
     EXPECT_NE(reject.getText().view().find("code=-4000"), std::string_view::npos);
 }
@@ -372,7 +372,7 @@ TEST(FIXSessionTests, RequiredTagMissingTriggersSessionReject) {
     EXPECT_EQ(reject.getRefTagID(), fix44::field_id::SenderCompID);
     EXPECT_EQ(
         reject.getSessionRejectReason(),
-        static_cast<fix44::types::INT>(fix44::enums::SessionRejectReason::REQUIRED_TAG_MISSING)
+        static_cast<int64_t>(falconfix::RejectReason::RequiredTagMissing)
     );
     EXPECT_NE(reject.getText().view().find("code=-4200"), std::string_view::npos);
 }
@@ -431,7 +431,7 @@ TEST(FIXSessionTests, TagNotDefinedForMessageTriggersSessionReject) {
     EXPECT_EQ(reject.getRefTagID(), fix44::field_id::EncryptMethod);
     EXPECT_EQ(
         reject.getSessionRejectReason(),
-        static_cast<fix44::types::INT>(fix44::enums::SessionRejectReason::TAG_NOT_DEFINED_FOR_THIS_MESSAGE_TYPE)
+        static_cast<int64_t>(falconfix::RejectReason::TagNotDefinedForMessage)
     );
     EXPECT_NE(reject.getText().view().find("code=-4002"), std::string_view::npos);
 }
@@ -490,7 +490,7 @@ TEST(FIXSessionTests, IncorrectDataFormatTriggersSessionReject) {
     EXPECT_EQ(reject.getRefTagID(), fix44::field_id::SendingTime);
     EXPECT_EQ(
         reject.getSessionRejectReason(),
-        static_cast<fix44::types::INT>(fix44::enums::SessionRejectReason::INCORRECT_DATA_FORMAT_FOR_VALUE)
+        static_cast<int64_t>(falconfix::RejectReason::IncorrectDataFormat)
     );
     EXPECT_NE(reject.getText().view().find("code=-4008"), std::string_view::npos);
 }

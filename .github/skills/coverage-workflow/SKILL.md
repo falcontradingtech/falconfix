@@ -19,7 +19,7 @@ Group `//class` nodes by `filename` (one file can appear in several classes), ta
 - Generated code (`src/engine/**`): fix the test generator, never the generated file. Repeating uncovered line patterns across many files (for example group `decode` with `stop_on_repetition` and unknown-tag branches) come from one template, so one generator change improves all of them.
 - Component tests: `falcongen/code/generator_components_tests.py` (`_generate_encode_decode_tests`).
 - Message tests: `falcongen/gen_message_tests.py`. Header/Trailer: `falcongen/gen_header_trailer_tests.py`.
-- Session, frame parser and inline helpers (`session.cpp`, `session.h`, `tcp_frame_view.h`, `inbound_dispatch.h`): hand-written in `tests/session/session_all_versions_tests.cpp` (parameterized over FIX4.2/4.3/4.4, macro-based helper tests per namespace).
+- Session, frame parser and inline helpers (`session_impl.h`, `session.h`, `tcp_frame_view.h`, `inbound_dispatch.h`): hand-written in `tests/session/session_all_versions_tests.cpp` (parameterized over FIX4.2/4.3/4.4, macro-based helper tests per namespace).
 - Do not claim coverage improved until the user reports the new numbers.
 
 ## Session test techniques

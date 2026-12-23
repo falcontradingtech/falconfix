@@ -127,6 +127,12 @@ def _filter_fix_xml(xml_path: Path, message_filters: list[str]) -> Path:
     if missing:
         raise ValueError(f"messages not found in XML: {', '.join(missing)}")
 
+    # The session needs its own messages: they come in whatever the filter.
+    from code.generator_engine import SESSION_MESSAGES
+    message_filters = message_filters + [
+        name for name in SESSION_MESSAGES if name in message_map and name not in message_filters
+    ]
+
     selected_fields: set[str] = set()
     selected_components: set[str] = set()
 

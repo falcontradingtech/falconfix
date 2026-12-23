@@ -4,8 +4,8 @@
 
 #include <atomic>
 #include <FIX4.4/core/enums.h>
-#include <FIX4.4/engine/outbound_prepare.h>
-#include <FIX4.4/engine/tcp_frame_view.h>
+#include <FIX4.4/engine/session.h>
+#include <session/tcp_frame_view.h>
 #include <FIX4.4/messages/Logon.h>
 #include <app/fix_application.h>
 #include <connection/i_connection.h>
@@ -98,7 +98,7 @@ std::string encodeInboundLogon(int64_t seqNum, const falconfix::SessionID &sid) 
     msg.setEncryptMethod(0);
     msg.setHeartBtInt(30);
 
-    FFStatus rc = fix44::engine::prepareOutbound(msg, seqNum, sid);
+    FFStatus rc = falconfix::prepareOutbound<fix44::engine::Dialect>(msg, seqNum, sid);
     EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
     falconfix::FastBuffer out;
@@ -113,25 +113,25 @@ std::string encodeInboundLogon(int64_t seqNum, const falconfix::SessionID &sid) 
 TEST(FIXSessionTests, TCPFrameViewParsesConcatenatedFramesSequentially) {
     const std::string data = makeConcatenatedFrames();
 
-    fix44::engine::TCPFrameView first;
-    FFStatus rc = fix44::engine::parseTCPFrame(data.data(), data.size(), first);
+    falconfix::TCPFrameView first;
+    FFStatus rc = falconfix::parseTCPFrame(data.data(), data.size(), first);
 
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     EXPECT_EQ(first.begin, data.data());
     EXPECT_LT(first.end, data.data() + data.size());
-    EXPECT_EQ(first.msgTypeEnum, fix44::enums::MsgType::LOGON);
+    EXPECT_EQ(first.msgType, "A");
     EXPECT_EQ(first.msgSeqNum, 1);
     EXPECT_EQ(*first.end, '8');
 
-    fix44::engine::TCPFrameView second;
+    falconfix::TCPFrameView second;
     const char *secondBegin = first.end;
     const std::size_t secondSize = static_cast<std::size_t>((data.data() + data.size()) - secondBegin);
-    rc = fix44::engine::parseTCPFrame(secondBegin, secondSize, second);
+    rc = falconfix::parseTCPFrame(secondBegin, secondSize, second);
 
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     EXPECT_EQ(second.begin, first.end);
     EXPECT_EQ(second.end, data.data() + data.size());
-    EXPECT_EQ(second.msgTypeEnum, fix44::enums::MsgType::SECURITY_LIST_REQUEST);
+    EXPECT_EQ(second.msgType, "x");
     EXPECT_EQ(second.msgSeqNum, 2);
 }
 
@@ -140,10 +140,10 @@ TEST(FIXSessionTests, TCPFrameViewReportsIncompleteFrameWithoutParseError) {
     const std::size_t split = data.find("10=096");
     ASSERT_NE(split, std::string::npos);
 
-    fix44::engine::TCPFrameView frame;
-    FFStatus rc = fix44::engine::parseTCPFrame(data.data(), split, frame);
+    falconfix::TCPFrameView frame;
+    FFStatus rc = falconfix::parseTCPFrame(data.data(), split, frame);
 
-    EXPECT_TRUE(fix44::engine::isIncompleteTCPFrame(rc));
+    EXPECT_TRUE(falconfix::isIncompleteTCPFrame(rc));
     EXPECT_EQ(rc.domain, falconfix::errors::Domain::socket);
     EXPECT_EQ(rc.code, falconfix::errors::code::socket::BUFFER_UNDERFLOW);
 }

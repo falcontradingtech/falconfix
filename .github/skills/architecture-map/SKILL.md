@@ -17,7 +17,7 @@ FIXApplication (user)  ──▶ FIXRuntime(app, settings, ISocketContext&)
 ```
 `stop()`: flips `m_running`, joins timer thread, `doLogout("engine shutdown")` each session, then `detach()` + `close()` each connection. `FIXRuntime` also exposes `findSession(sid)`, `sendToTarget<Msg>(msg, sid)` (casts to the version's `SessionType`, checks `Protocol::VERSION`), `sendLogout(sid, reason)`.
 
-## Lifecycle of one FIX session (in generated `engine/session.h`)
+## Lifecycle of one FIX session (`src/include/session/session.h`, one for every version)
 Logon handshake: initiator sends Logon (`LogonSent`), on valid Logon reply → `LoggedOn` + `app.onLogon`; acceptor validates identity/HeartBtInt/EncryptMethod first, replies or logs out. Heartbeat/TestRequest driven by `onTimer` using `SessionState::last{Sent,Received}Ms`. Gap detected → ResendRequest (`awaitingResend`), replays from `MessageStore::getOutgoing` with PossDup. Logout: `doLogout` sends Logout (`LogoutSent`) → on ack `Disconnected`; may `resetSeqNumsOnDisconnect`.
 
 ## Inbound message flow (bytes → app)
@@ -37,7 +37,7 @@ Outbound: `runtime.sendToTarget<Msg>` / session builds via `outbound_prepare`, `
 | app | `app/` | `FIXApplication` (onCreate/onLogon/onLogout, toAdmin/fromAdmin/toApp/fromApp), `FIXMessageRef`, `ProtocolVersion` | user callbacks |
 | runtime | `runtime/` | `FIXRuntime`, `ProtocolFactory` | owns sessions + connections, timer thread |
 | session | `session/` | `SessionBase` (onConnected/onReceive/onDisconnected/onTimer/doLogout), `SessionState{SessionStatus}`, `SessionID`, `SessionConfig`, `SessionSettings`, `SessionRegistry`, `SessionSchedule` | FIX state machine, seqnums, heartbeat |
-| engine (generated) | `src/engine/FIX4.x/` | `engine/session.h`, `engine/protocol.h`, messages/components/fields | parse/serialize, concrete `SessionBase` impl |
+| engine (generated) | `src/engine/FIX4.x/` | `engine/session.h`, `engine/protocol.h`, messages/components/fields | parse/serialize, the `Dialect` of the session |
 | connection | `connection/` | `IConnection` (start/write/writeAsync/close/detach/onTimer, `TransportState`), `TCPInitiatorConnection`, `TCPAcceptorConnection`, `ConnectionFactory` | bytes ⇄ session (`session.onReceive(data,size)`) |
 | socket | `socket/` (`falconfix::socket`) | `ISocketContext` (start(threads)/stop/createTCPSocket/createTCPServer), `ITCPSocket`, `ITCPServer`, `SocketOptions`, `TCPMode` Plain/SSL; impl `socket/boost/*` | async I/O |
 | store | `store/` | `MessageStore` (storeOutgoing/storeIncoming/getOutgoing, next*/set*/incr*SeqNum, reset), `Memory|File|NullMessageStore`, `MessageStoreFactory` | persistence for resend |

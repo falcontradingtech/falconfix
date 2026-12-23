@@ -579,14 +579,53 @@ TEST_P(SessionAllVersionsTests, SendFailurePaths) {
 	(void)feed(msg("0"));
 }
 
+// 373 carries the value the FIX specification gives to the reason, not its position in an enum.
+TEST_P(SessionAllVersionsTests, RejectCarriesTheReasonOfTheSpecification) {
+	logon();
+	connection.writes.clear();
+	(void)feed(msg("ZZ"));
+	ASSERT_EQ(connection.writes.size(), 1U);
+	EXPECT_NE(connection.writes[0].find("\x01" "373=11\x01"), std::string::npos);
+}
+
+// "Other" (99) is a reason only from FIX 4.4 on: before it, the Reject goes without 373.
+TEST_P(SessionAllVersionsTests, RejectLeavesOutAReasonTheVersionDoesNotDefine) {
+	logon();
+	connection.writes.clear();
+	std::string raw = msg("0");
+	raw.replace(raw.rfind("10=000"), 6, "11=000");
+	(void)feed(raw);
+	ASSERT_EQ(connection.writes.size(), 1U);
+	const std::string &reject = connection.writes[0];
+	EXPECT_NE(reject.find("\x01" "35=3\x01"), std::string::npos);
+	EXPECT_NE(reject.find("\x01" "58="), std::string::npos);
+	if (GetParam().version == falconfix::ProtocolVersion::FIX44) {
+		EXPECT_NE(reject.find("\x01" "373=99\x01"), std::string::npos);
+	}
+	else {
+		EXPECT_EQ(reject.find("\x01" "373="), std::string::npos);
+	}
+}
+
+TEST(SessionRules, EachVersionDefinesItsReasons) {
+	using falconfix::ProtocolVersion;
+	using falconfix::RejectReason;
+	constexpr auto fix42 = falconfix::sessionRulesOf(ProtocolVersion::FIX42);
+	constexpr auto fix44 = falconfix::sessionRulesOf(ProtocolVersion::FIX44);
+	EXPECT_TRUE(falconfix::definesRejectReason(fix42, RejectReason::InvalidMsgType));
+	EXPECT_FALSE(falconfix::definesRejectReason(fix42, RejectReason::TagAppearsMoreThanOnce));
+	EXPECT_TRUE(falconfix::definesRejectReason(fix44, RejectReason::TagAppearsMoreThanOnce));
+	EXPECT_TRUE(falconfix::definesRejectReason(fix44, RejectReason::Other));
+}
+
 #define FALCON_HELPER_TESTS(NS, NAME)                                                              \
 	TEST(NAME, ClassifySeqNumAndRejectReasons) {                                                  \
 		namespace code = falconfix::errors::code;                                                  \
-		using NS::engine::SeqNumState;                                                             \
-		EXPECT_EQ(NS::engine::classifySeqNum(5, 5, false), SeqNumState::Expected);                 \
-		EXPECT_EQ(NS::engine::classifySeqNum(6, 5, false), SeqNumState::Gap);                      \
-		EXPECT_EQ(NS::engine::classifySeqNum(4, 5, true), SeqNumState::PossDupOld);                \
-		EXPECT_EQ(NS::engine::classifySeqNum(4, 5, false), SeqNumState::InvalidOld);               \
+		using falconfix::SeqNumState;                                                             \
+		EXPECT_EQ(falconfix::classifySeqNum(5, 5, false), SeqNumState::Expected);                 \
+		EXPECT_EQ(falconfix::classifySeqNum(6, 5, false), SeqNumState::Gap);                      \
+		EXPECT_EQ(falconfix::classifySeqNum(4, 5, true), SeqNumState::PossDupOld);                \
+		EXPECT_EQ(falconfix::classifySeqNum(4, 5, false), SeqNumState::InvalidOld);               \
 		const FFStatus all[] = {                                                                   \
 			FF_FIX_PARSE_ERR(UNKNOWN_FIELD_ID, 1),   FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, 1),     \
 			FF_FIX_VALIDATION_ERR(INVALID_FIELD_VALUE, 1), FF_FIX_PARSE_ERR(UNEXPECTED_FIELD, 1),  \
@@ -598,13 +637,13 @@ TEST_P(SessionAllVersionsTests, SendFailurePaths) {
 			FF_FIX_VALIDATION_ERR(REQUIRED_GROUP_EMPTY, 1), FF_FIX_VALIDATION_ERR(GROUP_COUNT_MISMATCH, 1), \
 			FF_FIX_VALIDATION_ERR(COMPONENT_VALIDATION_FAILED, 1), FF_SOCKET_ERR(BUFFER_UNDERFLOW)}; \
 		for (const auto &rc : all) {                                                               \
-			(void)NS::engine::toSessionRejectReason(rc);                                           \
+			(void)falconfix::toRejectReason(rc);                                           \
 		}                                                                                          \
 	}                                                                                              \
 																								   \
 	TEST(NAME, ParseTCPFrameBranches) {                                                            \
-		using NS::engine::parseTCPFrame;                                                           \
-		using NS::engine::TCPFrameView;                                                            \
+		using falconfix::parseTCPFrame;                                                           \
+		using falconfix::TCPFrameView;                                                            \
 		const std::string_view bs = #NS == std::string_view("fix42") ? "FIX.4.2" :                 \
 			#NS == std::string_view("fix43") ? "FIX.4.3" : "FIX.4.4";                              \
 		const std::string base = "35=0|49=A|56=B|34=1|52=20240101-00:00:00|";                      \
@@ -616,7 +655,7 @@ TEST_P(SessionAllVersionsTests, SendFailurePaths) {
 		const std::string unk = framed(bs, "35=ZZ|49=A|56=B|34=1|52=20240101-00:00:00|");          \
 		(void)parseTCPFrame(unk.data(), unk.size(), v);                                            \
 		EXPECT_FALSE(parseTCPFrame(nullptr, 30, v).ok());                                          \
-		EXPECT_TRUE(NS::engine::isIncompleteTCPFrame(parseTCPFrame(ok.data(), 5, v)));             \
+		EXPECT_TRUE(falconfix::isIncompleteTCPFrame(parseTCPFrame(ok.data(), 5, v)));             \
 		for (std::size_t n = 20; n < ok.size(); ++n) {                                             \
 			(void)parseTCPFrame(ok.data(), n, v);                                                  \
 		}                                                                                          \

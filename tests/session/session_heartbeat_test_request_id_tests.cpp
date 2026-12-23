@@ -7,7 +7,7 @@
 #include <app/fix_application.h>
 #include <runtime/protocol_factory.h>
 
-#include <FIX4.4/engine/outbound_prepare.h>
+#include <FIX4.4/engine/session.h>
 #include <FIX4.4/messages/Heartbeat.h>
 #include <connection/i_connection.h>
 #include <logger/message_log.h>
@@ -44,7 +44,7 @@ template<typename Msg>
 std::string encodeInboundMessage(Msg &msg,
                                  int64_t seqNum,
                                  const falconfix::SessionID &sid) {
-    FFStatus rc = fix44::engine::prepareOutbound(msg, seqNum, sid);
+    FFStatus rc = falconfix::prepareOutbound<fix44::engine::Dialect>(msg, seqNum, sid);
     EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
     falconfix::FastBuffer out;

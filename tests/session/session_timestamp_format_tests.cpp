@@ -5,7 +5,7 @@
 #include <session/session_id.h>
 #include <utils/fast_buffer.h>
 
-#include <FIX4.4/engine/outbound_prepare.h>
+#include <FIX4.4/engine/session.h>
 #include <FIX4.4/messages/Heartbeat.h>
 
 #include <string_view>
@@ -33,7 +33,7 @@ TEST(FIXSessionTests, TimestampSerializationRespectsMillisecondsInTimeStampSetti
     const falconfix::SessionID sid("FIX4.4", "CLIENT_TS", "SERVER_TS");
 
     fix44::messages::Heartbeat withMilliseconds;
-    ASSERT_TRUE(fix44::engine::prepareOutbound(withMilliseconds, 1, sid).ok());
+    ASSERT_TRUE(falconfix::prepareOutbound<fix44::engine::Dialect>(withMilliseconds, 1, sid).ok());
 
     falconfix::FastBuffer withMillisecondsBuffer;
     ASSERT_TRUE(withMilliseconds.toString(withMillisecondsBuffer, true).ok());
@@ -43,7 +43,7 @@ TEST(FIXSessionTests, TimestampSerializationRespectsMillisecondsInTimeStampSetti
     EXPECT_EQ(sendingTimeWithMilliseconds.size(), 17U);
 
     fix44::messages::Heartbeat withoutMilliseconds;
-    ASSERT_TRUE(fix44::engine::prepareOutbound(withoutMilliseconds, 1, sid).ok());
+    ASSERT_TRUE(falconfix::prepareOutbound<fix44::engine::Dialect>(withoutMilliseconds, 1, sid).ok());
 
     falconfix::FastBuffer withoutMillisecondsBuffer;
     ASSERT_TRUE(withoutMilliseconds.toString(withoutMillisecondsBuffer, false).ok());
