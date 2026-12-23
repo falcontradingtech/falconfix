@@ -68,7 +68,6 @@ inline constexpr SessionRules kSessionRules[] = {
     case code::fix::parse::UNKNOWN_FIELD_ID:
         return RejectReason::InvalidTagNumber;
 
-    case code::fix::parse::INVALID_FIELD_VALUE:
     case code::fix::validation::INVALID_FIELD_VALUE:
     case code::fix::parse::OUT_OF_RANGE:
         return RejectReason::ValueIncorrect;
@@ -79,6 +78,7 @@ inline constexpr SessionRules kSessionRules[] = {
     case code::fix::parse::DUPLICATE_TAG:
         return RejectReason::TagAppearsMoreThanOnce;
 
+    case code::fix::parse::INVALID_FIELD_VALUE: // a text that the type of the field does not accept
     case code::fix::parse::MALFORMED_TAG:
     case code::fix::parse::MISSING_EQUALS:
     case code::fix::parse::MISSING_SOH:

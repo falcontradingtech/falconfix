@@ -7,7 +7,6 @@
 generator_codec.py
 -------------------------------------------------------
 Generate utility headers required by generated messages:
-- utils/parser.h
 - utils/serializer.h
 - utils/tag_constants.h
 - utils/all_messages.h
@@ -29,78 +28,6 @@ def _tag_le_u32(tag_num: int) -> int:
     for i, ch in enumerate(raw[:4]):
         value |= ch << (8 * i)
     return value
-
-
-def _write_parser_header(path: Path, ns: str):
-    with open_generated_file(path, encoding="utf-8") as fh:
-        write_generated_line_header(fh)
-        fh.write("#pragma once\n\n")
-        fh.write("#include <charconv>\n")
-        fh.write("#include <cstdint>\n")
-        fh.write("#include <utils/string_utils.h>\n")
-        fh.write("#include <utils/utc_timestamp.h>\n\n")
-        fh.write(f"namespace {ns}::parser {{\n\n")
-        fh.write("[[nodiscard]] inline int64_t parse_int64(const char *b, const char *e) noexcept {\n")
-        fh.write("    int64_t v = 0;\n")
-        fh.write("    auto r = std::from_chars(b, e, v);\n")
-        fh.write("    if (r.ec != std::errc()) return 0;\n")
-        fh.write("    return v;\n")
-        fh.write("}\n\n")
-        fh.write("[[nodiscard]] inline int32_t parse_int32(const char *b, const char *e) noexcept {\n")
-        fh.write("    int32_t v = 0;\n")
-        fh.write("    auto r = std::from_chars(b, e, v);\n")
-        fh.write("    if (r.ec != std::errc()) return 0;\n")
-        fh.write("    return v;\n")
-        fh.write("}\n\n")
-        fh.write("[[nodiscard]] inline double parse_double(const char *b, const char *e) noexcept {\n")
-        fh.write("    double v = 0.0;\n")
-        fh.write("    if (!falconfix::parse_double(b, e, v)) return 0.0;\n")
-        fh.write("    return v;\n")
-        fh.write("}\n\n")
-        fh.write("[[nodiscard]] inline bool parse_bool(const char *b, const char *e) noexcept {\n")
-        fh.write("    if (b >= e) return false;\n")
-        fh.write("    return (*b == 'Y');\n")
-        fh.write("}\n\n")
-        fh.write("[[nodiscard]] inline char parse_char(const char *b, const char *e) noexcept {\n")
-        fh.write("    if (b >= e) return '\\0';\n")
-        fh.write("    return *b;\n")
-        fh.write("}\n\n")
-        fh.write("[[nodiscard]] inline int32_t parse_date32(const char *b, const char *e) noexcept {\n")
-        fh.write("    if (e - b < 8) return 0;\n")
-        fh.write("    int32_t v = 0;\n")
-        fh.write("    for (int32_t i = 0; i < 8; i++) {\n")
-        fh.write("        char c = b[i];\n")
-        fh.write("        if (c < '0' || c > '9') return 0;\n")
-        fh.write("        v = v * 10 + (c - '0');\n")
-        fh.write("    }\n")
-        fh.write("    return v;\n")
-        fh.write("}\n\n")
-        fh.write("[[nodiscard]] inline int32_t parse_timeonly32(const char *b, const char *e) noexcept {\n")
-        fh.write("    if (e - b < 8) return 0;\n")
-        fh.write("    if (b[2] != ':' || b[5] != ':') return 0;\n")
-        fh.write("    auto d = [](char c)->int32_t { return (c >= '0' && c <= '9') ? c - '0' : -1; };\n")
-        fh.write("    int32_t h = d(b[0]) * 10 + d(b[1]);\n")
-        fh.write("    int32_t m = d(b[3]) * 10 + d(b[4]);\n")
-        fh.write("    int32_t s = d(b[6]) * 10 + d(b[7]);\n")
-        fh.write("    if (h < 0 || m < 0 || s < 0) return 0;\n")
-        fh.write("    int32_t ms = 0;\n")
-        fh.write("    const char *p = b + 8;\n")
-        fh.write("    if (p < e && *p == '.') {\n")
-        fh.write("        ++p;\n")
-        fh.write("        int32_t factor = 100;\n")
-        fh.write("        while (p < e && factor > 0) {\n")
-        fh.write("            if (*p < '0' || *p > '9') break;\n")
-        fh.write("            ms += (*p - '0') * factor;\n")
-        fh.write("            factor /= 10;\n")
-        fh.write("            ++p;\n")
-        fh.write("        }\n")
-        fh.write("    }\n")
-        fh.write("    return h * 10000000 + m * 100000 + s * 1000 + ms;\n")
-        fh.write("}\n\n")
-        fh.write("[[nodiscard]] inline int64_t parse_timestamp64(const char *b, const char *e) noexcept {\n")
-        fh.write("    return falconfix::parseUtcTimestamp(b, e);\n")
-        fh.write("}\n\n")
-        fh.write(f"}} // namespace {ns}::parser\n")
 
 
 def _write_serializer_header(path: Path, ns: str, include_root: str):
@@ -187,7 +114,6 @@ def generate(codec_dir: Path, utils_dir: Path, dictionary: Dictionary):
     include_root = dictionary.version
 
     utils_dir.mkdir(parents=True, exist_ok=True)
-    _write_parser_header(utils_dir / "parser.h", ns)
     _write_serializer_header(utils_dir / "serializer.h", ns, include_root)
     _write_tag_constants(utils_dir / "tag_constants.h", ns, dictionary)
     _write_all_messages(utils_dir / "all_messages.h", include_root, dictionary)

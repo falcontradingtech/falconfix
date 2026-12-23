@@ -28,13 +28,15 @@ def _includes(cls: CppClass, version: str) -> str:
         out = "#include <array>\n"
         out += "#include <cstddef>\n" if cls.groups else ""
         out += "#include <cstdint>\n#include <string_view>\n"
-        out += "#include <utility>\n#include <vector>\n\n" if cls.groups else "\n#include <utils/error_codes.h>\n"
+        out += "#include <utility>\n#include <vector>\n" if cls.groups else ""
+        out += "\n#include <utils/error_codes.h>\n#include <utils/field_codec.h>\n"
         out += f"{core}field_id.h>\n{core}null_fields.h>\n{core}types.h>\n"
         used = _member_components(cls)
     else:
         out = "#include <array>\n#include <cstdint>\n"
         if cls.kind == Kind.MESSAGE:
-            out += "#include <string_view>\n#include <utils/fast_buffer.h>\n#include <utils/error_codes.h>\n"
+            out += "#include <string_view>\n#include <utils/fast_buffer.h>\n"
+        out += "#include <utils/error_codes.h>\n#include <utils/field_codec.h>\n"
         out += "#include <utility>\n#include <vector>\n" if cls.groups else ""
         out += f"{core}types.h>\n{core}null_fields.h>\n{core}field_id.h>\n"
         if cls.kind == Kind.MESSAGE:
@@ -149,14 +151,14 @@ FFStatus setString(std::string_view sv) noexcept {
 FFStatus toString(falconfix::FastBuffer &out, bool includeMilliseconds = true) const noexcept;
 """
     else:
-        out = "// decode\nbool decode(const char *&p, const char *end) noexcept;\n"
+        out = "// decode\nFFStatus decode(const char *&p, const char *end) noexcept;\n"
         if cls.in_components:
-            out += "bool decode(const char *&p, const char *end, int32_t stop_tag, bool stop_on_repetition) noexcept;\n"
-        out += "\n// encode\nchar *encode(char *p, bool includeMilliseconds = true) const noexcept;\n"
-    out += "bool setField(int32_t tag, const char *begin, const char *end) noexcept;\n"
+            out += "FFStatus decode(const char *&p, const char *end, int32_t stop_tag, bool stop_on_repetition) noexcept;\n"
+        out += "\n// encode\nfalconfix::EncodeResult encode(char *p, bool includeMilliseconds = true) const noexcept;\n"
+    out += "FFStatus setField(int32_t tag, const char *begin, const char *end) noexcept;\n"
     if cls.kind == Kind.MESSAGE or cls.in_components:
         out += ("inline " if cls.in_components else "") + (
-            "bool setField(int32_t tag, std::string_view value) noexcept "
+            "FFStatus setField(int32_t tag, std::string_view value) noexcept "
             "{ return setField(tag, value.data(), value.data() + value.size()); }\n")
     return out
 

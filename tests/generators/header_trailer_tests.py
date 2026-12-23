@@ -43,7 +43,7 @@ std::string soh(std::string s) {{
 bool decodeText(auto &obj, const std::string &text) {{
 	const std::string s = soh(text);
 	const char *p = s.data();
-	return obj.decode(p, s.data() + s.size());
+	return obj.decode(p, s.data() + s.size()).ok();
 }}
 
 }} // namespace
@@ -80,8 +80,8 @@ def _header(version, cpp):
 		"    EXPECT_TRUE(h.checkRequired());",
 		"    EXPECT_GT(h.compute_buffer_size(), 0u);",
 		"    std::array<char, 8192> buf{};",
-		"    EXPECT_GT(h.encode(buf.data(), true) - buf.data(), 0);",
-		"    EXPECT_GT(h.encode(buf.data(), false) - buf.data(), 0);",
+		"    EXPECT_GT(h.encode(buf.data(), true).end - buf.data(), 0);",
+		"    EXPECT_GT(h.encode(buf.data(), false).end - buf.data(), 0);",
 	]
 	for n in names:
 		if n in ("BeginString", "BodyLength", "MsgType"):
@@ -99,7 +99,7 @@ def _header(version, cpp):
 		'    EXPECT_TRUE(decodeText(h, ""));',
 		"    EXPECT_FALSE(h.checkRequired());",
 		"    std::array<char, 8192> buf{};",
-		"    EXPECT_GE(h.encode(buf.data()), buf.data());",
+		"    EXPECT_GE(h.encode(buf.data()).end, buf.data());",
 		"}", "",
 		f"TEST({suite}, RejectsMalformedTag) {{",
 		"    Header h;",
@@ -132,8 +132,8 @@ def _header(version, cpp):
 			f'    EXPECT_TRUE(decodeText(h, "49=A|56=B|627=2|628=H1|629={TS}|630=7|628=H2|"));',
 			"    (void)h.checkRequired();",
 			"    std::array<char, 8192> buf{};",
-			"    EXPECT_GT(h.encode(buf.data(), true) - buf.data(), 0);",
-			"    EXPECT_GT(h.encode(buf.data(), false) - buf.data(), 0);",
+			"    EXPECT_GT(h.encode(buf.data(), true).end - buf.data(), 0);",
+			"    EXPECT_GT(h.encode(buf.data(), false).end - buf.data(), 0);",
 			"    const std::size_t withHops = h.compute_buffer_size();",
 			"    h.reset();",
 			"    EXPECT_LT(h.compute_buffer_size(), withHops);",
@@ -157,7 +157,7 @@ def _header(version, cpp):
 			"    {",
 			"        Header h;",
 			'        EXPECT_TRUE(decodeText(h, "627=2|628=A|628=B|"));',
-			"        EXPECT_GT(h.encode(buf.data()) - buf.data(), 0);",
+			"        EXPECT_GT(h.encode(buf.data()).end - buf.data(), 0);",
 			"    }",
 			"    {",
 			"        Header h;",
@@ -201,11 +201,11 @@ def _trailer(version):
 		"    EXPECT_TRUE(t.hasCheckSum());",
 		"    (void)t.checkRequired();",
 		"    std::array<char, 256> buf{};",
-		"    EXPECT_GT(t.encode(buf.data()) - buf.data(), 0);",
+		"    EXPECT_GT(t.encode(buf.data()).end - buf.data(), 0);",
 		"    t.reset();",
 		"    EXPECT_FALSE(t.hasSignature());",
 		"    EXPECT_FALSE(t.hasCheckSum());",
-		"    EXPECT_EQ(t.encode(buf.data()), buf.data());",
+		"    EXPECT_EQ(t.encode(buf.data()).end, buf.data());",
 		"}", "",
 		f"TEST({suite}, EmptyAndUnknownAndMalformed) {{",
 		"    Trailer t;",

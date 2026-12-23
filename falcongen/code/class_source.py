@@ -9,6 +9,7 @@ class_source.py - The functions of a class: the .cpp of a message, of the header
 
 from code.class_header import null_value
 from code.common import (
+    PRIMITIVE_FLOAT,
     TEMPORAL_DATE_TYPES,
     TEMPORAL_TIME_TYPES,
     TEMPORAL_TIMESTAMP_TYPES,
@@ -26,9 +27,9 @@ PART_FIELDS = {"BeginString", "BodyLength", "CheckSum", "Signature", "SignatureL
 def source_file(cls: CppClass, namespace: str, version: str, begin_string: str) -> str:
     folder = "components" if cls.in_components else "messages"
     includes = "".join(f"#include <{version}/utils/{name}.h>\n"
-                       for name in ("macros", "parser", "serializer", "tag_constants", "datetime"))
+                       for name in ("macros", "serializer", "tag_constants", "datetime"))
     return (f"#include <{version}/{folder}/{cls.name}.h>\n\n#include <cstring>\n\n{includes}"
-            f"#include <utils/string_utils.h>\n\nnamespace {namespace}::{folder} {{\n\n"
+            f"#include <utils/field_codec.h>\n#include <utils/string_utils.h>\n\nnamespace {namespace}::{folder} {{\n\n"
             f"{_functions(cls, namespace, begin_string)}}} // namespace {namespace}::{folder}\n")
 
 
@@ -98,28 +99,31 @@ READ_TAG = """const char *tag_start = p;
 int32_t tag = 0;
 while (p < end && *p != '=') {
     const unsigned d = static_cast<unsigned>(*p - '0');
-    if (d > 9) { return false; }
+    if (d > 9) { return FF_FIX_PARSE_ERR(MALFORMED_TAG, 0); }
     tag = tag * 10 + static_cast<int32_t>(d);
     ++p;
 }
-if (p >= end) { return false; }
+if (p >= end) { return FF_FIX_PARSE_ERR(MISSING_EQUALS, 0); }
 """
+MISSING_SOH = "if (p >= end) { return FF_FIX_PARSE_ERR(MISSING_SOH, tag); }\n"
 
 
 def _read_value(ns: str) -> str:
     return (f"++p;\nconst char *valueBegin = p;\nwhile (p < end && *p != {ns}::serialize::SOH) {{ ++p; }}\n"
-            "if (p >= end) { return false; }\nconst char *valueEnd = p;\n++p;\n")
+            f"{MISSING_SOH}const char *valueEnd = p;\n++p;\n")
 
 
-def _read_entries(name: str, on_error: str) -> str:
+def _read_entries(name: str) -> str:
     """Reads the count of a group and its entries. A count that the bytes left cannot hold is refused before the
     memory is reserved: the shortest entry has four bytes."""
-    return ("const int64_t count = falconfix::atoi(valueBegin, valueEnd);\n"
-            f"if (count < 0 || count > (end - p + 1) / 4) {{ {on_error} }}\n"
+    return ("int64_t count = 0;\n"
+            "if (!falconfix::parse_int64(valueBegin, valueEnd, count)) {\n"
+            "    return FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, tag);\n}\n"
+            "if (count < 0 || count > (end - p + 1) / 4) {\n    return FF_FIX_PARSE_ERR(DECODE_FAILED, tag);\n}\n"
             f"m_{name}Group.clear();\nm_{name}Group.reserve(static_cast<std::size_t>(count));\n"
             "for (int64_t i = 0; i < count; ++i) {\n"
             f"    m_{name}Group.emplace_back();\n"
-            f"    if (!m_{name}Group.back().decode(p, end)) {{ {on_error} }}\n"
+            f"    if (const FFStatus rc = m_{name}Group.back().decode(p, end); !rc.ok()) {{ return rc; }}\n"
             "}\n")
 
 
@@ -127,10 +131,10 @@ def _switch(cases: str, default: str = "\n    break;") -> str:
     return f"switch (tag) {{\n{cases}default:{default}\n}}\n" if cases else ""
 
 
-def _group_cases(cls: CppClass, on_error, after: str = "", before: str = "") -> str:
+def _group_cases(cls: CppClass, after: str = "", before: str = "") -> str:
     return "".join(
         f"case field_id::{group.name}: {{\n"
-        f"{indent(before + _read_entries(group.name, on_error(group.name)) + after)}    continue;\n}}\n"
+        f"{indent(before + _read_entries(group.name) + after)}    continue;\n}}\n"
         for group in cls.groups
     )
 
@@ -156,7 +160,7 @@ def _case_labels(tags: list[str]) -> str:
 def _component_cases(cls: CppClass, arguments: str) -> str:
     return "".join(
         f"{_case_labels(tags)}    p = tag_start;\n"
-        f"    if (!m_{name}.decode(p, end{arguments})) {{ return false; }}\n"
+        f"    if (const FFStatus rc = m_{name}.decode(p, end{arguments}); !rc.ok()) {{ return rc; }}\n"
         "    consumed = true;\n    continue;\n"
         for name, tags in _component_routes(cls)
     )
@@ -168,13 +172,20 @@ def _stop(condition: str) -> str:
 
 def _decode_functions(cls: CppClass, loop: str, result: str) -> str:
     """The decode of a component or of the entry of a group. A component also takes the tag to stop at."""
-    signature = f"bool {cls.qualified_name}::decode(const char *&p, const char *end"
+    signature = f"FFStatus {cls.qualified_name}::decode(const char *&p, const char *end"
     out = ""
     if cls.kind in (Kind.COMPONENT, Kind.GROUPS_COMPONENT):
         out = _function(f"{signature}) noexcept", "return decode(p, end, 0, false);\n")
         signature += ", int32_t stop_tag, bool stop_on_repetition"
     return out + _function(f"{signature}) noexcept",
                            f"bool consumed = false;\nwhile (p < end) {{\n{indent(loop)}}}\n{result}")
+
+
+def _set_or_leave(not_mine: str) -> str:
+    """Sets the field, or leaves a tag that is not of this class to who called it."""
+    return ("if (const FFStatus rc = setField(tag, valueBegin, valueEnd); !rc.ok()) {\n"
+            "    if (rc.code != falconfix::errors::code::fix::parse::UNKNOWN_FIELD_ID) {\n        return rc;\n    }\n"
+            f"{indent(not_mine)}}}\n")
 
 
 def _decode_nested(cls: CppClass, ns: str) -> str:
@@ -186,37 +197,40 @@ def _decode_nested(cls: CppClass, ns: str) -> str:
         stop = _stop(f"consumed && tag == {delimiter}")
         cases = _component_cases(cls, f", {delimiter}, true")
 
-    set_field = "if (!setField(tag, valueBegin, valueEnd)) {{\n    p = tag_start;\n    {};\n}}\nconsumed = true;\n"
-    groups = _group_cases(cls, lambda name: "return false;", "consumed = true;\n")
+    set_field = _set_or_leave("p = tag_start;\nbreak;\n") + "consumed = true;\n"
+    groups = _group_cases(cls, "consumed = true;\n")
+    entry_result = f"return consumed ? FF_OK() : FF_FIX_PARSE_ERR(DECODE_FAILED, field_id::{cls.name});\n"
     if cls.kind != Kind.MESSAGE_GROUP:
-        loop = READ_TAG + stop + _switch(cases) + _read_value(ns) + _switch(groups) + set_field.format("break")
-        return _decode_functions(cls, loop, "return true;\n" if cls.kind == Kind.COMPONENT else "return consumed;\n")
+        loop = READ_TAG + stop + _switch(cases) + _read_value(ns) + _switch(groups) + set_field
+        return _decode_functions(cls, loop, "return FF_OK();\n" if cls.kind == Kind.COMPONENT else entry_result)
 
     # The entry of a group of a message takes a last value without its separator.
     read_tag = READ_TAG.replace("tag = 0;\n", "tag = 0;\n\n")
-    read_value = _read_value(ns).replace("if (p >= end) { return false; }\n", "").replace("\n++p;\n", "\nif (p < end) { ++p; }\n")
+    read_value = _read_value(ns).replace(MISSING_SOH, "").replace("\n++p;\n", "\nif (p < end) { ++p; }\n")
     loop = (f"{read_tag}\n{stop}{read_value}\n{_switch(groups, ' break;')}{_switch(cases, ' break;')}"
-            f"{set_field.format('return consumed')}")
-    return _decode_functions(cls, loop, "\nreturn consumed;\n")
+            f"{set_field}")
+    return _decode_functions(cls, loop, f"\n{entry_result}")
 
 
 def _decode_groups(cls: CppClass, ns: str) -> str:
     """A component with groups: it reads its groups and stops at any other tag."""
-    cases = _group_cases(cls, lambda name: "return false;", "consumed = true;\n", before=_read_value(ns))
+    result = f"return consumed ? FF_OK() : FF_FIX_PARSE_ERR(DECODE_FAILED, field_id::{cls.groups[0].name});"
+    cases = _group_cases(cls, "consumed = true;\n", before=_read_value(ns))
     loop = (READ_TAG + _stop("stop_on_repetition && consumed && tag == stop_tag")
-            + _switch(cases, "\n    p = tag_start;\n    return consumed;"))
-    return _decode_functions(cls, loop, "return consumed;\n")
+            + _switch(cases, f"\n    p = tag_start;\n    {result}"))
+    return _decode_functions(cls, loop, f"{result}\n")
 
 
 def _decode_message(cls: CppClass, ns: str) -> str:
     is_message = cls.kind == Kind.MESSAGE
 
     def error(code: str, tag: str) -> str:
-        return f"return FF_FIX_PARSE_ERR({code}, {tag});" if is_message else "return false;"
+        return f"return FF_FIX_PARSE_ERR({code}, {tag});"
 
     def member_case(name: str, tags: list[str]) -> str:
-        return (f"{_case_labels(tags)}    p = tag_start;\n    if (!m_{name}.decode(p, end)) {{\n"
-                f"        {error('DECODE_FAILED', f'field_id::{tags[0]}')}\n    }}\n    continue;\n")
+        return (f"{_case_labels(tags)}    p = tag_start;\n"
+                f"    if (const FFStatus rc = m_{name}.decode(p, end); !rc.ok()) {{\n        return rc;\n    }}\n"
+                "    continue;\n")
 
     loop = f"""const char *tag_start = p;
 int32_t tag = 0;
@@ -252,26 +266,35 @@ if (p < end) {{
     if is_message:
         loop += f"else {{\n    {error('MISSING_SOH', 'tag')}\n}}\n\n"
     if cls.groups:
-        loop += _switch(_group_cases(cls, lambda name: error("DECODE_FAILED", f"field_id::{name}"))) + "\n"
+        loop += _switch(_group_cases(cls)) + "\n"
 
-    not_mine = "return true;\n"
+    not_mine = "return FF_OK();\n"
     if is_message:
         mine = PART_FIELDS.union(cls.scope.tag_names())
         unexpected = "".join(f"case field_id::{name}: {error('UNEXPECTED_FIELD', 'tag')}\n"
                              for name in cls.numbers if name not in mine)
         not_mine = _switch(unexpected, f" {error('UNKNOWN_FIELD_ID', 'tag')}")
-    loop += f"if (!setField(tag, valueBegin, valueEnd)) {{\n    p = tag_start;\n{indent(not_mine)}}}\n"
+    loop += _set_or_leave(f"p = tag_start;\n{not_mine}")
 
-    signature, start, result = (
-        ("FFStatus {}::setString", "reset();\n\n", "return FF_OK();\n") if is_message
-        else ("bool {}::decode", "", "return true;\n"))
-    return _function(f"{signature.format(cls.name)}(const char *&p, const char *end) noexcept",
-                     f"{start}while (p < end) {{\n{indent(loop)}}}\n\n{result}")
+    name, start = ("setString", "reset();\n\n") if is_message else ("decode", "")
+    return _function(f"FFStatus {cls.name}::{name}(const char *&p, const char *end) noexcept",
+                     f"{start}while (p < end) {{\n{indent(loop)}}}\n\nreturn FF_OK();\n")
 
 
 # ------------------------------------------------------------
 # encode
 # ------------------------------------------------------------
+
+def _encode_part(cls: CppClass, call: str) -> str:
+    """Encodes a component or an entry of a group. A failure goes up with the tag of the field."""
+    failure = _encode_failure(cls, "part.invalidTag")
+    return f"if (const auto part = {call}; part.end != nullptr) {{ p = part.end; }}\nelse {{ {failure} }}\n"
+
+
+def _encode_failure(cls: CppClass, tag: str) -> str:
+    return (f"return FF_FIX_VALIDATION_ERR(INVALID_FIELD_VALUE, {tag});" if cls.kind == Kind.MESSAGE
+            else f"return {{nullptr, {tag}}};")
+
 
 def _encode_items(cls: CppClass, ns: str) -> str:
     out = ""
@@ -279,26 +302,20 @@ def _encode_items(cls: CppClass, ns: str) -> str:
         write_tag = f"WRITE_TAG{len(str(cls.numbers[name])) + 1}({ns}::tag_const::{name});" if kind != "component" else ""
         if kind == "field":
             if cls.kind != Kind.PART or name not in FRAME_FIELDS:
-                value = _encode_value(cls.fields[name], ns)
+                value = _encode_value(cls, cls.fields[name], ns)
                 out += f"if (has{name}()) {{ {write_tag} {value} *p++ = {ns}::serialize::SOH; }}\n"
         elif kind == "component":
-            encode = f"m_{name}.encode(p, includeMilliseconds)"
-            if cls.kind == Kind.MESSAGE:
-                out += (f"if ((p = {encode}) == nullptr) {{\n"
-                        "    return FF_FIX_VALIDATION_ERR(COMPONENT_VALIDATION_FAILED, 0);\n}\n")
-            else:
-                out += f"if ((p = {encode}) == nullptr) {{ return nullptr; }}\n" if cls.in_components else f"p = {encode};\n"
+            out += _encode_part(cls, f"m_{name}.encode(p, includeMilliseconds)")
         else:
-            encode = "p = entry.encode(p, includeMilliseconds)"
-            encode = f"if (({encode}) == nullptr) {{ return nullptr; }}" if cls.in_components else f"{encode};"
+            entry = indent(_encode_part(cls, "entry.encode(p, includeMilliseconds)"), 2)
             out += (f"if (!m_{name}Group.empty()) {{\n    {write_tag}\n"
                     f"    p += falconfix::itoa(static_cast<int64_t>(m_{name}Group.size()), p);\n"
                     f"    *p++ = {ns}::serialize::SOH;\n"
-                    f"    for (const auto &entry : m_{name}Group) {{\n        {encode}\n    }}\n}}\n")
+                    f"    for (const auto &entry : m_{name}Group) {{\n{entry}    }}\n}}\n")
     return out
 
 
-def _encode_value(entry: CppField, ns: str) -> str:
+def _encode_value(cls: CppClass, entry: CppField, ns: str) -> str:
     member = f"m_{entry.name}"
     category = classify_fix_type(entry.fix_type)
     if category == "string":
@@ -313,13 +330,16 @@ def _encode_value(entry: CppField, ns: str) -> str:
         return f"{ns}::serialize::write_utctimeonly(p, {member}, includeMilliseconds);"
     if entry.fix_type in TEMPORAL_TIMESTAMP_TYPES:
         return f"p += {ns}::datetime::format_UTCTimestamp({member}, p, includeMilliseconds);"
-    return f"p += falconfix::{'dtoa' if category == 'float' else 'itoa'}({member}, p);"
+    if entry.fix_type in PRIMITIVE_FLOAT:
+        return (f"const std::size_t size = falconfix::write_double({member}, p); "
+                f"if (size == 0) {{ {_encode_failure(cls, f'field_id::{entry.name}')} }} p += size;")
+    return f"p += falconfix::itoa({member}, p);"
 
 
 def _encode(cls: CppClass, ns: str) -> str:
     gap = "\n" if cls.kind == Kind.MESSAGE_GROUP else ""
-    return _function(f"char *{cls.qualified_name}::encode(char *p, bool includeMilliseconds) const noexcept",
-                     f"{_encode_items(cls, ns)}{gap}return p;\n")
+    return _function(f"falconfix::EncodeResult {cls.qualified_name}::encode(char *p, bool includeMilliseconds) const noexcept",
+                     f"{_encode_items(cls, ns)}{gap}return {{p, 0}};\n")
 
 
 def _to_string(cls: CppClass, ns: str, begin_string: str) -> str:
@@ -338,15 +358,9 @@ if (!out.reserve_noexcept(compute_buffer_size())) [[unlikely]] {{
 char *p = out.data();
 std::memcpy(p, HDR.data(), HDR.size());
 p += HDR.size();
-if ((p = m_Header.encode(p, includeMilliseconds)) == nullptr) {{
-    return FF_FIX_VALIDATION_ERR(COMPONENT_VALIDATION_FAILED, field_id::BeginString);
-}}
-
+{_encode_part(cls, "m_Header.encode(p, includeMilliseconds)")}
 {_encode_items(cls, ns)}
-if ((p = m_Trailer.encode(p, includeMilliseconds)) == nullptr) {{
-    return FF_FIX_VALIDATION_ERR(COMPONENT_VALIDATION_FAILED, field_id::SignatureLength);
-}}
-
+{_encode_part(cls, "m_Trailer.encode(p, includeMilliseconds)")}
 const std::size_t msg_len_no_checksum = static_cast<std::size_t>(p - out.data());
 const std::size_t body_len = msg_len_no_checksum - HDR_CALC_OFFSET;
 
@@ -379,30 +393,35 @@ return FF_OK();
 # ------------------------------------------------------------
 
 def _set_field(cls: CppClass, ns: str) -> str:
+    unknown = "return FF_FIX_PARSE_ERR(UNKNOWN_FIELD_ID, tag);"
     if cls.kind == Kind.GROUPS_COMPONENT:
-        return _function(f"bool {cls.qualified_name}::setField(int32_t, const char *, const char *) noexcept",
-                         "return false;\n")
-    cases = "".join(f"case field_id::{entry.name}: set{entry.name}({_decode_value(entry, ns)}); return true;\n"
-                    for entry in cls.fields.values())
-    return _function(f"bool {cls.qualified_name}::setField(int32_t tag, const char *begin, const char *end) noexcept",
+        return _function(f"FFStatus {cls.qualified_name}::setField(int32_t tag, const char *, const char *) noexcept",
+                         f"{unknown}\n")
+    cases = "".join(_set_field_case(entry) for entry in cls.fields.values())
+    return _function(f"FFStatus {cls.qualified_name}::setField(int32_t tag, const char *begin, const char *end) noexcept",
                      "const std::size_t len = static_cast<std::size_t>(end - begin);\n\n"
-                     f"switch (tag) {{\n{cases}default: return false;\n}}\n")
+                     f"switch (tag) {{\n{cases}default: {unknown}\n}}\n"
+                     "return FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, tag);\n")
 
 
-def _decode_value(entry: CppField, ns: str) -> str:
-    category = classify_fix_type(entry.fix_type)
-    if category == "string":
-        return "{begin, len}"
+def _set_field_case(entry: CppField) -> str:
+    """Sets a field and returns, or leaves the switch when the text is not a value of its type."""
+    case = f"case field_id::{entry.name}: "
+    if classify_fix_type(entry.fix_type) == "string":
+        return f"{case}set{entry.name}({{begin, len}}); return FF_OK();\n"
+    return (f"{case}if (types::{entry.cpp_type} v{{}}; falconfix::{_parse_function(entry)}(begin, end, v)) "
+            f"{{ set{entry.name}(v); return FF_OK(); }} break;\n")
+
+
+def _parse_function(entry: CppField) -> str:
     if entry.fix_type == "BOOLEAN":
-        return f"{ns}::parser::parse_bool(begin, end)"
+        return "parse_bool"
     if entry.fix_type == "CHAR":
-        return f"{ns}::parser::parse_char(begin, end)"
+        return "parse_char"
     if entry.fix_type in TEMPORAL_DATE_TYPES:
-        return f"{ns}::parser::parse_date32(begin, end)"
+        return "parse_date"
     if entry.fix_type in TEMPORAL_TIME_TYPES:
-        return f"{ns}::parser::parse_timeonly32(begin, end)"
+        return "parse_time"
     if entry.fix_type in TEMPORAL_TIMESTAMP_TYPES:
-        return f"{ns}::parser::parse_timestamp64(begin, end)"
-    if category == "float":
-        return f"{ns}::parser::parse_double(begin, end)"
-    return "falconfix::atoi(begin, end)"
+        return "parse_timestamp"
+    return "parse_double" if entry.fix_type in PRIMITIVE_FLOAT else "parse_int64"

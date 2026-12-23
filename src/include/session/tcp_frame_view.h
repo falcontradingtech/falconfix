@@ -23,7 +23,7 @@ struct TCPFrameView {
     std::string_view senderCompID{};
     std::string_view targetCompID{};
 
-    int32_t bodyLength{0};
+    int64_t bodyLength{0};
     int64_t msgSeqNum{0};
 
     int64_t sendingTime{0}; // YYYYMMDDHHMMSSmmm
@@ -138,17 +138,15 @@ inline FFStatus parseTCPFrame(const char *data,
     rc = readFrameValue(p, end, valueBegin, valueEnd, tag);
     if (!rc.ok()) [[unlikely]] return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
 
-    out.bodyLength = atoi(valueBegin, valueEnd);
-    if (out.bodyLength <= 0) [[unlikely]] {
+    if (!parse_int64(valueBegin, valueEnd, out.bodyLength) || out.bodyLength <= 0) [[unlikely]] {
         return FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, session_tags::BodyLength);
     }
 
     out.bodyBegin = p;
-    out.bodyEnd = p + out.bodyLength;
-
-    if (out.bodyEnd > end) [[unlikely]] {
+    if (out.bodyLength > end - p) [[unlikely]] {
         return FF_SOCKET_ERR(BUFFER_UNDERFLOW);
     }
+    out.bodyEnd = p + out.bodyLength;
 
     constexpr std::string_view TRAILER_TAG = "10=";
     constexpr std::size_t TRAILER_SIZE = 7; // 10=ddd<SOH>
@@ -200,13 +198,16 @@ inline FFStatus parseTCPFrame(const char *data,
             break;
 
         case session_tags::MsgSeqNum:
-            out.msgSeqNum = atoi(valueBegin, valueEnd);
+            if (!parse_int64(valueBegin, valueEnd, out.msgSeqNum) || out.msgSeqNum <= 0) [[unlikely]] {
+                out.msgSeqNum = 0;
+                return FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, session_tags::MsgSeqNum);
+            }
             break;
 
         case session_tags::SendingTime:
             out.sendingTime = parseUtcTimestamp(valueBegin, valueEnd);
             if (out.sendingTime == 0) [[unlikely]] {
-                return FF_FIX_PARSE_ERR(DECODE_FAILED, session_tags::SendingTime);
+                return FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, session_tags::SendingTime);
             }
             break;
 

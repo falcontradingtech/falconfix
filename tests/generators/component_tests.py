@@ -279,166 +279,6 @@ def _generate_serializer_tests_content(fix_version: str) -> str:
 	return content
 
 
-def _generate_parser_tests_content(fix_version: str) -> str:
-	"""
-	Render a unit test file covering 100% of falconfix/utils/parser.h for the
-	given FIX version's namespace: parse_int64/int32/double/bool/char,
-	parse_date32, parse_timeonly32 (incl. milliseconds paths) and
-	parse_timestamp64, exercising both valid and invalid/edge inputs.
-	"""
-	include_root = normalize_version_string(fix_version)
-	ns = namespace_from_version(fix_version)
-	version_prefix = fix_version.replace(".", "_")  # e.g. "FIX4.4" -> "FIX4_4"
-	suite = f"{version_prefix}_ParserTests"
-
-	lines = [
-		"// SPDX-License-Identifier: MIT",
-		"// Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo",
-		"#include <gtest/gtest.h>",
-		"",
-		"#include <cstdint>",
-		"#include <string>",
-		"#include <string_view>",
-		"#include <utility>",
-		"",
-		f"#include <{include_root}/utils/parser.h>",
-		"",
-		"namespace {",
-		"",
-		f"using namespace {ns}::parser;",
-		"",
-		"std::pair<const char*, const char*> range(std::string_view s) {",
-		"\treturn {s.data(), s.data() + s.size()};",
-		"}",
-		"",
-		f"class {suite} : public ::testing::Test {{}};",
-		"",
-		f"TEST_F({suite}, ParseInt64_Valid) {{",
-		'\tauto [b, e] = range("1234567890123");',
-		"\tEXPECT_EQ(parse_int64(b, e), 1234567890123LL);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseInt64_Negative) {{",
-		'\tauto [b, e] = range("-42");',
-		"\tEXPECT_EQ(parse_int64(b, e), -42LL);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseInt64_InvalidReturnsZero) {{",
-		'\tauto [b, e] = range("abc");',
-		"\tEXPECT_EQ(parse_int64(b, e), 0LL);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseInt32_Valid) {{",
-		'\tauto [b, e] = range("65535");',
-		"\tEXPECT_EQ(parse_int32(b, e), 65535);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseInt32_InvalidReturnsZero) {{",
-		'\tauto [b, e] = range("x");',
-		"\tEXPECT_EQ(parse_int32(b, e), 0);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseDouble_Valid) {{",
-		'\tauto [b, e] = range("3.14159");',
-		"\tEXPECT_DOUBLE_EQ(parse_double(b, e), 3.14159);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseDouble_InvalidReturnsZero) {{",
-		'\tauto [b, e] = range("notanumber");',
-		"\tEXPECT_DOUBLE_EQ(parse_double(b, e), 0.0);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseBool_True) {{",
-		'\tauto [b, e] = range("Y");',
-		"\tEXPECT_TRUE(parse_bool(b, e));",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseBool_False) {{",
-		'\tauto [b, e] = range("N");',
-		"\tEXPECT_FALSE(parse_bool(b, e));",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseBool_EmptyReturnsFalse) {{",
-		'\tconst char* p = "";',
-		"\tEXPECT_FALSE(parse_bool(p, p));",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseChar_Valid) {{",
-		'\tauto [b, e] = range("A");',
-		"\tEXPECT_EQ(parse_char(b, e), 'A');",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseChar_EmptyReturnsNul) {{",
-		'\tconst char* p = "";',
-		"\tEXPECT_EQ(parse_char(p, p), '\\0');",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseDate32_Valid) {{",
-		'\tauto [b, e] = range("20260101");',
-		"\tEXPECT_EQ(parse_date32(b, e), 20260101);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseDate32_TooShortReturnsZero) {{",
-		'\tauto [b, e] = range("2026");',
-		"\tEXPECT_EQ(parse_date32(b, e), 0);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseDate32_NonDigitReturnsZero) {{",
-		'\tauto [b, e] = range("2026X101");',
-		"\tEXPECT_EQ(parse_date32(b, e), 0);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseTimeOnly32_NoMillis) {{",
-		'\tauto [b, e] = range("12:34:56");',
-		"\tEXPECT_EQ(parse_timeonly32(b, e), 12 * 10000000 + 34 * 100000 + 56 * 1000);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseTimeOnly32_WithMillis) {{",
-		'\tauto [b, e] = range("12:34:56.789");',
-		"\tEXPECT_EQ(parse_timeonly32(b, e), 12 * 10000000 + 34 * 100000 + 56 * 1000 + 789);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseTimeOnly32_PartialMillis) {{",
-		'\tauto [b, e] = range("00:00:00.5");',
-		"\tEXPECT_EQ(parse_timeonly32(b, e), 500);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseTimeOnly32_MillisStopsOnNonDigit) {{",
-		'\tauto [b, e] = range("00:00:00.5x");',
-		"\tEXPECT_EQ(parse_timeonly32(b, e), 500);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseTimeOnly32_TooShortReturnsZero) {{",
-		'\tauto [b, e] = range("12:34");',
-		"\tEXPECT_EQ(parse_timeonly32(b, e), 0);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseTimeOnly32_BadSeparatorReturnsZero) {{",
-		'\tauto [b, e] = range("12-34-56");',
-		"\tEXPECT_EQ(parse_timeonly32(b, e), 0);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseTimeOnly32_NonDigitReturnsZero) {{",
-		'\tauto [b, e] = range("a2:34:56");',
-		"\tEXPECT_EQ(parse_timeonly32(b, e), 0);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseTimestamp64_Valid) {{",
-		'\tauto [b, e] = range("20260101-12:34:56.789");',
-		"\tEXPECT_EQ(parse_timestamp64(b, e), 20260101123456789LL);",
-		"}",
-		"",
-		f"TEST_F({suite}, ParseTimestamp64_InvalidReturnsZero) {{",
-		'\tauto [b, e] = range("bad");',
-		"\tEXPECT_EQ(parse_timestamp64(b, e), 0LL);",
-		"}",
-		"",
-		"} // namespace",
-		"",
-	]
-	return "\n".join(lines)
-
-
 def _generate_datetime_tests_content(fix_version: str) -> str:
 	"""
 	Render a unit test file covering falconfix/utils/datetime.h for the given
@@ -993,8 +833,19 @@ def _populate_value_literal_and_setup(param_type: str) -> tuple[str, str]:
 	# encoded group to decode back. A plain integer literal converts implicitly
 	# to the underlying alias; the setter parameter is passed by value.
 	if '<' not in param_type and param_type.startswith('types::'):
-		return "const int64_t test_value = 12345;", "test_value"
+		return f"const int64_t test_value = {_number_text(param_type)};", "test_value"
 	return "", ""
+
+
+def _number_text(param_type: str) -> str:
+	"""A valid value for a type held as an integer: the decode refuses a date or a time that does not exist."""
+	if param_type.endswith('UTCTIMESTAMP'):
+		return "20260102030405678"
+	if param_type.endswith(('UTCDATEONLY', 'LOCALMKTDATE')):
+		return "20260102"
+	if param_type.endswith('TIMEONLY'):
+		return "30405678"
+	return "12345"
 
 
 def _inline_value_expr(param_type: str) -> str:
@@ -1022,12 +873,10 @@ def _inline_value_expr(param_type: str) -> str:
 		return "123.456"
 	if 'BOOLEAN' in param_type:
 		return "true"
-	if param_type.endswith('UTCTIMESTAMP'):
-		return "20260102030405678"
 	# Remaining numeric / temporal aliases (INT/LONG/SEQNUM/LENGTH/NUMINGROUP/
-	# DAYOFMONTH/LOCALMKTDATE/UTCDATEONLY/UTCTIMEONLY/TZTIMEONLY).
+	# DAYOFMONTH/UTCTIMESTAMP/LOCALMKTDATE/UTCDATEONLY/UTCTIMEONLY/TZTIMEONLY).
 	if '<' not in param_type and param_type.startswith('types::'):
-		return "12345"
+		return _number_text(param_type)
 	return ""
 
 
@@ -1208,7 +1057,7 @@ def _generate_encode_decode_tests(component: dict) -> str:
 			f"    component.set{chosen_setter['name']}({chosen_value});",
 			"    ",
 			"    char *p = buffer;",
-			"    p = component.encode(p, true);",
+			"    p = component.encode(p, true).end;",
 			"    std::size_t encoded_size = p - buffer;",
 			"    ",
 			"    // Verify encode succeeded",
@@ -1218,8 +1067,7 @@ def _generate_encode_decode_tests(component: dict) -> str:
 			"    // Decode back",
 			f"    {cpp_type} decoded;",
 			"    const char *q = buffer;",
-			"    bool decode_result = decoded.decode(q, p);",
-			"    EXPECT_TRUE(decode_result);",
+			"    EXPECT_TRUE(decoded.decode(q, p));",
 			f"    EXPECT_EQ(decoded.get{chosen_setter['name']}(), component.get{chosen_setter['name']}());",
 			"    EXPECT_EQ(decoded.hasAnySet(), component.hasAnySet());",
 			"}",
@@ -1239,7 +1087,7 @@ def _generate_encode_decode_tests(component: dict) -> str:
 				"    EXPECT_TRUE(component.hasAnySet());",
 				"    ",
 				"    char *p = buffer;",
-				"    p = component.encode(p, true);",
+				"    p = component.encode(p, true).end;",
 				"    ASSERT_NE(p, nullptr);",
 				"    std::size_t encoded_size = static_cast<std::size_t>(p - buffer);",
 				"    ",
@@ -1261,7 +1109,7 @@ def _generate_encode_decode_tests(component: dict) -> str:
 				"    // bytes, and some decode() implementations return false when no",
 				"    // bytes were consumed, so we only assert the two views agree.",
 				"    char *p = buffer;",
-				"    p = component.encode(p, true);",
+				"    p = component.encode(p, true).end;",
 				"    std::size_t encoded_size = p - buffer;",
 				"    ",
 				"    EXPECT_LE(encoded_size, component.compute_buffer_size());",
@@ -1302,7 +1150,7 @@ def _generate_encode_decode_tests(component: dict) -> str:
 				"    // CheckRequiredWhenEmpty test.",
 				"    (void)component.checkRequired();",
 				"    ",
-				"    char *p = component.encode(buffer, true);",
+				"    char *p = component.encode(buffer, true).end;",
 				"    ASSERT_NE(p, nullptr);",
 				"    EXPECT_GT(static_cast<std::size_t>(p - buffer), 0u);",
 				"    ",
@@ -1354,7 +1202,7 @@ def _generate_encode_decode_tests(component: dict) -> str:
 			"    ",
 			"    EXPECT_TRUE(component.hasAnySet());",
 			"    ",
-			"    char *p = component.encode(buffer, true);",
+			"    char *p = component.encode(buffer, true).end;",
 			"    ASSERT_NE(p, nullptr);",
 			"    const std::size_t encoded_size = static_cast<std::size_t>(p - buffer);",
 			"    EXPECT_GT(encoded_size, 0u);",
@@ -1367,7 +1215,7 @@ def _generate_encode_decode_tests(component: dict) -> str:
 			"    // Re-encode the decoded view and compare the two byte streams to",
 			"    // confirm every populated field survived the roundtrip.",
 			f"    char buffer2[{big}];",
-			"    char *p2 = decoded.encode(buffer2, true);",
+			"    char *p2 = decoded.encode(buffer2, true).end;",
 			"    ASSERT_NE(p2, nullptr);",
 			"    const std::size_t encoded_size2 = static_cast<std::size_t>(p2 - buffer2);",
 			"    ASSERT_EQ(encoded_size, encoded_size2);",
@@ -1394,7 +1242,7 @@ def _generate_encode_decode_tests(component: dict) -> str:
 			lines.extend(all_lines)
 			lines.extend([
 				"    ",
-				"    char *p = component.encode(buffer, true);",
+				"    char *p = component.encode(buffer, true).end;",
 				"    ASSERT_NE(p, nullptr);",
 				"    const std::size_t one = static_cast<std::size_t>(p - buffer);",
 				"    ASSERT_GT(one, 0u);",
@@ -1431,7 +1279,7 @@ def _generate_encode_decode_tests(component: dict) -> str:
 			lines.extend(all_lines)
 			lines.extend([
 				"    ",
-				"    char *p = component.encode(buffer, true);",
+				"    char *p = component.encode(buffer, true).end;",
 				"    ASSERT_NE(p, nullptr);",
 				"    const std::size_t one = static_cast<std::size_t>(p - buffer);",
 				"    ASSERT_GT(one, 0u);",
@@ -1586,7 +1434,6 @@ def generate(engine_dir: Path, version_dir: Path, fix_version: str) -> None:
 	utils_dir = version_dir / "utils"
 	utils_dir.mkdir(parents=True, exist_ok=True)
 	(utils_dir / "serializer_tests.cpp").write_text(_generate_serializer_tests_content(fix_version), encoding="utf-8")
-	(utils_dir / "parser_tests.cpp").write_text(_generate_parser_tests_content(fix_version), encoding="utf-8")
 	(utils_dir / "datetime_tests.cpp").write_text(_generate_datetime_tests_content(fix_version), encoding="utf-8")
 
 	ensure_engine_version_cmakelists(version_dir, fix_version)

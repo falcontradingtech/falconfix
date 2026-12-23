@@ -476,7 +476,7 @@ TEST(FIXSessionTests, IncorrectDataFormatTriggersSessionReject) {
 
     EXPECT_FALSE(rc.ok());
     EXPECT_EQ(rc.domain, falconfix::errors::Domain::fix_parse);
-    EXPECT_EQ(rc.code, falconfix::errors::code::fix::parse::DECODE_FAILED);
+    EXPECT_EQ(rc.code, falconfix::errors::code::fix::parse::INVALID_FIELD_VALUE);
     EXPECT_EQ(rc.tag, fix44::field_id::SendingTime);
 
     ASSERT_EQ(connection.writes.size(), 2U);
@@ -493,5 +493,5 @@ TEST(FIXSessionTests, IncorrectDataFormatTriggersSessionReject) {
         reject.getSessionRejectReason(),
         static_cast<int64_t>(falconfix::RejectReason::IncorrectDataFormat)
     );
-    EXPECT_NE(reject.getText().view().find("code=-4008"), std::string_view::npos);
+    EXPECT_NE(reject.getText().view().find("code=-4001"), std::string_view::npos);
 }

@@ -19,8 +19,9 @@ def _ns(version: str) -> str:
 
 
 _REQUIRED_RE = re.compile(r"static constexpr uint64_t REQUIRED\s*=\s*([^;]+);")
-_GROUP_RE = re.compile(r"m_(\w+)Group\.back\(\)\.decode\(p, end\)\) \{ return FF_FIX_PARSE_ERR\(DECODE_FAILED, field_id::(\w+)\)")
-_COMPONENT_RE = re.compile(r"if \(!m_\w+\.decode\(p, end\)\) \{\s*return FF_FIX_PARSE_ERR\(DECODE_FAILED, field_id::(\w+)\)")
+_GROUP_RE = re.compile(r"m_((\w+))Group\.back\(\)\.decode\(p, end\); !rc\.ok\(\)")
+_COMPONENT_RE = re.compile(r"case field_id::(\w+):\s*(?:case field_id::\w+:\s*)*p = tag_start;\s*"
+						   r"if \(const FFStatus rc = m_\w+\.decode\(p, end\);")
 
 
 def _group_delims(cpp: str, message: str) -> list[tuple[str, str]]:
@@ -45,16 +46,16 @@ def _group_structs(cpp: str, message: str) -> list:
 	"""(struct, counter, delimiter, nested component first tags) for top-level groups."""
 	result = []
 	for struct, counter in _GROUP_RE.findall(cpp):
-		body = re.search(rf"bool {message}::{struct}::decode\(.*?\n\}}", cpp, re.S)
+		body = re.search(rf"FFStatus {message}::{struct}::decode\(.*?\n\}}", cpp, re.S)
 		if not body:
 			continue
 		delim = re.search(r"consumed && tag == field_id::(\w+)", body.group(0))
 		if not delim:
 			continue
-		nested = re.findall(r"case field_id::(\w+):\s*p = tag_start;\s*if \(!m_\w+\.decode\(p, end, field_id::", body.group(0))
+		nested = re.findall(r"case field_id::(\w+):\s*p = tag_start;\s*if \(const FFStatus rc = m_\w+\.decode\(p, end, field_id::", body.group(0))
 		ngroups = []
-		for nc in re.findall(r"case field_id::(\w+): \{\s*const int64_t count", body.group(0)):
-			nd = re.search(rf"bool {message}::{struct}::{nc}::decode\(.*?consumed && tag == field_id::(\w+)", cpp, re.S)
+		for nc in re.findall(r"case field_id::(\w+): \{\s*int64_t count", body.group(0)):
+			nd = re.search(rf"FFStatus {message}::{struct}::{nc}::decode\(.*?consumed && tag == field_id::(\w+)", cpp, re.S)
 			if nd:
 				ngroups.append((nc, nd.group(1)))
 		if all(r[0] != struct for r in result):

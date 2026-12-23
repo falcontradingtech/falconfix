@@ -4,9 +4,13 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
+#include <initializer_list>
+#include <random>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <utils/string_utils.h>
 
@@ -66,23 +70,27 @@ TEST(StringUtilsUtoaTests, ConvertsUnsignedValues) {
 	EXPECT_EQ(utoStr(1000000000ULL), "1000000000");
 }
 
-TEST(StringUtilsAtoiTests, ParsesPositiveAndNegative) {
-	auto parse = [](const char *s) {
-		return atoi(s, s + std::strlen(s));
+TEST(StringUtilsParseInt64Tests, ReadsTheWholeText) {
+	const auto parse = [](std::string_view text, int64_t &out) {
+		return parse_int64(text.data(), text.data() + text.size(), out);
 	};
-	EXPECT_EQ(parse("0"), 0);
-	EXPECT_EQ(parse("7"), 7);
-	EXPECT_EQ(parse("12345"), 12345);
-	EXPECT_EQ(parse("-42"), -42);
-	EXPECT_EQ(parse("9223372036854775807"), 9223372036854775807LL);
-}
 
-TEST(StringUtilsAtoiTests, RejectsEmptyAndOverlongInput) {
-	const char *empty = "";
-	EXPECT_EQ(atoi(empty, empty), 0);
+	int64_t value = 0;
+	for (const auto &[text, expected] : std::initializer_list<std::pair<std::string_view, int64_t>>{
+			 {"0", 0}, {"7", 7}, {"12345", 12345}, {"-42", -42}, {"00023", 23},
+			 {"999999999999999999", 999999999999999999}, {"-999999999999999999", -999999999999999999},
+			 {"9223372036854775807", INT64_MAX}, {"-9223372036854775808", INT64_MIN},
+			 {"0000000000000000000000012", 12}}) {
+		EXPECT_TRUE(parse(text, value)) << text;
+		EXPECT_EQ(value, expected) << text;
+	}
 
-	const char *tooLong = "123456789012345678901"; // 21 digits > 19
-	EXPECT_EQ(atoi(tooLong, tooLong + std::strlen(tooLong)), 0);
+	value = 7;
+	for (const std::string_view text : {"", "-", "abc", "1a", "a1", "1.0", "+1", " 1", "1 ", "--1", "1-",
+										"9223372036854775808", "123456789012345678901", "12345678901234567x9"}) {
+		EXPECT_FALSE(parse(text, value)) << text;
+	}
+	EXPECT_EQ(value, 7);
 }
 
 TEST(StringUtilsIsDigitTests, DetectsDigits) {
@@ -90,6 +98,8 @@ TEST(StringUtilsIsDigitTests, DetectsDigits) {
 	EXPECT_TRUE(is_digit('5'));
 	EXPECT_TRUE(is_digit('9'));
 	EXPECT_FALSE(is_digit('a'));
+	EXPECT_FALSE(is_digit('.'));
+	EXPECT_FALSE(is_digit(' '));
 	EXPECT_FALSE(is_digit(':')); // ':' == '9' + 1, just above the digit range
 }
 
@@ -109,51 +119,113 @@ TEST(StringUtilsParseUint32Tests, ValidAndInvalidInputs) {
 	EXPECT_FALSE(parse_uint32(mixed, mixed + 4, out)); // trailing non-digits
 }
 
-TEST(StringUtilsDtoaTests, HandlesNan) {
-	char buf[32];
-	const double nan = std::nan("");
-	std::size_t n = dtoa(nan, buf);
-	EXPECT_EQ(std::string(buf, n), "nan");
+namespace {
+
+// The text of a number, or "none" when it has none.
+std::string text(double value) {
+	char buf[MAX_DOUBLE_SIZE + 1];
+	std::memset(buf, '#', sizeof(buf));
+	const std::size_t size = write_double(value, buf);
+	EXPECT_LE(size, MAX_DOUBLE_SIZE);
+	return size == 0 ? "none" : std::string(buf, size);
 }
 
-TEST(StringUtilsDtoaTests, HandlesZero) {
-	char buf[32];
-	std::size_t n = dtoa(0.0, buf);
-	EXPECT_EQ(std::string(buf, n), "0");
+bool parseDouble(std::string_view number, double &out) {
+	return parse_double(number.data(), number.data() + number.size(), out);
 }
 
-TEST(StringUtilsDtoaTests, HandlesTypicalValues) {
-	char buf[32];
-	std::size_t n = dtoa(3.14, buf, 2);
-	const std::string s(buf, n);
-	EXPECT_FALSE(s.empty());
-	EXPECT_NE(s.find("3"), std::string::npos);
+} // namespace
+
+TEST(StringUtilsWriteDoubleTests, KeepsEveryDecimal) {
+	EXPECT_EQ(text(19.99), "19.99"); // the nearest double is 19.989999...
+	EXPECT_EQ(text(10.1235), "10.1235");
+	EXPECT_EQ(text(1.23456), "1.23456");
+	EXPECT_EQ(text(-0.00012345), "-0.00012345");
+	EXPECT_EQ(text(0.123456789012), "0.123456789012");
+	EXPECT_EQ(text(38.42), "38.42");
+	EXPECT_EQ(text(0.1), "0.1");
+	EXPECT_EQ(text(0.05), "0.05");
+	EXPECT_EQ(text(100.5), "100.5");
+	EXPECT_EQ(text(123456789.25), "123456789.25");
+	EXPECT_EQ(text(99999999999.9999), "99999999999.9999");
+	EXPECT_EQ(text(0.00000001), "0.00000001");
+	EXPECT_EQ(text(0.00000000012), "0.00000000012");
 }
 
-TEST(StringUtilsTests, ParseDoubleReadsDecimals) {
-    const auto parse = [](std::string_view text, double &out) {
-        return parse_double(text.data(), text.data() + text.size(), out);
-    };
+TEST(StringUtilsWriteDoubleTests, WritesWholeNumbers) {
+	EXPECT_EQ(text(0.0), "0");
+	EXPECT_EQ(text(-0.0), "0");
+	EXPECT_EQ(text(100.0), "100");
+	EXPECT_EQ(text(-7.0), "-7");
+	EXPECT_EQ(text(9007199254740991.0), "9007199254740991");
+	EXPECT_EQ(text(9007199254740992.0), "9007199254740992");
+	EXPECT_EQ(text(1e18), "1000000000000000000");
+	EXPECT_EQ(text(-9223372036854774784.0), "-9223372036854774784");
+	EXPECT_EQ(text(4503599627370495.5), "4503599627370495.5");
+}
 
-    double value = 0.0;
-    EXPECT_TRUE(parse("10.29", value));
-    EXPECT_EQ(value, 10.29);
-    EXPECT_TRUE(parse("-0.00012345", value));
-    EXPECT_EQ(value, -0.00012345);
-    EXPECT_TRUE(parse(".5", value));
-    EXPECT_EQ(value, 0.5);
-    EXPECT_TRUE(parse("1e3", value));
-    EXPECT_EQ(value, 1000.0);
-    EXPECT_TRUE(parse("1.25\x01" "38=7", value)); // stops at the end of the number
-    EXPECT_EQ(value, 1.25);
+TEST(StringUtilsWriteDoubleTests, LeavesOutTheNoiseOfTheArithmetic) {
+	EXPECT_EQ(text(0.1 + 0.2), "0.3");
+	EXPECT_EQ(text(1.1 * 1.1), "1.21");
+	EXPECT_EQ(text(0.1 * 3 * 10), "3");
+	EXPECT_EQ(text(99.99999999999999999 + 1e-13), "100");
+	EXPECT_EQ(text(1e-30), "0");
+	EXPECT_EQ(text(-1e-30), "0");
+	EXPECT_EQ(text(-0.000001234567890123456), "-0.00000123456789012346");
+	EXPECT_EQ(text(9.9999999999999999e-6), "0.00001");
+}
 
-    value = 7.0;
-    EXPECT_FALSE(parse("", value));
-    EXPECT_FALSE(parse("abc", value));
-    EXPECT_FALSE(parse("+1.5", value));
-    EXPECT_FALSE(parse(" 1.5", value));
-    EXPECT_FALSE(parse("1e999", value));
-    EXPECT_EQ(value, 7.0);
+TEST(StringUtilsWriteDoubleTests, RefusesWhatHasNoText) {
+	EXPECT_EQ(text(std::nan("")), "none");
+	EXPECT_EQ(text(HUGE_VAL), "none");
+	EXPECT_EQ(text(-HUGE_VAL), "none");
+	EXPECT_EQ(text(9223372036854775808.0), "none");
+}
+
+// Every decimal of up to 15 digits comes back as the same text and as the same double.
+TEST(StringUtilsWriteDoubleTests, DecimalsComeBackTheSame) {
+	std::mt19937_64 random(20270101);
+	for (int32_t i = 0; i < 300000; ++i) {
+		const int32_t digits = static_cast<int32_t>(random() % 15) + 1;
+		const int32_t decimals = static_cast<int32_t>(random() % 16);
+		uint64_t number = random() % static_cast<uint64_t>(POWERS_OF_10[digits]);
+		std::string expected = std::to_string(number);
+		if (decimals > 0) {
+			if (expected.size() <= static_cast<std::size_t>(decimals)) {
+				expected.insert(0, static_cast<std::size_t>(decimals) + 1 - expected.size(), '0');
+			}
+			expected.insert(expected.size() - static_cast<std::size_t>(decimals), 1, '.');
+			expected.erase(expected.find_last_not_of('0') + 1);
+			if (expected.back() == '.') {
+				expected.pop_back();
+			}
+		}
+
+		double value = 0.0;
+		ASSERT_TRUE(parseDouble(expected, value)) << expected;
+		ASSERT_EQ(value, std::strtod(expected.c_str(), nullptr)) << expected;
+		ASSERT_EQ(text(value), expected);
+	}
+}
+
+TEST(StringUtilsParseDoubleTests, ReadsTheNearestDouble) {
+	double value = 0.0;
+	for (const char *number : {"10.29", "-0.00012345", ".5", "5.", "0", "-0", "0.0", "007.50", "123456789012345678",
+							   "1234567890123456789012", "0.1234567890123456789012345", "9007199254740993",
+							   "1.50000000000000000000000", "0.0000000000000000000000001", "-99999999999999999999.99"}) {
+		EXPECT_TRUE(parseDouble(number, value)) << number;
+		EXPECT_EQ(value, std::strtod(number, nullptr)) << number;
+	}
+}
+
+TEST(StringUtilsParseDoubleTests, RefusesWhatIsNotADecimal) {
+	double value = 7.0;
+	for (const std::string_view number : {"", "-", ".", "-.", "abc", "1,5", "+1.5", " 1.5", "1.5 ", "1.2.3", "1e3",
+										  "1.5x", "x1.5", "--1", "inf", "nan", "0x10", "1.25\x01" "38=7"}) {
+		EXPECT_FALSE(parseDouble(number, value)) << number;
+	}
+	EXPECT_FALSE(parseDouble(std::string(400, '9'), value));
+	EXPECT_EQ(value, 7.0);
 }
 
 } // namespace falconfix

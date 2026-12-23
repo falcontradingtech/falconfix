@@ -517,6 +517,23 @@ TEST_P(SessionFaultTests, RequiredFieldsAreCheckedWhenAsked) {
 	}
 }
 
+// The application never gets a value that was not sent: it is refused, with the field.
+TEST_P(SessionFaultTests, AnInvalidValueIsRefused) {
+	logon();
+	app.inbound = 0;
+	EXPECT_FALSE(feed(inbound("D", 2, {{11, "A"}, {38, "1O0"}})).ok());
+	EXPECT_EQ(app.inbound, 0);
+	EXPECT_NE(connection.writes.back().find("\x01" "371=38\x01"), std::string::npos);
+	EXPECT_NE(connection.writes.back().find("\x01" "373=6\x01"), std::string::npos);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 3);
+
+	// Without a valid sequence number there is nothing to answer to: the next message brings it back.
+	const auto writesBefore = connection.writes.size();
+	EXPECT_FALSE(feed(inbound("0", 3, {{34, "3x"}})).ok());
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 3);
+}
+
 // The application has seen the message: its failure does not bring it back.
 TEST_P(SessionFaultTests, AFailureOfTheApplicationDoesNotRepeatTheMessage) {
 	logon();
