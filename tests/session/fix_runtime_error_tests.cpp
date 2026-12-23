@@ -228,6 +228,11 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 TEST(FIXRuntimeTests, AcceptorBindFailureIsReported) {
 	spdlog::drop_all();
 
+	const auto dir = std::filesystem::path(::testing::TempDir()) / "falconfix-bind-failure";
+	std::filesystem::remove_all(dir);
+	const bool loggingDisabled = falconfix::LogFactory::isLoggingDisabled();
+	falconfix::LogFactory::setLoggingDisabled(false);
+
 	falconfix::socket::BoostSocketContext socketEngine;
 	ASSERT_TRUE(socketEngine.start(2));
 
@@ -243,7 +248,8 @@ TEST(FIXRuntimeTests, AcceptorBindFailureIsReported) {
 	cfg << "SocketAcceptPort=35010\n";
 	cfg << "HeartBtInt=5\n";
 	cfg << "StoreType=memory\n";
-	cfg << "LogType=none\n\n";
+	cfg << "LogType=file\n";
+	cfg << "FileLogPath=" << dir.string() << "\n\n";
 	cfg << "[SESSION]\n";
 	cfg << "BeginString=FIX.4.4\n";
 	cfg << "SenderCompID=SERVER\n";
@@ -260,5 +266,12 @@ TEST(FIXRuntimeTests, AcceptorBindFailureIsReported) {
 	engine.stop();
 	socketEngine.stop();
 	spdlog::drop_all();
+	falconfix::LogFactory::setLoggingDisabled(loggingDisabled);
+
+	std::ifstream in(dir / "FIX-4-4-SERVER-CLIENT.engine.log");
+	const std::string log(std::istreambuf_iterator<char>(in), {});
+	EXPECT_NE(log.find("did not start: " + falconfix::errors::format_error(rc)), std::string::npos) << log;
+	in.close();
+	std::filesystem::remove_all(dir);
 }
 

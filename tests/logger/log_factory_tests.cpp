@@ -10,6 +10,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <config/fix_config.h>
 #include <logger/log_factory.h>
 #include <session/session_config.h>
 
@@ -207,6 +208,33 @@ TEST_F(LogFactorySessionLogTest, ReusesExistingLoggerForSameSession) {
 	ASSERT_NE(second, nullptr);
 	// Second call hits the getOrCreateLogger early-return (spdlog::get) path.
 	EXPECT_EQ(dynamic_cast<NullMessageLog *>(second.get()), nullptr);
+}
+
+TEST_F(LogFactorySessionLogTest, EngineLogIsNullWithoutASessionThatLogs) {
+	const auto settings = SessionSettings::fromConfig(FIXConfig::parse(
+		"[DEFAULT]\nConnectionType=acceptor\nSocketAcceptPort=5001\nLogType=none\n"
+		"[SESSION]\nBeginString=FIX.4.4\nSenderCompID=S\nTargetCompID=T\n"));
+
+	auto log = LogFactory::createEngineLog(settings);
+	EXPECT_NE(dynamic_cast<NullEngineLog *>(log.get()), nullptr);
+}
+
+TEST_F(LogFactorySessionLogTest, EngineLogUsesTheFirstSessionThatLogs) {
+	const auto dir = std::filesystem::temp_directory_path() / "falconfix-logtest-engine";
+	std::filesystem::remove_all(dir);
+	const auto settings = SessionSettings::fromConfig(FIXConfig::parse(
+		"[DEFAULT]\nConnectionType=acceptor\nSocketAcceptPort=5001\nBeginString=FIX.4.4\nSenderCompID=S\n"
+		"[SESSION]\nTargetCompID=QUIET\nLogType=none\n"
+		"[SESSION]\nTargetCompID=T\nLogType=file\nFileLogPath=" + dir.string() + "\n"));
+
+	auto log = LogFactory::createEngineLog(settings);
+	log->error("port in use");
+
+	EXPECT_NE(readFile(dir / "FIX-4-4-S-T.engine.log").find("port in use"), std::string::npos);
+
+	log.reset();
+	spdlog::drop_all();
+	std::filesystem::remove_all(dir);
 }
 
 TEST_F(LogFactorySessionLogTest, MapsAllLogLevelsToSpdlog) {

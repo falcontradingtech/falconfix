@@ -75,12 +75,8 @@ public:
             );
             if (!session) [[unlikely]] {
                 const auto rc = FF_FIX_SESSION_ERR(SESSION_CREATE_FAILED, 0);
-                LogFactory::createSessionLog(cfg)->event(
-                    cfg.sessionID.toString(),
-                    "no FIX version for BeginString=" + std::string(cfg.sessionID.beginString().view())
-                );
-                m_log->error(falconfix::errors::format_error(rc));
-                return rc;
+                m_log->error("no FIX version for BeginString=" + std::string(cfg.sessionID.beginString().view()));
+                return startFailed(cfg, rc);
             }
             m_app.onCreate(session->sessionID());
 
@@ -90,9 +86,7 @@ public:
                 cfg
             );
             if (!connection) [[unlikely]] {
-                const auto rc = FF_SOCKET_ERR(NOT_OPEN);
-                m_log->error(falconfix::errors::format_error(rc));
-                return rc;
+                return startFailed(cfg, FF_SOCKET_ERR(NOT_OPEN));
             }
 
             session->bindConnection(*connection);
@@ -103,8 +97,7 @@ public:
 
             FFStatus rc = m_connections.back()->start();
             if (!rc.ok()) [[unlikely]] {
-                m_log->error(falconfix::errors::format_error(rc));
-                return rc;
+                return startFailed(cfg, rc);
             }
         }
 
@@ -180,6 +173,13 @@ public:
         return session->doLogout(reason);
     }
 
+private:
+    FFStatus startFailed(const SessionConfig &cfg, FFStatus rc) noexcept {
+        m_log->error("session " + cfg.sessionID.toString() + " did not start: " + falconfix::errors::format_error(rc));
+        return rc;
+    }
+
+public:
 #ifdef FALCONFIX_ENABLE_TEST_API
     void dumpSessionsForTest() const {
         for (const auto &session : m_sessions) {

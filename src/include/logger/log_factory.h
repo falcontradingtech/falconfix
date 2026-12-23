@@ -13,6 +13,7 @@ namespace falconfix {
 
 class LogFactory {
   public:
+    // The engine logs where the first session that has a log does, in a file of its own (<session>.engine.log).
     static std::unique_ptr<EngineLog> createEngineLog(const SessionSettings &settings);
     static std::unique_ptr<MessageLog> createSessionLog(const SessionConfig &config);
     static void disableLogging() noexcept { m_disabled.store(true, std::memory_order_release); }

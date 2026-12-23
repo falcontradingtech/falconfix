@@ -117,6 +117,12 @@ getOrCreateLogger(const std::string &name,
     return logger;
 }
 
+static spdlog::sink_ptr fileSink(const SessionConfig::Logging &logging, const std::string &fileName) {
+    const std::filesystem::path dir = logging.file.path.empty() ? "logs" : logging.file.path;
+    std::filesystem::create_directories(dir);
+    return std::make_shared<spdlog::sinks::basic_file_sink_mt>((dir / fileName).string(), true);
+}
+
 } // namespace
 
 // SpdlogEngineLog implementations
@@ -128,7 +134,28 @@ void SpdlogEngineLog::warn(std::string_view msg) noexcept { m_logger->warn("{}",
 void SpdlogEngineLog::error(std::string_view msg) noexcept { m_logger->error("{}", msg); }
 
 std::unique_ptr<EngineLog>
-LogFactory::createEngineLog(const SessionSettings &) {
+LogFactory::createEngineLog(const SessionSettings &settings) {
+    if (isLoggingDisabled()) {
+        return std::make_unique<NullEngineLog>();
+    }
+
+    for (const auto &config : settings.sessions()) {
+        const auto &logging = config.logging;
+        if (logging.logType == LogType::None) {
+            continue;
+        }
+
+        const std::string stem = sessionStem(config.sessionID);
+        const bool fileLog = (logging.logType == LogType::File);
+        auto logger = getOrCreateLogger(
+            "falconfix-engine-" + stem,
+            fileLog ? fileSink(logging, stem + ".engine.log")
+                    : std::make_shared<spdlog::sinks::stdout_color_sink_mt>()
+        );
+        configure(*logger, fileLog ? logging.file.pattern : logging.screen.pattern, logging.level, logging.flushLevel);
+        return std::make_unique<SpdlogEngineLog>(std::move(logger));
+    }
+
     return std::make_unique<NullEngineLog>();
 }
 
@@ -149,23 +176,14 @@ LogFactory::createSessionLog(const SessionConfig &config) {
     std::shared_ptr<spdlog::logger> evtLogger;
 
     if (fileLog) {
-        const std::string dir = config.logging.file.path.empty()
-            ? "logs"
-            : config.logging.file.path;
-
-        std::filesystem::create_directories(dir);
-
-        const auto msgPath = std::filesystem::path(dir) / (stem + ".messages.log");
-        const auto evtPath = std::filesystem::path(dir) / (stem + ".event.log");
-
         msgLogger = getOrCreateLogger(
             "falconfix-msg-" + stem,
-            std::make_shared<spdlog::sinks::basic_file_sink_mt>(msgPath.string(), true)
+            fileSink(config.logging, stem + ".messages.log")
         );
 
         evtLogger = getOrCreateLogger(
             "falconfix-evt-" + stem,
-            std::make_shared<spdlog::sinks::basic_file_sink_mt>(evtPath.string(), true)
+            fileSink(config.logging, stem + ".event.log")
         );
     }
     else {
