@@ -293,7 +293,7 @@ TEST_F(SessionSettingsTests, ParsesEnableResendRequest)
     EXPECT_FALSE(connection.enableResendRequest);
 }
 
-TEST_F(SessionSettingsTests, ValidateSendingTimeDefaultsToFalse)
+TEST_F(SessionSettingsTests, ValidationsOfTheReceivedMessagesHaveTheirDefaults)
 {
     const auto ini = std::string{
         "[DEFAULT]\n"
@@ -314,6 +314,7 @@ TEST_F(SessionSettingsTests, ValidateSendingTimeDefaultsToFalse)
 
     const auto &connection = settings.sessions()[0].connection;
     EXPECT_FALSE(connection.validateSendingTime);
+    EXPECT_TRUE(connection.validateRequiredFields);
 }
 
 TEST_F(SessionSettingsTests, CanonicalSettingNamesTakePrecedenceOverLegacyAliases)

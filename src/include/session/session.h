@@ -158,6 +158,8 @@ private:
     }
     [[nodiscard]] bool isWithinSchedule(int64_t nowsecs = 0) const noexcept override;
 public:
+    [[nodiscard]] bool validatesRequiredFields() const noexcept { return m_cfg.connection.validateRequiredFields; }
+
     FFStatus handleLogonReceived(const typename Dialect::Logon &msg) noexcept;
     FFStatus handleLogoutReceived(const typename Dialect::Logout &msg) noexcept;
     FFStatus handleHeartbeatReceived(const typename Dialect::Heartbeat &msg) noexcept;

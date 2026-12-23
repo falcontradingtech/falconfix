@@ -138,6 +138,7 @@ TEST(SessionSettingsParsingTests, ParsesSslCertAndKeyFilesAndTuningOptions) {
 		"ResetOnLogon=Y\n"
 		"ResetOnLogout=Y\n"
 		"ResetOnDisconnect=Y\n"
+		"ValidateRequiredFields=N\n"
 		"ValidateSendingTime=Y\n"
 		"MaxLatencyMs=5000\n"
 		"StoreType=none\n"));
@@ -157,6 +158,7 @@ TEST(SessionSettingsParsingTests, ParsesSslCertAndKeyFilesAndTuningOptions) {
 	EXPECT_TRUE(cfg.connection.resetOnLogon);
 	EXPECT_TRUE(cfg.connection.resetOnLogout);
 	EXPECT_TRUE(cfg.connection.resetOnDisconnect);
+	EXPECT_FALSE(cfg.connection.validateRequiredFields);
 	EXPECT_TRUE(cfg.connection.validateSendingTime);
 	EXPECT_EQ(cfg.connection.maxLatencyMs, 5000);
 }

@@ -120,17 +120,8 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
             if (usingPending) {
                 m_in.clear();
             }
+            // Where the next message starts is unknown. What is lost is asked for when the next one opens a gap.
             m_log->event(m_sidText, errors::format_error(rc));
-
-            if (frame.msgSeqNum > 0) {
-                (void)sendReject(
-                    frame.msgSeqNum,
-                    rc.tag,
-                    errors::format_error(rc),
-                    toRejectReason(rc)
-                );
-            }
-
             return rc;
         }
 
@@ -167,7 +158,11 @@ FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
     m_log->incoming(m_sidText, {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)});
     m_state.lastReceivedMs = TickClock::getTickCount();
 
-    const SeqNumState seqNumState = classifySeqNum(frame.msgSeqNum, m_store->nextTargetSeqNum(), frame.possDup);
+    // A SequenceReset without GapFillFlag gets a sequence out of trouble, so it holds whatever its own number.
+    const bool resetsSequence = frame.msgType == Dialect::SequenceReset::MSGTYPE && !frame.gapFill;
+    const SeqNumState seqNumState = resetsSequence
+        ? SeqNumState::Expected
+        : classifySeqNum(frame.msgSeqNum, m_store->nextTargetSeqNum(), frame.possDup);
 
     switch (seqNumState) {
     case SeqNumState::Expected:
@@ -206,6 +201,12 @@ FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
             return refuseMessage(frame, rc);
         }
         m_log->event(m_sidText, errors::format_error(rc));
+
+        // Received all the same: asking for it again would only repeat the failure. A Logon that failed does not
+        // count, as it may not come from the peer.
+        if (frame.msgSeqNum == m_store->nextTargetSeqNum() && frame.msgType != Dialect::Logon::MSGTYPE) {
+            (void)consumeMessage(frame, true);
+        }
         return rc;
     }
 
@@ -1072,13 +1073,15 @@ FFStatus Session<Dialect>::handleSequenceResetReceived(const typename Dialect::S
     const int64_t newSeqNo = msg.getNewSeqNo();
     const int64_t expectedSeqNum = m_store->nextTargetSeqNum();
 
-    if (newSeqNo <= expectedSeqNum) [[unlikely]] {
+    const bool gapFill = msg.hasGapFillFlag() && msg.getGapFillFlag();
+
+    if (newSeqNo < expectedSeqNum || (gapFill && newSeqNo == expectedSeqNum)) [[unlikely]] {
         return FF_FIX_VALIDATION_ERR(INVALID_FIELD_VALUE, session_tags::NewSeqNo);
     }
 
     m_store->setNextTargetSeqNum(newSeqNo);
 
-    m_log->event(m_sidText, "sequence numbers advanced by gap fill");
+    m_log->event(m_sidText, "sequence numbers advanced");
 
     return FF_OK();
 }

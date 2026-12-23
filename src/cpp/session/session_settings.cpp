@@ -390,6 +390,7 @@ SessionConfig::Connection::fromParams(const Params &parameters) {
     c.sslServerName = getOr(parameters, "SSLServerName");
     c.sslVerifyPeer = getBoolOr(parameters, "SSLVerifyPeer", true);
 
+    c.validateRequiredFields = getBoolOr(parameters, "ValidateRequiredFields", true);
     c.validateSendingTime = getBoolOr(parameters, "ValidateSendingTime", false);
     c.maxLatencyMs = getIntOr(parameters, "MaxLatencyMs", 120000);
     c.millisecondsInTimeStamp = getBoolOr(parameters, "MillisecondsInTimeStamp", true);

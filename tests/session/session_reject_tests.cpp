@@ -19,6 +19,7 @@
 #include <utils/fast_buffer.h>
 
 #include <support/app_test_support.h>
+#include <support/test_check_sum.h>
 
 namespace {
 
@@ -77,8 +78,7 @@ std::string buildRawInboundMessage(std::initializer_list<std::pair<int, std::str
     raw += "9=" + std::to_string(body.size());
     raw.push_back(soh);
     raw += body;
-    raw += "10=000";
-    raw.push_back(soh);
+    raw += falconfix::test::checkSumField(raw);
 
     return raw;
 }

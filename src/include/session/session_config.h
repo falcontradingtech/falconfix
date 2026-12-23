@@ -76,6 +76,7 @@ struct SessionConfig {
         std::string sslServerName;
         bool sslVerifyPeer{true};
 
+        bool validateRequiredFields{true}; // of the messages received
         bool validateSendingTime{false};
         uint64_t maxLatencyMs{120000};
         bool millisecondsInTimeStamp{true};

@@ -27,6 +27,8 @@
 #include <store/message_store_base.h>
 #include <utils/utc_timestamp.h>
 
+#include <support/test_check_sum.h>
+
 namespace {
 
 struct VersionParam {
@@ -37,6 +39,8 @@ struct VersionParam {
 class FaultApp final : public falconfix::FIXApplication {
 public:
 	bool failAdmin{false};
+	FFStatus inboundResult{FF_OK()};
+	int32_t inbound{0};
 
 	void onCreate(const falconfix::SessionID &) override {}
 	void onLogon(const falconfix::SessionID &) override {}
@@ -44,9 +48,15 @@ public:
 	FFStatus toAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override {
 		return failAdmin ? FF_SYS_ERR(BAD_ALLOC) : FF_OK();
 	}
-	FFStatus fromAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
+	FFStatus fromAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override {
+		++inbound;
+		return inboundResult;
+	}
 	FFStatus toApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
-	FFStatus fromApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
+	FFStatus fromApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override {
+		++inbound;
+		return inboundResult;
+	}
 };
 
 class FaultConnection final : public falconfix::IConnection {
@@ -113,8 +123,7 @@ std::string rawMessage(std::string_view beginString, Fields fields) {
 	raw += "9=" + std::to_string(body.size());
 	raw.push_back(soh);
 	raw += body;
-	raw += "10=000";
-	raw.push_back(soh);
+	raw += falconfix::test::checkSumField(raw);
 	return raw;
 }
 
@@ -137,11 +146,13 @@ protected:
 		connection.disconnected = false;
 		connection.closed = false;
 		app.failAdmin = false;
+		app.inboundResult = FF_OK();
 		falconfix::SessionConfig cfg;
 		cfg.protocol.version = GetParam().version;
 		cfg.connection.heartBtIntMs = heartBtIntMs;
 		cfg.connection.validateSendingTime = validateSendingTime;
 		cfg.connection.connectionType = connectionType;
+		cfg.connection.validateRequiredFields = validateRequiredFields;
 		cfg.sessionID = falconfix::SessionID(GetParam().beginString, "SRV_MV", "CLI_MV");
 
 		session = falconfix::ProtocolFactory::createSession(
@@ -172,7 +183,7 @@ protected:
 		std::string raw = "8=" + std::string(GetParam().beginString) + '\x01';
 		raw += "9=" + std::to_string(body.size()) + '\x01';
 		raw += body;
-		raw += "10=000\x01";
+		raw += falconfix::test::checkSumField(raw);
 		return raw;
 	}
 
@@ -202,6 +213,7 @@ protected:
 	std::vector<Preloaded> preload;
 	uint64_t heartBtIntMs{30000};
 	bool validateSendingTime{false};
+	bool validateRequiredFields{false};
 	falconfix::ConnectionType connectionType{falconfix::ConnectionType::Acceptor};
 	FaultApp app;
 	FaultConnection connection;
@@ -470,6 +482,83 @@ TEST_P(SessionFaultTests, AResentMessageHasANewSendingTime) {
 		sum += static_cast<unsigned char>(c);
 	}
 	EXPECT_EQ(std::stoul(sent.substr(sent.size() - 4, 3)), sum % 256);
+}
+
+// A garbled message is ignored, whatever it says: no Reject, and the next one asks for it again.
+TEST_P(SessionFaultTests, AMessageWithAWrongCheckSumIsIgnored) {
+	logon();
+	const auto writesBefore = connection.writes.size();
+	std::string garbled = inbound("0", 2, {{112, "A"}});
+	garbled[garbled.find("112=A") + 4] = 'B';
+	EXPECT_FALSE(feed(garbled).ok());
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
+
+	EXPECT_FALSE(feed(garbled + inbound("0", 3)).ok());
+	ASSERT_EQ(connection.writes.size(), writesBefore + 1);
+	EXPECT_NE(connection.writes.back().find("\x01" "7=2\x01"), std::string::npos);
+	EXPECT_TRUE(feed(inbound("0", 2, {{112, "A"}}) + inbound("0", 3)).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 4);
+}
+
+TEST_P(SessionFaultTests, RequiredFieldsAreCheckedWhenAsked) {
+	const std::string_view now = "20260101-00:00:00";
+	for (const bool validate : {false, true}) {
+		validateRequiredFields = validate;
+		createSession();
+		ASSERT_TRUE(feed(inbound("A", 1, {{52, now}, {98, "0"}, {108, "30"}})).ok());
+		EXPECT_TRUE(feed(inbound("1", 2, {{52, now}, {112, "T"}})).ok());
+
+		EXPECT_EQ(feed(inbound("1", 3, {{52, now}})).ok(), !validate); // no TestReqID
+		EXPECT_EQ(connection.writes.back().find("\x01" "35=3\x01") != std::string::npos, validate);
+		EXPECT_EQ(feed(inbound("0", 4)).ok(), !validate); // no SendingTime
+		EXPECT_EQ(connection.writes.back().find("\x01" "371=52\x01") != std::string::npos, validate);
+		EXPECT_EQ(session->nextTargetSeqNumForTest(), 5);
+	}
+}
+
+// The application has seen the message: its failure does not bring it back.
+TEST_P(SessionFaultTests, AFailureOfTheApplicationDoesNotRepeatTheMessage) {
+	logon();
+	const auto writesBefore = connection.writes.size();
+	app.inbound = 0;
+	app.inboundResult = FF_SYS_ERR(UNKNOWN);
+	EXPECT_FALSE(feed(inbound("0", 2)).ok());
+	app.inboundResult = FF_OK();
+	EXPECT_TRUE(feed(inbound("0", 3)).ok());
+	EXPECT_EQ(app.inbound, 2);
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 4);
+}
+
+TEST_P(SessionFaultTests, ASequenceResetWithoutGapFillHoldsWhateverItsNumber) {
+	for (const int64_t seq : {int64_t{1}, int64_t{2}, int64_t{50}}) {
+		for (const std::string_view flag : {"", "N"}) {
+			createSession();
+			logon();
+			EXPECT_FALSE(feed(inbound("0", 5)).ok());
+			const auto writesBefore = connection.writes.size();
+			EXPECT_TRUE(feed(flag.empty() ? inbound("4", seq, {{36, "20"}})
+										  : inbound("4", seq, {{123, flag}, {36, "20"}})).ok());
+			EXPECT_EQ(session->nextTargetSeqNumForTest(), 20);
+			EXPECT_EQ(connection.writes.size(), writesBefore);
+
+			// The resend it was waiting for is over: a new gap is asked for.
+			EXPECT_FALSE(feed(inbound("0", 22)).ok());
+			EXPECT_EQ(connection.writes.size(), writesBefore + 1);
+		}
+	}
+}
+
+TEST_P(SessionFaultTests, ASequenceResetDoesNotGoBack) {
+	logon();
+	ASSERT_TRUE(feed(inbound("0", 2) + inbound("0", 3)).ok());
+	EXPECT_TRUE(feed(inbound("4", 9, {{36, "4"}})).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 4);
+	EXPECT_FALSE(feed(inbound("4", 9, {{36, "2"}})).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 4);
+	EXPECT_NE(connection.writes.back().find("\x01" "35=3\x01"), std::string::npos);
+	EXPECT_NE(connection.writes.back().find("\x01" "371=36\x01"), std::string::npos);
 }
 
 TEST_P(SessionFaultTests, MalformedStoredMessagesAreReplacedByGapFills) {

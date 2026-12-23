@@ -9,14 +9,25 @@
 // What the generated switch over the message types (engine/inbound_dispatch.h) calls for each one.
 namespace falconfix {
 
-template<typename Msg>
-inline FFStatus parseAndNotify(Msg &msg,
+template<typename SessionT, typename Msg>
+inline FFStatus parseAndNotify(const SessionT &session,
+                               Msg &msg,
                                FIXApplication &app,
                                const SessionID &sid,
                                const TCPFrameView &frame) noexcept {
     const char *p = frame.begin;
     FFStatus rc = msg.setString(p, frame.end);
     if (!rc.ok()) [[unlikely]] return rc;
+
+    if (session.validatesRequiredFields()) {
+        // The frame has the other required fields of the header.
+        if (!msg.getRefHeader().checkRequired()) [[unlikely]] {
+            return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, session_tags::SendingTime);
+        }
+        if (!msg.checkRequired()) [[unlikely]] {
+            return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, 0);
+        }
+    }
 
     FIXMessageRef ref{
         .ptr = &msg,
@@ -34,10 +45,13 @@ inline FFStatus parseAndNotify(Msg &msg,
     }
 }
 
-template<typename Msg>
-inline FFStatus dispatchTyped(FIXApplication &app, const SessionID &sid, const TCPFrameView &frame) noexcept {
+template<typename Msg, typename SessionT>
+inline FFStatus dispatchTyped(const SessionT &session,
+                              FIXApplication &app,
+                              const SessionID &sid,
+                              const TCPFrameView &frame) noexcept {
     Msg msg;
-    return parseAndNotify(msg, app, sid, frame);
+    return parseAndNotify(session, msg, app, sid, frame);
 }
 
 // A message of the session: the application sees it first, then the session handles it.
@@ -48,7 +62,7 @@ inline FFStatus dispatchTypedSession(SessionT &session,
                                      const SessionID &sid,
                                      const TCPFrameView &frame) noexcept {
     Msg msg;
-    FFStatus rc = parseAndNotify(msg, app, sid, frame);
+    FFStatus rc = parseAndNotify(session, msg, app, sid, frame);
     if (!rc.ok()) [[unlikely]] return rc;
 
     return (session.*handler)(msg);

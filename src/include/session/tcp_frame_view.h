@@ -33,6 +33,7 @@ struct TCPFrameView {
 
     bool possDup{false};
     bool possResend{false};
+    bool gapFill{false};
 };
 
 [[nodiscard]] inline bool isIncompleteTCPFrame(const FFStatus &rc) noexcept {
@@ -78,6 +79,15 @@ inline FFStatus readFrameValue(const char *&p, const char *end, const char *&beg
     ++p;
 
     return FF_OK();
+}
+
+// The CheckSum of a message: the sum of its bytes up to the CheckSum field, modulo 256.
+[[nodiscard]] inline uint8_t checkSumOf(const char *begin, const char *end) noexcept {
+    uint8_t sum = 0;
+    for (; begin < end; ++begin) {
+        sum = static_cast<uint8_t>(sum + static_cast<uint8_t>(*begin));
+    }
+    return sum;
 }
 
 inline FFStatus parseTCPFrame(const char *data,
@@ -151,6 +161,14 @@ inline FFStatus parseTCPFrame(const char *data,
     }
     else if (rest.starts_with(TRAILER_TAG) && rest[TRAILER_SIZE - 1] == '\x01') [[likely]] {
         out.end = out.bodyEnd + TRAILER_SIZE;
+
+        // A garbled message: nothing in it can be trusted, not even its sequence number.
+        const uint32_t sum = checkSumOf(out.begin, out.bodyEnd);
+        if (rest[3] != static_cast<char>('0' + sum / 100) ||
+            rest[4] != static_cast<char>('0' + sum / 10 % 10) ||
+            rest[5] != static_cast<char>('0' + sum % 10)) [[unlikely]] {
+            return FF_FIX_PARSE_ERR(INVALID_CHECKSUM, session_tags::CheckSum);
+        }
     }
 
     rc = readFrameTag(p, out.bodyEnd, tag);
@@ -198,6 +216,10 @@ inline FFStatus parseTCPFrame(const char *data,
 
         case session_tags::PossResend:
             out.possResend = valueBegin < valueEnd && *valueBegin == 'Y';
+            break;
+
+        case session_tags::GapFillFlag:
+            out.gapFill = valueBegin < valueEnd && *valueBegin == 'Y';
             break;
 
         default:

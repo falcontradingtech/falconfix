@@ -236,7 +236,7 @@ def _write_inbound_dispatch_header(out_path: Path, ns: str, include_root: str, d
             handler = SESSION_MESSAGES[name][1]
             call = f"falconfix::dispatchTypedSession(session, &SessionT::{handler}, app, sid, frame)"
         else:
-            call = f"falconfix::dispatchTyped<messages::{name}>(app, sid, frame)"
+            call = f"falconfix::dispatchTyped<messages::{name}>(session, app, sid, frame)"
         cases.append(f"    case MsgType::{member}: return {call};\n")
 
     with open_generated_file(out_path, encoding="utf-8") as fh:

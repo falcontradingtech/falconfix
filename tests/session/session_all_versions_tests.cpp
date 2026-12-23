@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <initializer_list>
@@ -26,6 +27,8 @@
 #include <FIX4.3/engine/session.h>
 #include <FIX4.4/engine/session.h>
 
+#include <support/test_check_sum.h>
+
 namespace {
 
 struct VersionParam {
@@ -45,7 +48,8 @@ public:
 		}
 		return FF_OK();
 	}
-	FFStatus fromAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
+	FFStatus inboundResult{FF_OK()};
+	FFStatus fromAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return inboundResult; }
 	FFStatus toApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
 	FFStatus fromApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
 };
@@ -75,6 +79,11 @@ public:
 
 using Fields = std::initializer_list<std::pair<int, std::string_view>>;
 
+bool hasSendingTime(Fields fields) {
+	return std::any_of(fields.begin(), fields.end(), [](const auto &field) { return field.first == 52; });
+}
+
+// Writes a SendingTime when the fields have none: every message must carry it.
 std::string rawMessage(std::string_view beginString, Fields fields) {
 	constexpr char soh = '\x01';
 	std::string body;
@@ -84,13 +93,15 @@ std::string rawMessage(std::string_view beginString, Fields fields) {
 		body.append(value.data(), value.size());
 		body.push_back(soh);
 	}
+	if (!hasSendingTime(fields)) {
+		body += "52=20260101-00:00:00\x01";
+	}
 	std::string raw = "8=" + std::string(beginString);
 	raw.push_back(soh);
 	raw += "9=" + std::to_string(body.size());
 	raw.push_back(soh);
 	raw += body;
-	raw += "10=000";
-	raw.push_back(soh);
+	raw += falconfix::test::checkSumField(raw);
 	return raw;
 }
 
@@ -153,9 +164,10 @@ std::string sohText(std::string s) {
 	return s;
 }
 
-std::string framed(std::string_view begin, std::string body, std::string tail = "10=000|") {
+std::string framed(std::string_view begin, std::string body, std::string tail = {}) {
 	body = sohText(body);
-	return sohText("8=" + std::string(begin) + "|9=" + std::to_string(body.size()) + "|") + body + sohText(tail);
+	const std::string raw = sohText("8=" + std::string(begin) + "|9=" + std::to_string(body.size()) + "|") + body;
+	return raw + (tail.empty() ? falconfix::test::checkSumField(raw) : sohText(tail));
 }
 
 class SessionAllVersionsTests : public ::testing::TestWithParam<VersionParam> {
@@ -199,6 +211,9 @@ protected:
 		add(49, "CLI_MV");
 		add(56, "SRV_MV");
 		add(34, seq);
+		if (!hasSendingTime(extra)) {
+			add(52, "20260101-00:00:00");
+		}
 		for (const auto &[tag, value] : extra) {
 			add(tag, value);
 		}
@@ -207,8 +222,7 @@ protected:
 		raw += "9=" + std::to_string(body.size());
 		raw.push_back(soh);
 		raw += body;
-		raw += "10=000";
-		raw.push_back(soh);
+		raw += falconfix::test::checkSumField(raw);
 		return raw;
 	}
 
@@ -293,6 +307,7 @@ TEST_P(SessionAllVersionsTests, DispatchesEveryMessageType) {
 			types.push_back(std::string{a, b});
 		}
 	}
+	tweak = [](falconfix::SessionConfig &cfg) { cfg.connection.validateRequiredFields = false; };
 	for (const auto &t : types) {
 		createSession();
 		logon();
@@ -359,7 +374,7 @@ TEST_P(SessionAllVersionsTests, SendingTimeValidation) {
 		cfg.connection.maxLatencyMs = 1000;
 	};
 	createSession();
-	(void)feed(msg("A", {{98, "0"}, {108, "30"}}));
+	(void)feed(framed(GetParam().beginString, "35=A|49=CLI_MV|56=SRV_MV|34=1|98=0|108=30|"));
 	(void)feed(msg("A", {{52, "20000101-00:00:00.000"}, {98, "0"}, {108, "30"}}));
 	(void)feed(msg("0", {{52, "20000101-00:00:00"}}));
 	(void)session->validateSendingTimeForTest(-1);
@@ -593,9 +608,8 @@ TEST_P(SessionAllVersionsTests, RejectCarriesTheReasonOfTheSpecification) {
 TEST_P(SessionAllVersionsTests, RejectLeavesOutAReasonTheVersionDoesNotDefine) {
 	logon();
 	connection.writes.clear();
-	std::string raw = msg("0");
-	raw.replace(raw.rfind("10=000"), 6, "11=000");
-	(void)feed(raw);
+	app.inboundResult = FF_FIX_VALIDATION_ERR(ENCODE_FAILED, 0); // has no reason of its own
+	(void)feed(msg("0"));
 	ASSERT_EQ(connection.writes.size(), 1U);
 	const std::string &reject = connection.writes[0];
 	EXPECT_NE(reject.find("\x01" "35=3\x01"), std::string::npos);

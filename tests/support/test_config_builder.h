@@ -154,6 +154,7 @@ public:
         if (!c.sslKeyFile.empty()) out << "SSLKeyFile=" << c.sslKeyFile << "\n";
         if (!c.sslCaFile.empty()) out << "SSLCaFile=" << c.sslCaFile << "\n";
 
+        out << "ValidateRequiredFields=" << yn(c.validateRequiredFields) << "\n";
         out << "ValidateSendingTime=" << yn(c.validateSendingTime) << "\n";
         out << "MaxLatencyMs=" << c.maxLatencyMs << "\n";
         out << "MillisecondsInTimeStamp=" << yn(c.millisecondsInTimeStamp) << "\n";
