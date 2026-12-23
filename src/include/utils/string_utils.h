@@ -3,9 +3,15 @@
 #pragma once
 
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
+
+#if defined(__APPLE__)
+#    include <xlocale.h>
+#endif
 
 namespace falconfix {
 
@@ -174,6 +180,45 @@ inline bool parse_uint32(const char *begin, const char *end, uint32_t &out) noex
 
     const auto result = std::from_chars(begin, end, out);
     return result.ec == std::errc{} && result.ptr == end;
+}
+
+// Reads a decimal number from the start of [begin, end), never using the locale.
+// libc++, the standard library of macOS, only has std::from_chars for floating
+// point in recent versions, and defines __cpp_lib_to_chars once it is complete.
+inline bool parse_double(const char *begin, const char *end, double &out) noexcept {
+#if defined(__cpp_lib_to_chars)
+    return std::from_chars(begin, end, out, std::chars_format::general).ec == std::errc{};
+#else
+    char buffer[128];
+    std::size_t size = 0;
+    for (; begin + size != end; ++size) {
+        const char c = begin[size];
+        const bool isNumeric = (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E';
+        if (!isNumeric) {
+            break;
+        }
+        if (size + 1 == sizeof(buffer)) {
+            return false;
+        }
+        buffer[size] = c;
+    }
+    buffer[size] = END;
+    if (size == 0 || buffer[0] == '+') {
+        return false;
+    }
+
+    char *parsedEnd = nullptr;
+#    if defined(__APPLE__)
+    const double value = ::strtod_l(buffer, &parsedEnd, nullptr); // nullptr: the C locale
+#    else
+    const double value = std::strtod(buffer, &parsedEnd);
+#    endif
+    if (parsedEnd == buffer || !std::isfinite(value)) {
+        return false;
+    }
+    out = value;
+    return true;
+#endif
 }
 
 // ------------------------------------------------------------

@@ -14,7 +14,7 @@
 #include <ws2tcpip.h>
 #pragma comment(lib, "Ws2_32.lib")
 
-#elif defined(__linux__)
+#else
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -70,7 +70,7 @@ inline int32_t findFreeLoopbackPort() noexcept {
     const int32_t port = ntohs(addr.sin_port);
     ::closesocket(sock);
     return port;
-#elif defined(__linux__)
+#else
     const int32_t fd = ::socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
         return 0;
@@ -95,8 +95,6 @@ inline int32_t findFreeLoopbackPort() noexcept {
     const int32_t port = ntohs(addr.sin_port);
     ::close(fd);
     return port;
-#else
-    return 0;
 #endif
 }
 

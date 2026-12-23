@@ -1,0 +1,48 @@
+name: CI macOS
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+env:
+  VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        for tool in ninja pkg-config; do
+          command -v "$tool" >/dev/null || brew install "$tool"
+        done
+
+    - name: Setup vcpkg cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+        key: ${{ runner.os }}-${{ runner.arch }}-vcpkg-${{ hashFiles('vcpkg.json') }}
+        restore-keys: |
+          ${{ runner.os }}-${{ runner.arch }}-vcpkg-
+
+    - name: Install vcpkg
+      run: |
+        mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+        git clone https://github.com/Microsoft/vcpkg.git "$VCPKG_ROOT"
+        "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+
+    # The coverage comes from the Linux and Windows workflows.
+    - name: Build
+      run: |
+        cmake -S . -B build/macos-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DFALCONFIX_CODE_COVERAGE=OFF
+        cmake --build build/macos-release --parallel "$(sysctl -n hw.ncpu)"
+
+    - name: Run tests
+      run: ctest --test-dir build/macos-release --output-on-failure

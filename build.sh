@@ -62,7 +62,7 @@ echo "CMakePresets.json generated."
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PRESET="linux-release"
-JOBS="$(nproc)"
+JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
 MODE="all"
 TARGET=""
 CLEAN="false"

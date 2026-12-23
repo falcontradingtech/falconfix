@@ -25,15 +25,12 @@ else()
 endif()
 
 
-# Use WIN32/UNIX/APPLE instead.
+# On macOS vcpkg picks the triplet of the machine (arm64-osx or x64-osx).
 if(NOT DEFINED VCPKG_TARGET_TRIPLET)
     if(WIN32)
         set(VCPKG_TARGET_TRIPLET "x64-windows"
             CACHE STRING "vcpkg target triplet")
-    elseif(APPLE)
-        set(VCPKG_TARGET_TRIPLET "x64-osx"
-            CACHE STRING "vcpkg target triplet")
-    elseif(UNIX)
+    elseif(UNIX AND NOT APPLE)
         set(VCPKG_TARGET_TRIPLET "x64-linux"
             CACHE STRING "vcpkg target triplet")
     endif()
@@ -109,7 +106,10 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
         add_compile_options(/O2 /DNDEBUG /utf-8)
         add_link_options(/OPT:REF /OPT:ICF)
     else()
-        add_compile_options(-O3 -march=native -DNDEBUG)
+        add_compile_options(-O3 -DNDEBUG)
+        if(NOT APPLE)
+            add_compile_options(-march=native)
+        endif()
         add_link_options(-flto)
     endif()
 else()

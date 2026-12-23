@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 #include <utils/string_utils.h>
 
@@ -127,6 +128,32 @@ TEST(StringUtilsDtoaTests, HandlesTypicalValues) {
 	const std::string s(buf, n);
 	EXPECT_FALSE(s.empty());
 	EXPECT_NE(s.find("3"), std::string::npos);
+}
+
+TEST(StringUtilsTests, ParseDoubleReadsDecimals) {
+    const auto parse = [](std::string_view text, double &out) {
+        return parse_double(text.data(), text.data() + text.size(), out);
+    };
+
+    double value = 0.0;
+    EXPECT_TRUE(parse("10.29", value));
+    EXPECT_EQ(value, 10.29);
+    EXPECT_TRUE(parse("-0.00012345", value));
+    EXPECT_EQ(value, -0.00012345);
+    EXPECT_TRUE(parse(".5", value));
+    EXPECT_EQ(value, 0.5);
+    EXPECT_TRUE(parse("1e3", value));
+    EXPECT_EQ(value, 1000.0);
+    EXPECT_TRUE(parse("1.25\x01" "38=7", value)); // stops at the end of the number
+    EXPECT_EQ(value, 1.25);
+
+    value = 7.0;
+    EXPECT_FALSE(parse("", value));
+    EXPECT_FALSE(parse("abc", value));
+    EXPECT_FALSE(parse("+1.5", value));
+    EXPECT_FALSE(parse(" 1.5", value));
+    EXPECT_FALSE(parse("1e999", value));
+    EXPECT_EQ(value, 7.0);
 }
 
 } // namespace falconfix
