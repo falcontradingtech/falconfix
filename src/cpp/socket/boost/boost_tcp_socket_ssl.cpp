@@ -285,7 +285,7 @@ namespace falconfix::socket {
         if (m_isClosed.load(std::memory_order_acquire))
             return;
 
-        m_connectTimer.cancel();
+        // On success the timer goes on: it covers the handshake too.
         if (ec) {
             m_isConnecting.store(false, std::memory_order_release);
             if (ec != boost::asio::error::operation_aborted)

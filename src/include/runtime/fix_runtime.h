@@ -5,6 +5,7 @@
 #ifdef FALCONFIX_ENABLE_TEST_API
 #include <iostream>
 #endif
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -127,15 +128,25 @@ public:
             m_timerThread.join();
         }
 
+        for (auto &connection : m_connections) {
+            connection->stopAccepting();
+        }
         for (auto &session : m_sessions) {
             (void)session->doLogout("engine shutdown");
         }
+        waitForLogouts();
         for (auto &connection : m_connections) {
             connection->detach();
         }
         for (auto &connection : m_connections) {
             if (connection) {
                 connection->close();
+            }
+        }
+        // The ones that did not answer: nobody else would tell the application.
+        for (auto &session : m_sessions) {
+            if (!session->isDisconnected()) {
+                (void)session->onDisconnected();
             }
         }
         m_connections.clear();
@@ -174,6 +185,17 @@ public:
     }
 
 private:
+    // Until every session is over, or its LogoutTimeout.
+    void waitForLogouts() const noexcept {
+        const auto start = std::chrono::steady_clock::now();
+        for (std::size_t i = 0; i < m_sessions.size(); ++i) {
+            const std::chrono::milliseconds timeout(m_settings[i].connection.logoutTimeoutMs);
+            while (!m_sessions[i]->isDisconnected() && std::chrono::steady_clock::now() - start < timeout) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        }
+    }
+
     FFStatus startFailed(const SessionConfig &cfg, FFStatus rc) noexcept {
         m_log->error("session " + cfg.sessionID.toString() + " did not start: " + falconfix::errors::format_error(rc));
         return rc;

@@ -87,7 +87,7 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
     const bool usingPending = !m_in.empty();
     const char *cursor = data;
     const char *end = data + size;
-    const char *bufferBegin = cursor;
+    FFStatus result = FF_OK(); // the first failure: a message that fails does not take the next ones with it
 
     while (cursor < end) {
         TCPFrameView frame;
@@ -95,10 +95,7 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
         FFStatus rc = parseTCPFrame(cursor, static_cast<std::size_t>(end - cursor), frame);
         if (isIncompleteTCPFrame(rc)) [[unlikely]] {
             if (usingPending) {
-                const std::size_t processed = static_cast<std::size_t>(cursor - bufferBegin);
-                if (processed > 0) {
-                    m_in.consume(processed);
-                }
+                m_in.consume(static_cast<std::size_t>(cursor - data));
             }
             else {
                 const std::size_t remaining = static_cast<std::size_t>(end - cursor);
@@ -108,7 +105,7 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
                 m_in.append(cursor, remaining);
             }
 
-            return FF_OK();
+            return result;
         }
         if (!rc.ok()) [[unlikely]] {
             if (usingPending) {
@@ -128,156 +125,139 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
             return rc;
         }
 
-        rc = validateSessionIdentity(
-            frame.beginString,
-            frame.senderCompID,
-            frame.targetCompID
-        );
-        if (!rc.ok()) [[unlikely]] {
-            m_log->event(m_sidText, errors::format_error(rc));
-            return rc;
+        rc = handleFrame(frame);
+        if (!rc.ok() && result.ok()) [[unlikely]] {
+            result = rc;
         }
-
-        if (m_cfg.connection.validateSendingTime) {
-            rc = validateSendingTime(frame.sendingTime > 0 ? utcTimestampToEpochMs(frame.sendingTime) : 0);
-            if (!rc.ok()) [[unlikely]] {
-                m_log->event(m_sidText, errors::format_error(rc));
-                (void)sendReject(
-                    frame.msgSeqNum,
-                    rc.tag,
-                    errors::format_error(rc),
-                    toRejectReason(rc)
-                );
-                return rc;
-            }
-        }
-
-        m_log->incoming(m_sidText, {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)});
-        m_state.lastReceivedMs = TickClock::getTickCount();
-
-        const int64_t expectedSeqNum = m_store->nextTargetSeqNum();
-
-        auto ss = classifySeqNum(frame.msgSeqNum, expectedSeqNum, frame.possDup);
-        switch (ss) {
-        case SeqNumState::Expected:
+        if (m_state.status == SessionStatus::Disconnected) {
             break;
-
-        case SeqNumState::Gap:
-            if (frame.msgType == Dialect::Logon::MSGTYPE) {
-                // A Logon with a sequence gap must still be processed before
-                // requesting the resend; the peer's gap fill covers it.
-                rc = Dialect::dispatchInbound(*this, m_app, m_sid, frame);
-                if (!rc.ok()) [[unlikely]] {
-                    m_log->event(m_sidText, errors::format_error(rc));
-                    return rc;
-                }
-
-                if (m_cfg.connection.enableResendRequest && !m_state.awaitingResend &&
-                    m_store->nextTargetSeqNum() < frame.msgSeqNum) {
-                    m_state.awaitingResend = true;
-
-                    rc = sendResendRequest(m_store->nextTargetSeqNum(), frame.msgSeqNum);
-                    if (!rc.ok()) [[unlikely]] {
-                        return rc;
-                    }
-
-                    m_log->event(m_sidText, "sequence gap detected");
-                }
-
-                if (usingPending) {
-                    const std::size_t processed = static_cast<std::size_t>(frame.end - m_in.data());
-                    m_in.consume(processed);
-                    cursor = m_in.data();
-                    end = cursor + m_in.size();
-                    bufferBegin = cursor;
-                }
-                else {
-                    cursor = frame.end;
-                }
-                continue;
-            }
-
-            if (m_cfg.connection.enableResendRequest && !m_state.awaitingResend) {
-                m_state.awaitingResend = true;
-
-                rc = sendResendRequest(expectedSeqNum, frame.msgSeqNum);
-                if (!rc.ok()) [[unlikely]] {
-                    return rc;
-                }
-
-                m_log->event(m_sidText, "sequence gap detected");
-            }
-
-            return FF_FIX_SESSION_ERR(RESEND_REQUIRED, static_cast<int32_t>(frame.msgSeqNum));
-
-        case SeqNumState::PossDupOld:
-            m_log->event(m_sidText, "old possdup message received");
-            break;
-
-        case SeqNumState::InvalidOld:
-            return FF_FIX_SESSION_ERR(SEQUENCE_GAP, static_cast<int32_t>(frame.msgSeqNum));
         }
 
-        rc = Dialect::dispatchInbound(*this, m_app, m_sid, frame);
-        if (!rc.ok()) [[unlikely]] {
-            m_log->event(m_sidText, errors::format_error(rc));
-            if (frame.msgSeqNum > 0 &&
-                (rc.domain == errors::Domain::fix_parse ||
-                 rc.domain == errors::Domain::fix_validation)) {
-                (void)sendReject(
-                    frame.msgSeqNum,
-                    rc.tag,
-                    errors::format_error(rc),
-                    toRejectReason(rc)
-                );
-            }
-            return rc;
-        }
-
-        if (m_state.status == SessionStatus::Disconnected &&
-            (m_cfg.connection.resetOnLogout ||
-             m_cfg.connection.resetOnDisconnect ||
-             m_cfg.schedule.resetSeqNumsDaily)) {
-            return FF_OK();
-        }
-
-        rc = m_store->storeIncoming(
-            frame.msgSeqNum,
-            {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)}
-        );
-        if (!rc.ok()) [[unlikely]] {
-            return rc;
-        }
-
-        if (frame.msgType != Dialect::SequenceReset::MSGTYPE) {
-            m_store->incrNextTargetSeqNum();
-        }
-
-        if (m_state.awaitingResend && m_store->nextTargetSeqNum() > frame.msgSeqNum) {
-            m_state.awaitingResend = false;
-
-            if (m_state.status == SessionStatus::Closing) {
-                return sendLogout(m_logoutReason);
-            }
-        }
-
-        if (usingPending) {
-            const std::size_t processed = static_cast<std::size_t>(frame.end - m_in.data());
-            m_in.consume(processed);
-            cursor = m_in.data();
-            end = cursor + m_in.size();
-            bufferBegin = cursor;
-        }
-        else {
-            cursor = frame.end;
-        }
+        cursor = frame.end;
     }
 
     if (usingPending) {
         m_in.clear();
     }
 
+    return result;
+}
+
+template<typename Dialect>
+FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
+    FFStatus rc = validateSessionIdentity(
+        frame.beginString,
+        frame.senderCompID,
+        frame.targetCompID
+    );
+    if (!rc.ok()) [[unlikely]] {
+        m_log->event(m_sidText, errors::format_error(rc));
+        return rc;
+    }
+
+    if (m_cfg.connection.validateSendingTime) {
+        rc = validateSendingTime(frame.sendingTime > 0 ? utcTimestampToEpochMs(frame.sendingTime) : 0);
+        if (!rc.ok()) [[unlikely]] {
+            m_log->event(m_sidText, errors::format_error(rc));
+            (void)sendReject(
+                frame.msgSeqNum,
+                rc.tag,
+                errors::format_error(rc),
+                toRejectReason(rc)
+            );
+            return rc;
+        }
+    }
+
+    m_log->incoming(m_sidText, {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)});
+    m_state.lastReceivedMs = TickClock::getTickCount();
+
+    switch (classifySeqNum(frame.msgSeqNum, m_store->nextTargetSeqNum(), frame.possDup)) {
+    case SeqNumState::Expected:
+        break;
+
+    case SeqNumState::Gap:
+        if (frame.msgType == Dialect::Logon::MSGTYPE) {
+            // A Logon with a sequence gap must still be processed before
+            // requesting the resend; the peer's gap fill covers it.
+            rc = Dialect::dispatchInbound(*this, m_app, m_sid, frame);
+            if (!rc.ok()) [[unlikely]] {
+                m_log->event(m_sidText, errors::format_error(rc));
+                return rc;
+            }
+
+            return m_store->nextTargetSeqNum() < frame.msgSeqNum ? requestResend(frame.msgSeqNum) : FF_OK();
+        }
+
+        rc = requestResend(frame.msgSeqNum);
+        return rc.ok() ? FF_FIX_SESSION_ERR(RESEND_REQUIRED, static_cast<int32_t>(frame.msgSeqNum)) : rc;
+
+    case SeqNumState::PossDupOld:
+        m_log->event(m_sidText, "old possdup message ignored");
+        return FF_OK();
+
+    case SeqNumState::InvalidOld:
+        return FF_FIX_SESSION_ERR(SEQUENCE_GAP, static_cast<int32_t>(frame.msgSeqNum));
+    }
+
+    rc = Dialect::dispatchInbound(*this, m_app, m_sid, frame);
+    if (!rc.ok()) [[unlikely]] {
+        m_log->event(m_sidText, errors::format_error(rc));
+        if (frame.msgSeqNum > 0 &&
+            (rc.domain == errors::Domain::fix_parse ||
+             rc.domain == errors::Domain::fix_validation)) {
+            (void)sendReject(
+                frame.msgSeqNum,
+                rc.tag,
+                errors::format_error(rc),
+                toRejectReason(rc)
+            );
+        }
+        return rc;
+    }
+
+    if (m_state.status == SessionStatus::Disconnected &&
+        (m_cfg.connection.resetOnLogout ||
+         m_cfg.connection.resetOnDisconnect ||
+         m_cfg.schedule.resetSeqNumsDaily)) {
+        return FF_OK();
+    }
+
+    rc = m_store->storeIncoming(
+        frame.msgSeqNum,
+        {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)}
+    );
+    if (!rc.ok()) [[unlikely]] {
+        return rc;
+    }
+
+    if (frame.msgType != Dialect::SequenceReset::MSGTYPE) {
+        m_store->incrNextTargetSeqNum();
+    }
+
+    if (m_state.awaitingResend && m_store->nextTargetSeqNum() > m_state.resendUntilSeqNum) {
+        m_state.awaitingResend = false;
+
+        if (m_state.status == SessionStatus::Closing) {
+            return sendLogout(m_logoutReason);
+        }
+    }
+
     return FF_OK();
+}
+
+// Asks for the messages from the next expected one, unless a resend is already on its way.
+template<typename Dialect>
+FFStatus Session<Dialect>::requestResend(int64_t untilSeqNum) noexcept {
+    if (!m_cfg.connection.enableResendRequest || m_state.awaitingResend) {
+        return FF_OK();
+    }
+
+    m_state.awaitingResend = true;
+    m_state.resendUntilSeqNum = untilSeqNum;
+    m_log->event(m_sidText, "sequence gap detected");
+
+    return sendResendRequest(m_store->nextTargetSeqNum(), untilSeqNum);
 }
 
 template<typename Dialect>
@@ -289,6 +269,7 @@ FFStatus Session<Dialect>::onConnected() noexcept {
     }
 
     m_state.status = SessionStatus::Connected;
+    m_state.connectedSinceMs = TickClock::getTickCount();
     m_in.clear();
     m_log->event(m_sidText, "connected");
 
@@ -347,6 +328,15 @@ FFStatus Session<Dialect>::onTimer() noexcept {
         m_log->event(m_sidText, "logout timeout");
         connection().disconnect();
         return FF_FIX_SESSION_ERR(LOGOUT_FAILED, 0);
+    }
+
+    if (m_state.status != SessionStatus::Disconnected && !m_state.receivedLogon) {
+        if (TickClock::getTickCount() - m_state.connectedSinceMs < m_cfg.connection.logonTimeoutMs) {
+            return FF_OK();
+        }
+        m_log->event(m_sidText, "logon timeout");
+        connection().disconnect();
+        return FF_FIX_SESSION_ERR(LOGON_FAILED, 0);
     }
 
     if (!m_state.loggedOn() || m_cfg.connection.disableHeartbeat) {
@@ -866,8 +856,9 @@ template<typename Dialect>
 FFStatus Session<Dialect>::handleLogoutReceived(const typename Dialect::Logout &msg) noexcept {
     (void)msg;
 
+    const bool answersOurs = m_state.sentLogout;
     m_state.receivedLogout = true;
-    if (!m_state.sentLogout) {
+    if (!answersOurs) {
         FFStatus rc = sendLogout({});
         if (!rc.ok()) [[unlikely]] {
             return rc;
@@ -879,6 +870,11 @@ FFStatus Session<Dialect>::handleLogoutReceived(const typename Dialect::Logout &
     if (m_cfg.connection.connectionType == ConnectionType::Initiator) {
         connection().close();
         return onDisconnected();
+    }
+
+    // The side that asked for the Logout is the one that ends the connection.
+    if (answersOurs) {
+        connection().disconnect();
     }
 
     return FF_OK();

@@ -11,7 +11,9 @@ socket::SocketOptions buildSocketOptions(const SessionConfig::Connection &config
     options.m_noDelay = config.tcpNoDelay;
     options.m_sendBufferSize = config.socketSendBufferSize;
     options.m_recvBufferSize = config.socketRecvBufferSize;
-    options.m_connectTimeoutMs = config.socketConnectTimeoutMs;
+    options.m_connectTimeoutMs = config.socketConnectTimeoutMs > 0
+        ? config.socketConnectTimeoutMs
+        : static_cast<int32_t>(config.logonTimeoutMs);
     options.m_maxWriteChunkSize = config.socketMaxWriteChunkSize;
     options.m_tlsCertFile = config.sslCertFile;
     options.m_tlsKeyFile = config.sslKeyFile;

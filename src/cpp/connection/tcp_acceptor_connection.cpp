@@ -104,6 +104,11 @@ void TCPAcceptorConnection::disconnect() noexcept {
     }
 }
 
+void TCPAcceptorConnection::stopAccepting() noexcept {
+    std::lock_guard<std::recursive_mutex> lock(m_guard->mutex);
+    m_guard->accepting = false;
+}
+
 void TCPAcceptorConnection::close() noexcept {
     setTransportState(TransportState::Closing);
 
@@ -144,7 +149,7 @@ void TCPAcceptorConnection::onAccept(void *ctx, std::shared_ptr<socket::ITCPSock
     }
     const auto guard = self->m_guard;
     std::lock_guard<std::recursive_mutex> lock(guard->mutex);
-    if (guard->connection == nullptr) {
+    if (guard->connection == nullptr || !guard->accepting) {
         return;
     }
 

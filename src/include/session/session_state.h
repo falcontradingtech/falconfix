@@ -31,9 +31,11 @@ struct SessionState {
 
     uint64_t lastSentMs{0};
     uint64_t lastReceivedMs{0};
+    uint64_t connectedSinceMs{0};
     uint64_t closingSinceMs{0};
     uint64_t testRequestSentMs{0};    
     uint64_t testRequestID{0};
+    int64_t resendUntilSeqNum{0}; // the last message asked for, while awaitingResend
 
     [[nodiscard]] bool loggedOn() const noexcept {
         return status == SessionStatus::LoggedOn;

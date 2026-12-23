@@ -258,11 +258,57 @@ TEST_P(SessionFaultTests, GapRecoveryWhileClosingSendsOneLogout) {
 	ASSERT_FALSE(feed(inbound("0", 5)).ok());
 	ASSERT_TRUE(session->doLogout("bye").ok());
 	const auto writesBefore = connection.writes.size();
-	EXPECT_TRUE(feed(next("0")).ok());
+	for (int64_t seq = 2; seq <= 4; ++seq) {
+		EXPECT_TRUE(feed(inbound("0", seq)).ok());
+	}
+	EXPECT_EQ(connection.writes.size(), writesBefore) << "the Logout waits for the last missing message";
+	EXPECT_TRUE(feed(inbound("0", 5)).ok());
 	ASSERT_EQ(connection.writes.size(), writesBefore + 1);
 	EXPECT_NE(connection.writes.back().find("58=bye"), std::string::npos);
 	EXPECT_TRUE(feed(next("0")).ok());
 	EXPECT_EQ(connection.writes.size(), writesBefore + 1);
+}
+
+TEST_P(SessionFaultTests, OneResendRequestUntilTheLastMissingMessage) {
+	logon();
+	ASSERT_FALSE(feed(inbound("0", 5)).ok());
+	const auto writesBefore = connection.writes.size();
+	EXPECT_TRUE(feed(inbound("0", 2)).ok());
+	EXPECT_FALSE(feed(inbound("0", 6)).ok());
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+
+	for (int64_t seq = 3; seq <= 5; ++seq) {
+		EXPECT_TRUE(feed(inbound("0", seq)).ok());
+	}
+	EXPECT_FALSE(feed(inbound("0", 8)).ok());
+	ASSERT_EQ(connection.writes.size(), writesBefore + 1);
+	EXPECT_NE(connection.writes.back().find("\x01" "7=6\x01"), std::string::npos);
+}
+
+TEST_P(SessionFaultTests, MessagesAfterAGapInTheSameReadAreHandled) {
+	logon();
+	EXPECT_FALSE(feed(inbound("0", 4) + inbound("0", 2) + inbound("0", 3) + inbound("0", 4)).ok());
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 5);
+}
+
+TEST_P(SessionFaultTests, AGapInAMessageReadInTwoPartsDoesNotStopTheSession) {
+	logon();
+	const std::string gap = inbound("0", 4);
+	EXPECT_TRUE(feed(gap.substr(0, 20)).ok());
+	EXPECT_FALSE(feed(gap.substr(20)).ok());
+	for (int64_t seq = 2; seq <= 4; ++seq) {
+		EXPECT_TRUE(feed(inbound("0", seq)).ok());
+	}
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 5);
+}
+
+TEST_P(SessionFaultTests, AnOldPossDupIsIgnored) {
+	logon();
+	EXPECT_TRUE(feed(inbound("0", 2)).ok());
+	const auto writesBefore = connection.writes.size();
+	EXPECT_TRUE(feed(inbound("1", 2, {{43, "Y"}, {112, "again"}})).ok());
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 3);
 }
 
 TEST_P(SessionFaultTests, MalformedStoredMessagesAreReplacedByGapFills) {

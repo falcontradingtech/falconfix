@@ -319,6 +319,12 @@ TEST(SessionSettingsParsingTests, ReconnectIntervalMsAliasIsParsed) {
     EXPECT_EQ(cfg.connection.logoutTimeoutMs, 2500U);
 }
 
+TEST(SessionSettingsParsingTests, LogonTimeoutIsReadInSecondsOrMilliseconds) {
+    EXPECT_EQ(parseSingle(wrap("StoreType=none\n")).connection.logonTimeoutMs, 10000U);
+    EXPECT_EQ(parseSingle(wrap("LogonTimeout=3\n")).connection.logonTimeoutMs, 3000U);
+    EXPECT_EQ(parseSingle(wrap("LogonTimeoutMs=2500\n")).connection.logonTimeoutMs, 2500U);
+}
+
 TEST(SessionSettingsParsingTests, FromFileLoadsSettingsFromDisk) {
 	const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
 	const auto path = std::filesystem::temp_directory_path() /

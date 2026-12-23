@@ -56,7 +56,7 @@ class Session final : public SessionBase {
     SessionState m_state;
     FastBuffer m_out;
     FastBuffer m_in;
-    std::recursive_mutex m_mutex;
+    mutable std::recursive_mutex m_mutex;
 
     std::string m_sidText;
     std::string m_logoutReason; // of a Logout that waits for a resend
@@ -130,6 +130,8 @@ private:
     FFStatus onTimer() noexcept override;
 
     void beginClosing(SessionStatus status) noexcept;
+    FFStatus handleFrame(const TCPFrameView &frame) noexcept;
+    FFStatus requestResend(int64_t untilSeqNum) noexcept;
 
     FFStatus sendLogon() noexcept;
     FFStatus sendLogout(std::string_view reason) noexcept;
@@ -146,7 +148,10 @@ private:
                                      std::string_view senderCompID,
                                      std::string_view targetCompID) noexcept;
     FFStatus validateSendingTime(int64_t sendingTimeMs) noexcept;
-    [[nodiscard]] bool isDisconnected() const noexcept override { return m_state.status == SessionStatus::Disconnected; }
+    [[nodiscard]] bool isDisconnected() const noexcept override {
+        std::lock_guard<std::recursive_mutex> lock(m_mutex);
+        return m_state.status == SessionStatus::Disconnected;
+    }
     [[nodiscard]] bool isWithinSchedule(int64_t nowsecs = 0) const noexcept override;
 public:
     FFStatus handleLogonReceived(const typename Dialect::Logon &msg) noexcept;

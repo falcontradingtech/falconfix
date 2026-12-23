@@ -28,6 +28,7 @@ class TCPAcceptorConnection final : public IConnection {
     struct Guard {
         std::recursive_mutex mutex;
         TCPAcceptorConnection *connection{nullptr}; // null once detached
+        bool accepting{true};
     };
     std::shared_ptr<Guard> m_guard{std::make_shared<Guard>()};
 
@@ -47,6 +48,7 @@ public:
     FFStatus write(const char *data, std::size_t size) noexcept override;
     FFStatus writeAsync(const char *data, std::size_t size) noexcept override;
     void disconnect() noexcept override;
+    void stopAccepting() noexcept override;
     void close() noexcept override;
     void detach() noexcept override;
 

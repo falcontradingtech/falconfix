@@ -28,6 +28,8 @@ public:
     // Ends the current connection and returns without waiting for it: the session hears of the end by
     // onDisconnected(). An acceptor keeps listening and an initiator connects again.
     virtual void disconnect() noexcept = 0;
+    // An acceptor takes no new connection from here on; the current one goes on.
+    virtual void stopAccepting() noexcept {}
     // Ends the current connection and stops listening, for good.
     virtual void close() noexcept = 0;
     virtual void detach() noexcept = 0;

@@ -52,6 +52,7 @@ struct SessionConfig {
 
         uint64_t heartBtIntMs{30000};
         uint64_t reconnectIntervalMs{30000};
+        uint64_t logonTimeoutMs{10000};
         uint64_t logoutTimeoutMs{5000};
 
         bool disableHeartbeat{false};

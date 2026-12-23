@@ -135,6 +135,7 @@ public:
 
         out << "HeartBtInt=" << (c.heartBtIntMs / 1000ULL) << "\n";
         out << "ReconnectIntervalMs=" << c.reconnectIntervalMs << "\n";
+        out << "LogonTimeoutMs=" << c.logonTimeoutMs << "\n";
         out << "LogoutTimeoutMs=" << c.logoutTimeoutMs << "\n";
 
         out << "DisableHeartbeat=" << yn(c.disableHeartbeat) << "\n";

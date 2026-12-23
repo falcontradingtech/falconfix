@@ -356,6 +356,10 @@ SessionConfig::Connection::fromParams(const Params &parameters) {
         ? static_cast<uint64_t>(getIntOr(parameters, "ReconnectInterval", 30)) * 1000ULL
         : static_cast<uint64_t>(getIntOrAlias(parameters, "ReconnectInterval", "ReconnectIntervalMs", 30000));
 
+    c.logonTimeoutMs = parameters.find("LogonTimeout") != parameters.end()
+        ? static_cast<uint64_t>(getIntOr(parameters, "LogonTimeout", 10)) * 1000ULL
+        : static_cast<uint64_t>(getIntOr(parameters, "LogonTimeoutMs", 10000));
+
     const bool hasLogoutSeconds = parameters.find("LogoutTimeout") != parameters.end();
     const bool hasLogoutMs = parameters.find("LogoutTimeoutMs") != parameters.end();
     c.logoutTimeoutMs = hasLogoutSeconds

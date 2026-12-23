@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <future>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -343,4 +344,78 @@ TEST(FIXSessionTests, LogoutAskedDuringAResendIsReportedWhenTheConnectionEnds) {
 	ASSERT_TRUE(waiting.session->doLogout("end of day").ok());
 	ASSERT_TRUE(waiting.session->onDisconnected().ok());
 	EXPECT_EQ(waiting.app.logouts.load(), 1);
+}
+
+TEST(FIXSessionTests, AcceptorDropsAPeerThatDoesNotLogOn) {
+	const int32_t port = falconfix::test::findFreeLoopbackPort();
+	Engine engine(config("acceptor", port, "HeartBtInt=30\nLogonTimeout=1\n"));
+
+	for (int32_t round = 1; round <= 2; ++round) {
+		SilentPeer peer;
+		ASSERT_TRUE(peer.connect(port)) << "round " << round;
+		EXPECT_FALSE(peer.isDisconnected(500ms));
+		EXPECT_TRUE(peer.isDisconnected(4s));
+	}
+	EXPECT_EQ(engine.app.logouts.load(), 0);
+}
+
+TEST(FIXSessionTests, InitiatorReconnectsAfterAnUnansweredLogon) {
+	SilentPeer peer;
+	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nLogonTimeout=1\n"));
+
+	ASSERT_TRUE(peer.accept(4s));
+	EXPECT_TRUE(peer.receives("\x01" "35=A\x01", 1s));
+	EXPECT_TRUE(peer.isDisconnected(4s));
+	ASSERT_TRUE(peer.accept(4s));
+	peer.send(logon(1));
+	EXPECT_TRUE(engine.logsOn(1));
+	EXPECT_FALSE(peer.isDisconnected(2500ms));
+}
+
+TEST(FIXSessionTests, InitiatorReconnectsAfterAnUnansweredHandshake) {
+	SilentPeer peer;
+	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nLogonTimeout=1\nUseSSL=Y\nSSLVerifyPeer=N\n"));
+
+	for (int32_t round = 1; round <= 2; ++round) {
+		ASSERT_TRUE(peer.accept(4s)) << "round " << round;
+		EXPECT_TRUE(peer.isDisconnected(4s));
+	}
+}
+
+TEST(FIXSessionTests, StopWaitsForTheLogoutAnswerAndTakesNoNewConnection) {
+	const int32_t port = falconfix::test::findFreeLoopbackPort();
+	Engine engine(config("acceptor", port, "HeartBtInt=30\nLogoutTimeout=5\n"));
+
+	SilentPeer peer;
+	ASSERT_TRUE(peer.connect(port));
+	peer.send(logon(1));
+	ASSERT_TRUE(engine.logsOn(1));
+
+	auto stopped = std::async(std::launch::async, [&] { engine.runtime->stop(); });
+	ASSERT_TRUE(peer.receives("58=engine shutdown", 2s));
+	SilentPeer late;
+	if (late.connect(port)) {
+		late.send(logon(1));
+	}
+	EXPECT_FALSE(peer.isDisconnected(500ms));
+	EXPECT_EQ(stopped.wait_for(0s), std::future_status::timeout);
+
+	peer.send(logout(2));
+	EXPECT_EQ(stopped.wait_for(2s), std::future_status::ready);
+	EXPECT_TRUE(peer.isDisconnected(1s));
+	EXPECT_EQ(engine.app.logons.load(), 1);
+	EXPECT_EQ(engine.app.logouts.load(), 1);
+}
+
+TEST(FIXSessionTests, StopGivesUpOnAnUnansweredLogout) {
+	SilentPeer peer;
+	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nLogoutTimeout=1\n"));
+	ASSERT_TRUE(peer.accept(4s));
+	peer.send(logon(1));
+	ASSERT_TRUE(engine.logsOn(1));
+
+	auto stopped = std::async(std::launch::async, [&] { engine.runtime->stop(); });
+	EXPECT_TRUE(peer.isDisconnected(4s));
+	EXPECT_EQ(stopped.wait_for(1s), std::future_status::ready);
+	EXPECT_EQ(engine.app.logouts.load(), 1);
 }
