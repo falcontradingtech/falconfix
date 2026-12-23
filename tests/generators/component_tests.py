@@ -534,11 +534,15 @@ def _parse_members(scope_text: str) -> dict:
 			'name': match.group(2)
 		})
 
-	setter_pattern = r'void\s+set(\w+)\((const\s+)?(types::\w+(?:<\d+>)?)\s+&?v\)\s+noexcept'
+	# A text setter takes a TextRef: its type is the one of the member.
+	setter_pattern = r'void\s+set(\w+)\((types::\w+|falconfix::TextRef)\s+v\)\s+noexcept'
 	for match in re.finditer(setter_pattern, scope_text):
+		name, param_type = match.groups()
+		if param_type == 'falconfix::TextRef':
+			param_type = f"types::{fields[name]['type']}<{fields[name]['size']}>"
 		methods['setters'].append({
-			'name': match.group(1),
-			'param_type': match.group(3)
+			'name': name,
+			'param_type': param_type
 		})
 
 	has_pattern = r'bool\s+has(\w+)\(\)\s+const\s+noexcept'

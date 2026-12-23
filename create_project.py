@@ -48,7 +48,7 @@ class ProjectCreator:
         xml_file: str,
         fix_version: Optional[str] = None,
         message_filter: Optional[str] = None,
-        string_size_template: bool = False,
+        config: Optional[str] = None,
     ):
         """Initialize the project creator.
 
@@ -58,14 +58,14 @@ class ProjectCreator:
             xml_file: Path to the FIX XML specification
             fix_version: Optional FIX version override
             message_filter: Optional comma-separated list of messages to generate
-            string_size_template: Whether to enable string size templates
+            config: Optional INI with the size of the text fields
         """
         self.project_name = project_name
         self.output_dir = Path(output_dir).resolve()
         self.xml_file = Path(xml_file).resolve()
         self.fix_version = fix_version
         self.message_filter = message_filter
-        self.string_size_template = string_size_template
+        self.config = Path(config).resolve() if config else None
 
         # Paths
         self.script_dir = Path(__file__).parent.resolve()
@@ -173,8 +173,8 @@ class ProjectCreator:
         if self.message_filter:
             cmd.extend(["--message-filter", self.message_filter])
 
-        if self.string_size_template:
-            cmd.append("--string-size-template")
+        if self.config:
+            cmd.extend(["--config", str(self.config)])
 
         try:
             # Set UTF-8 encoding for Python output
@@ -564,9 +564,8 @@ Examples:
         help="Comma-separated list of messages to generate",
     )
     parser.add_argument(
-        "--string-size-template",
-        action="store_true",
-        help="Enable string size templates",
+        "--config",
+        help="INI with the size of the text fields that differ from the defaults",
     )
 
     return parser.parse_args()
@@ -582,7 +581,7 @@ def main() -> int:
             xml_file=args.xml_file,
             fix_version=args.fix_version,
             message_filter=args.message_filter,
-            string_size_template=args.string_size_template,
+            config=args.config,
         )
         creator.create()
         return 0

@@ -9,7 +9,7 @@ types.py - FIX Protocol Type Classification and Constants
 Centralizes FIX type categorization and their properties.
 """
 
-from typing import Set, Dict
+from typing import Set
 
 # ===== CHARACTER TYPES =====
 PRIMITIVE_CHAR: Set[str] = {
@@ -140,70 +140,17 @@ def classify_fix_type(ftype: str) -> str:
     return "string"
 
 
-def resolve_cpp_type(field_name: str, fix_type: str, string_size_map: Dict[str, int] = None) -> str:
-    """
-    Resolve the C++ type based on classify_fix_type() and string_size_map.
-
-    Args:
-        field_name: FIX field name
-        fix_type: FIX type (e.g., "STRING", "INT", "PRICE")
-        string_size_map: String size mapping (field -> size or type -> size)
-
-    Returns:
-        C++ type (e.g., "STRING<32>", "INT", "FLOAT")
-    """
-    if string_size_map is None:
-        string_size_map = {"default": 32}
-
-    t = fix_type.upper()
-    category = classify_fix_type(t)
-
-    # STRING-LIKE: STRING<N>, CURRENCY<N>, EXCHANGE<N>, etc.
+def resolve_cpp_type(fix_type: str, text_size: int) -> str:
+    """The C++ type of a field, as types.h names it: "STRING<32>", "INT", "FLOAT". Only a text uses the size."""
+    category = classify_fix_type(fix_type)
     if category == "string":
-        from .strings import normalize_name
-        fname = normalize_name(field_name)
-
-        # Lookup by field name first
-        if fname in string_size_map:
-            sz = string_size_map[fname]
-        # Then by type
-        elif t in string_size_map:
-            sz = string_size_map[t]
-        # Fallback
-        else:
-            sz = string_size_map.get("default", 32)
-
-        return f"{t}<{sz}>"
-
-    # INTEGERS
-    if category == "int":
-        return t
-
-    # FLOAT
-    if category == "float":
-        return "FLOAT"
-
-    # BOOLEAN
-    if category == "bool":
-        return "BOOLEAN"
-
-    # CHAR
-    if category == "char":
-        return "CHAR"
-
-    # TEMPORAL
-    if category == "timestamp":
-        return "UTCTIMESTAMP"
-    if category == "date":
-        return "UTCDATEONLY"
-    if category == "timeonly":
-        return "UTCTIMEONLY"
-
-    # Fallback
-    return "STRING<32>"
+        return f"{fix_type}<{text_size}>"
+    names = {"float": "FLOAT", "bool": "BOOLEAN", "char": "CHAR", "timestamp": "UTCTIMESTAMP", "date": "UTCDATEONLY",
+             "timeonly": "UTCTIMEONLY"}
+    return names.get(category, fix_type)
 
 
-def max_value_encode_bytes(fix_type: str, field_name: str, string_size_map: Dict[str, int] | None = None) -> int:
+def max_value_encode_bytes(fix_type: str, text_size: int) -> int:
     """
     Returns the maximum number of bytes for the encoded VALUE of a FIX field
     (excluding the tag number, '=', and SOH delimiter).
@@ -216,10 +163,8 @@ def max_value_encode_bytes(fix_type: str, field_name: str, string_size_map: Dict
       UTCDATEONLY/LOCALMKTDATE (YYYYMMDD as int32): 8 bytes
       UTCTIMEONLY (HH:MM:SS.sss): 12 bytes
       UTCTIMESTAMP (YYYYMMDD-HH:MM:SS.sss): 21 bytes
-      STRING-like<N>: N bytes
+      STRING-like: the size of the text
     """
-    if string_size_map is None:
-        string_size_map = {}
     t = (fix_type or "STRING").upper()
     if t in INT_LIKE_TYPES:
         return 20
@@ -235,11 +180,4 @@ def max_value_encode_bytes(fix_type: str, field_name: str, string_size_map: Dict
         return 12
     if t in TEMPORAL_TIMESTAMP_TYPES:
         return 21
-    # STRING-like: look up by field name, then type, then default
-    from .strings import normalize_name
-    fname = normalize_name(field_name)
-    if fname in string_size_map:
-        return int(string_size_map[fname])
-    if t in string_size_map:
-        return int(string_size_map[t])
-    return int(string_size_map.get("default", 32))
+    return text_size

@@ -11,11 +11,11 @@
 namespace falconfix {
 
 class SessionID {
-    using FixedString32 = FixedString<32>;
+    using Text = FixedString<36>;
 
-    FixedString32 m_beginString;
-    FixedString32 m_senderCompID;
-    FixedString32 m_targetCompID;
+    Text m_beginString;
+    Text m_senderCompID;
+    Text m_targetCompID;
     uint64_t m_hash{0};
 
 public:
@@ -30,9 +30,9 @@ public:
           m_hash(computeHash(m_beginString, m_senderCompID, m_targetCompID)) {
     }
 
-    const FixedString32 &beginString() const noexcept { return m_beginString; }
-    const FixedString32 &senderCompID() const noexcept { return m_senderCompID; }
-    const FixedString32 &targetCompID() const noexcept { return m_targetCompID; }
+    const Text &beginString() const noexcept { return m_beginString; }
+    const Text &senderCompID() const noexcept { return m_senderCompID; }
+    const Text &targetCompID() const noexcept { return m_targetCompID; }
 
     uint64_t hash64() const noexcept { return m_hash; }
     size_t hash() const noexcept { return static_cast<size_t>(m_hash); }
@@ -81,7 +81,7 @@ public:
     }
 
 private:
-    static uint64_t fnv1a64_update(uint64_t h, const FixedString32 &s) noexcept {
+    static uint64_t fnv1a64_update(uint64_t h, const Text &s) noexcept {
         for (size_t i = 0; i < s.size(); ++i) {
             h ^= static_cast<uint8_t>(s[i]);
             h *= 1099511628211ULL;
@@ -89,9 +89,9 @@ private:
         return h;
     }
 
-    static uint64_t computeHash(const FixedString32 &begin,
-                                const FixedString32 &sender,
-                                const FixedString32 &target) noexcept {
+    static uint64_t computeHash(const Text &begin,
+                                const Text &sender,
+                                const Text &target) noexcept {
         uint64_t h = 1469598103934665603ULL;
         h = fnv1a64_update(h, begin);
         h ^= '|'; h *= 1099511628211ULL;

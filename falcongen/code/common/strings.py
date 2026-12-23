@@ -6,70 +6,8 @@
 """
 strings.py - String Manipulation and Naming Utilities
 
-Functions for name normalization, FIX version names, string sizes, etc.
+Functions for name normalization, FIX version names, etc.
 """
-
-from pathlib import Path
-from typing import Dict
-import yaml
-
-# ===== GLOBAL STATE FOR STRING SIZES =====
-# This global is compatibility with old code. 
-# New code should pass string_size_map as parameter.
-_STRING_SIZE_MAP: Dict[str, int] = {"default": 32}
-
-
-def load_string_size_map(path: Path) -> None:
-    """
-    Loads config/string_sizes.yaml and populates global _STRING_SIZE_MAP.
-    
-    Expected file:
-        default: 32
-        categories:
-            STRING: 32
-            CURRENCY: 3
-        fields:
-            ClOrdID: 64
-            Symbol: 8
-    """
-    global _STRING_SIZE_MAP
-    
-    path = Path(path)
-    
-    if not path.exists():
-        _STRING_SIZE_MAP = {"default": 32}
-        return
-    
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    
-    default_sz = int(data.get("default", 32))
-    merged = {"default": default_sz}
-    
-    # categories + fields
-    for grp in ("categories", "fields"):
-        block = data.get(grp, {}) or {}
-        for k, v in block.items():
-            if isinstance(v, int):
-                merged[normalize_name(k)] = v
-    
-    _STRING_SIZE_MAP = merged
-
-
-def get_string_size(field_name: str, fix_type: str) -> int:
-    """
-    Returns string size for a field.
-    
-    Uses global _STRING_SIZE_MAP that is populated by load_string_size_map().
-    """
-    fname = normalize_name(field_name)
-    if fname in _STRING_SIZE_MAP:
-        return _STRING_SIZE_MAP[fname]
-    
-    t = fix_type.upper()
-    if t in _STRING_SIZE_MAP:
-        return _STRING_SIZE_MAP[t]
-    
-    return _STRING_SIZE_MAP.get("default", 32)
 
 
 def normalize_name(name: str) -> str:

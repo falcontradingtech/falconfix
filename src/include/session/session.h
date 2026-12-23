@@ -139,6 +139,8 @@ private:
 
     FFStatus sendLogon() noexcept;
     FFStatus sendLogout(std::string_view reason) noexcept;
+    template<typename MessageT>
+    void setFittingText(MessageT &msg, std::string_view text) noexcept;
     FFStatus sendHeartbeat() noexcept;
     FFStatus sendTestRequest() noexcept;
 

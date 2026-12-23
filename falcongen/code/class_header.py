@@ -8,7 +8,7 @@ class_header.py - The declaration of a class: the .h of a message, of the header
 """
 
 from code.common import is_string_like
-from code.cpp_class import CppClass, CppField, Kind, indent
+from code.cpp_class import CppClass, Kind, indent
 
 
 def header_file(cls: CppClass, namespace: str, version: str) -> str:
@@ -82,7 +82,8 @@ def _private(cls: CppClass) -> str:
     for kind, name, _target in cls.items:
         if kind == "field":
             entry = cls.fields[name]
-            out += f"types::{entry.cpp_type} m_{name}{{{null_value(entry)}}};\n"
+            initial = "" if is_string_like(entry.fix_type) else f"fields::NULL_{entry.fix_type}"
+            out += f"types::{entry.cpp_type} m_{name}{{{initial}}};\n"
         elif kind == "component":
             out += f"{_component_type(cls, name)} m_{name}{{}};\n"
         else:
@@ -91,10 +92,6 @@ def _private(cls: CppClass) -> str:
         out += "\n"
     return out + ("uint64_t m_presence{0};\n\n" if cls.nwords == 1 else
                   "std::array<uint64_t, NWORDS> m_presence{};\n\n")
-
-
-def null_value(entry: CppField) -> str:
-    return f"fields::{entry.name}_NULL" if is_string_like(entry.fix_type) else f"fields::NULL_{entry.fix_type}"
 
 
 def _component_type(cls: CppClass, name: str) -> str:
@@ -208,9 +205,11 @@ def _mutators(cls: CppClass) -> str:
     for kind, name, _target in cls.items:
         if kind == "field":
             entry = cls.fields[name]
-            value = f"const types::{entry.cpp_type} &v" if is_string_like(entry.fix_type) else f"types::{entry.cpp_type} v"
+            is_text = is_string_like(entry.fix_type)
+            value = "falconfix::TextRef" if is_text else f"types::{entry.cpp_type}"
+            store = f"m_{name}.assign(v);" if is_text else f"m_{name} = v;"
             word, mask = _presence_bit(cls, name)
-            out += f"void set{name}({value}) noexcept {{ m_{name} = v; {word} |= {mask}; }}\n"
+            out += f"void set{name}({value} v) noexcept {{ {store} {word} |= {mask}; }}\n"
         elif kind == "group":
             out += (f"void add{name}Group(const {name} &item) {{ m_{name}Group.push_back(item); }}\n"
                     f"void add{name}Group({name} &&item) noexcept {{ m_{name}Group.push_back(std::move(item)); }}\n")

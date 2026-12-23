@@ -9,6 +9,7 @@ rm -rf code/__pycache__
 XML_FILE=""
 RUN_TESTS=0
 MESSAGE_FILTER=""
+CONFIG=""
 OUTPUT_DIR="output"
 FULL_GENERATION=0
 
@@ -44,6 +45,10 @@ while [[ $# -gt 0 ]]; do
 			;;
 		--message-filter)
 			MESSAGE_FILTER="$2"
+			shift 2
+			;;
+		--config)
+			CONFIG="$2"
 			shift 2
 			;;
 		--output-dir)
@@ -116,7 +121,7 @@ GEN_ARGS=(--xml-file="$XML_FILE")
 if [[ -n "$MESSAGE_FILTER" ]]; then
 	GEN_ARGS+=(--message-filter="$MESSAGE_FILTER")
 fi
-python3 falcon-gen.py "${GEN_ARGS[@]}" --output-dir="$OUTPUT_DIR"
+python3 falcon-gen.py "${GEN_ARGS[@]}" ${CONFIG:+--config="$CONFIG"} --output-dir="$OUTPUT_DIR"
 write_protocol_cmake "${OUTPUT_DIR}/cpp/${FIX_VERSION}"
 
 # The tests of this version: next to the sources when they go to another folder,

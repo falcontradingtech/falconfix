@@ -15,24 +15,38 @@
 namespace falconfix {
 
 template <std::size_t N>
-struct FixedString {
-    static_assert(N > 0 && N <= 65536, "FixedString size must be 1-65536");
+struct FixedString;
 
-    std::array<char, N> m_data{};
-    uint16_t            m_size{0};
+// The text given to a setter of a message, whatever the type it comes in. It remembers that a FixedString had already
+// cut the text, so that the cut is not lost on the way from one to another.
+struct TextRef {
+    std::string_view view{};
+    bool truncated{false};
+
+    constexpr TextRef(const char *text) noexcept : view(text ? text : "") {}
+    constexpr TextRef(const char *text, std::size_t size) noexcept : view(text, size) {}
+    constexpr TextRef(std::string_view text) noexcept : view(text) {}
+    constexpr TextRef(const std::string &text) noexcept : view(text) {}
+    template <std::size_t N>
+    constexpr TextRef(const FixedString<N> &text) noexcept : view(text.view()), truncated(text.truncated()) {}
+};
+
+// Text of up to N characters, held inside the object. A longer text keeps its first N characters and truncated()
+// says so until another text comes: a message refuses to send a field in that state.
+template <std::size_t N>
+struct FixedString {
+    static_assert(N > 0 && N <= 65535, "FixedString size must be 1-65535");
+
+    std::array<char, N + 1> m_data; // only what is before the terminator has a value: zeroing the rest costs in groups
+    bool                    m_truncated{false};
+    uint16_t                m_size{0};
 
     // =============================================================
     // CTORs (constexpr + noexcept)
     // =============================================================
-    constexpr FixedString() noexcept = default;
+    constexpr FixedString() noexcept { m_data[0] = '\0'; }
 
-    // literal (compile-time, zero runtime cost)
-    constexpr FixedString(const char *s, std::size_t size) noexcept
-        : m_size(static_cast<uint16_t>(size)) {
-        if (m_size >= N) m_size = N - 1;
-        std::memcpy(m_data.data(), s, m_size);
-        m_data[m_size] = '\0';
-    }
+    constexpr FixedString(const char *s, std::size_t size) noexcept { assign(s, size); }
 
     // Deduction for literal strings
     template <std::size_t M>
@@ -55,34 +69,35 @@ struct FixedString {
 
     constexpr FixedString(const char *s) noexcept;
 
-    constexpr void assign(FixedString<N> other) noexcept {
-        m_size = other.size();
-        std::memcpy(m_data.data(), other.data(), m_size);
-        m_data[m_size] = '\0';
-    }
     constexpr void assign(const char *s) noexcept {
         if (!s) return;
-        std::size_t len = std::strlen(s);
-        len = std::min(len, N-1);
-        m_size = static_cast<uint16_t>(len);
-        std::memcpy(m_data.data(), s, len);
-        m_data[m_size] = '\0';
+        assign(s, std::char_traits<char>::length(s));
     }
     constexpr void assign(const char *s, std::size_t count) noexcept {
-        count = std::min(count, N-1);
-        m_size = static_cast<uint16_t>(count);
-        std::memcpy(m_data.data(), s, m_size);
+        m_truncated = count > N;
+        m_size = static_cast<uint16_t>(std::min(count, N));
+        std::char_traits<char>::move(m_data.data(), s, m_size);
         m_data[m_size] = '\0';
     }
     constexpr void assign(std::string_view sv) noexcept { assign(sv.data(), sv.size()); }
     constexpr void assign(const std::string &s) noexcept { assign(s.data(), s.size()); }
+    constexpr void assign(const TextRef &text) noexcept {
+        assign(text.view.data(), text.view.size());
+        m_truncated |= text.truncated;
+    }
 
-    constexpr void clear() noexcept { m_data[0] = '\0'; m_size = 0; }
+    template <std::size_t M>
+    constexpr void assign(const FixedString<M> &other) noexcept { assign(TextRef(other)); }
+
+    // Whether the text given was longer than the N characters kept.
+    [[nodiscard]] constexpr bool truncated() const noexcept { return m_truncated; }
+
+    constexpr void clear() noexcept { m_data[0] = '\0'; m_size = 0; m_truncated = false; }
     [[nodiscard]] constexpr bool empty() const noexcept { return m_size == 0; }
     constexpr std::size_t size() const noexcept  { return m_size; }
     constexpr std::size_t length() const noexcept { return m_size; }
-    constexpr std::size_t capacity() const noexcept { return N-1; }
-    constexpr std::size_t max_size() const noexcept { return N-1; }
+    constexpr std::size_t capacity() const noexcept { return N; }
+    constexpr std::size_t max_size() const noexcept { return N; }
 
     constexpr const char *c_str() const noexcept { return m_data.data(); }
     constexpr const char *data() const noexcept { return m_data.data(); }
@@ -119,26 +134,25 @@ struct FixedString {
     // APPEND METHODS (like std::string)
     // =============================================================
     constexpr FixedString &append(int64_t value) noexcept {
-        if (m_size >= N - 1) return *this;  // mo space
-
-        char* start = m_data.data() + m_size;
-        char* end   = m_data.data() + N - 1;  // -1 para '\0'
+        char *start = m_data.data() + m_size;
+        char *end   = m_data.data() + N;
 
         auto [ptr, ec] = std::to_chars(start, end, value);
 
         if (ec == std::errc{}) {
             m_size = static_cast<uint16_t>(ptr - m_data.data());
             m_data[m_size] = '\0';
+        }
+        else {
+            m_truncated = true;
         }
 
         return *this;
     }
 
     constexpr FixedString &append(uint64_t value) noexcept {
-        if (m_size >= N - 1) return *this;
-
-        char* start = m_data.data() + m_size;
-        char* end   = m_data.data() + N - 1;
+        char *start = m_data.data() + m_size;
+        char *end   = m_data.data() + N;
 
         auto [ptr, ec] = std::to_chars(start, end, value);
 
@@ -146,15 +160,16 @@ struct FixedString {
             m_size = static_cast<uint16_t>(ptr - m_data.data());
             m_data[m_size] = '\0';
         }
+        else {
+            m_truncated = true;
+        }
 
         return *this;
     }
 
     constexpr FixedString &append(double value, int32_t precision = 6) noexcept {
-        if (m_size >= N - 1) return *this;
-
-        char* start = m_data.data() + m_size;
-        char* end   = m_data.data() + N - 1;
+        char *start = m_data.data() + m_size;
+        char *end   = m_data.data() + N;
 
         std::chars_format fmt = (precision <= 0) ? std::chars_format::general : std::chars_format::fixed;
         auto [ptr, ec] = std::to_chars(start, end, value, fmt, precision);
@@ -163,14 +178,20 @@ struct FixedString {
             m_size = static_cast<uint16_t>(ptr - m_data.data());
             m_data[m_size] = '\0';
         }
+        else {
+            m_truncated = true;
+        }
 
         return *this;
     }
 
     constexpr FixedString &append(char c) noexcept {
-        if (m_size < N - 1) {
+        if (m_size < N) {
             m_data[m_size++] = c;
             m_data[m_size] = '\0';
+        }
+        else {
+            m_truncated = true;
         }
         return *this;
     }
@@ -182,8 +203,9 @@ struct FixedString {
     }
 
     constexpr FixedString &append(const char *s, std::size_t count) noexcept {
-        std::size_t avail = N - 1 - m_size;
+        std::size_t avail = N - m_size;
         std::size_t copy = std::min(count, avail);
+        m_truncated |= copy < count;
         std::memcpy(m_data.data() + m_size, s, copy);
         m_size += static_cast<uint16_t>(copy);
         m_data[m_size] = '\0';
@@ -195,8 +217,9 @@ struct FixedString {
     }
 
     constexpr FixedString &append(std::size_t n, char c) noexcept {
-        std::size_t avail = N - 1 - m_size;
+        std::size_t avail = N - m_size;
         std::size_t copy = std::min(n, avail);
+        m_truncated |= copy < n;
         std::fill_n(m_data.data() + m_size, copy, c);
         m_size += static_cast<uint16_t>(copy);
         m_data[m_size] = '\0';
@@ -205,6 +228,7 @@ struct FixedString {
 
     template <std::size_t M>
     constexpr FixedString &append(const FixedString<M> &other) noexcept {
+        m_truncated |= other.truncated();
         return append(other.data(), other.size());
     }
 
@@ -287,7 +311,7 @@ template <std::size_t N>
 FixedString(const char (&)[N]) -> FixedString<N-1>;
 
 template <std::size_t N>
-constexpr FixedString<N>::FixedString(const char* s) noexcept {
+constexpr FixedString<N>::FixedString(const char *s) noexcept {
     assign(s);
 }
 

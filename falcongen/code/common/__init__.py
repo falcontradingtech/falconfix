@@ -24,7 +24,6 @@ from .fix_types import (
 )
 from .indentation import normalize_generated_indentation
 from .strings import (
-    load_string_size_map,
     namespace_from_version,
     normalize_name,
     normalize_version_string,

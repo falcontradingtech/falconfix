@@ -489,11 +489,18 @@ SessionConfig::SessionSchedule::fromParams(const Params &parameters) {
 }
 
 SessionID SessionSettings::buildSessionID(const SessionConfig::Params &parameters) {
-    return SessionID(
+    const SessionID sid(
         getOr(parameters, "BeginString"),
         getOr(parameters, "SenderCompID"),
         getOr(parameters, "TargetCompID")
     );
+    if (sid.beginString().truncated() || sid.senderCompID().truncated() || sid.targetCompID().truncated()) {
+        throw std::runtime_error("BeginString, SenderCompID and TargetCompID have at most "
+                                 + std::to_string(sid.senderCompID().capacity()) + " characters: "
+                                 + getOr(parameters, "BeginString") + ":" + getOr(parameters, "SenderCompID")
+                                 + "->" + getOr(parameters, "TargetCompID"));
+    }
+    return sid;
 }
 
 ProtocolVersion SessionSettings::parseProtocolVersion(std::string_view beginString) noexcept {

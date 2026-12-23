@@ -100,6 +100,15 @@ TEST(SessionSettingsParsingTests, ParsesFileStoreTypeWithPath) {
 	EXPECT_EQ(cfg.storage.path, "/tmp/store");
 }
 
+TEST(SessionSettingsParsingTests, RefusesACompIDThatDoesNotFit) {
+	const auto ini = [](std::size_t size) {
+		return "[DEFAULT]\nConnectionType=initiator\nSocketConnectHost=127.0.0.1\nSocketConnectPort=35001\n\n"
+			   "[SESSION]\nBeginString=FIX.4.4\nTargetCompID=SERVER\nSenderCompID=" + std::string(size, 'C') + "\n";
+	};
+	EXPECT_EQ(parseSingle(ini(36)).sessionID.senderCompID().size(), 36U);
+	EXPECT_THROW((void)parseSingle(ini(37)), std::runtime_error);
+}
+
 TEST(SessionSettingsParsingTests, ParsesAcceptorConnection) {
 	const auto ini = std::string{
 		"[DEFAULT]\n"

@@ -226,6 +226,14 @@ TEST_P(SessionFaultTests, OnConnectedWhileConnectedIsNoOp) {
 	EXPECT_EQ(connection.writes.size(), writesBefore);
 }
 
+TEST_P(SessionFaultTests, ALogoutWithALongReasonIsSentWithTheTextCut) {
+	logon();
+	EXPECT_TRUE(session->doLogout(std::string(300, 'r')).ok());
+	const std::string sent(connection.writes.back());
+	EXPECT_NE(sent.find("\x01""35=5\x01"), std::string::npos);
+	EXPECT_NE(sent.find("\x01""58=" + std::string(256, 'r') + '\x01'), std::string::npos);
+}
+
 TEST_P(SessionFaultTests, LogoutSendFailureIsReported) {
 	logon();
 	connection.failWrite = true;

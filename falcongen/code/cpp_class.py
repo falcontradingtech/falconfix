@@ -16,6 +16,7 @@ from enum import Enum, auto
 
 from code.common import max_value_encode_bytes, resolve_cpp_type
 from code.dictionary import Dictionary, Item, Scope
+from code.text_sizes import TextSize, TextSizes
 
 
 class Kind(Enum):
@@ -38,6 +39,7 @@ class CppField:
     cpp_type: str
     required: bool
     bit: int
+    text: TextSize  # of a text field
 
 
 @dataclass
@@ -71,11 +73,11 @@ class CppClass:
     def max_encode_size(self) -> int:
         """The bytes of the tags of this class, without its components and the entries of its groups."""
         if self.kind == Kind.GROUPS_COMPONENT:
-            return max(10, sum(_encoded_size(g.name, self.numbers[g.name], "INT") for g in self.groups))
-        return sum(_encoded_size(f.name, f.number, f.fix_type) for f in self.fields.values()) or 32
+            return max(10, sum(_encoded_size(self.numbers[g.name], "INT") for g in self.groups))
+        return sum(_encoded_size(f.number, f.fix_type, f.text.characters) for f in self.fields.values()) or 32
 
 
-def build(dictionary: Dictionary, kind: Kind, scope: Scope) -> CppClass:
+def build(dictionary: Dictionary, sizes: TextSizes, kind: Kind, scope: Scope) -> CppClass:
     types = dictionary.field_types()
     numbers = dictionary.field_numbers()
 
@@ -85,9 +87,10 @@ def build(dictionary: Dictionary, kind: Kind, scope: Scope) -> CppClass:
         for item in scope.items:
             if item.kind == "field":
                 fix_type = types[item.name]
+                text = sizes.of(item.name, fix_type)
                 cls.fields[item.name] = CppField(item.name, numbers[item.name], fix_type,
-                                                 resolve_cpp_type(item.name, fix_type), item.target.required,
-                                                 bit=len(cls.fields))
+                                                 resolve_cpp_type(fix_type, text.characters), item.target.required,
+                                                 bit=len(cls.fields), text=text)
             elif item.kind == "group":
                 cls.groups.append(make(group_kind, item.target, f"{cls.qualified_name}::"))
         return cls
@@ -99,5 +102,5 @@ def indent(text: str, levels: int = 1) -> str:
     return textwrap.indent(text, "    " * levels)
 
 
-def _encoded_size(name: str, number: int, fix_type: str) -> int:
-    return len(f"{number}=") + max_value_encode_bytes(fix_type, name) + 1
+def _encoded_size(number: int, fix_type: str, text_size: int = 0) -> int:
+    return len(f"{number}=") + max_value_encode_bytes(fix_type, text_size) + 1

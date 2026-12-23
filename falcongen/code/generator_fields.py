@@ -24,6 +24,7 @@ from code.common import (
     STRING_LIKE_TYPES,
 )
 from code.dictionary import Dictionary
+from code.text_sizes import TextSizes
 
 # ------------------------------------------------------------
 # null alignment
@@ -44,7 +45,7 @@ def _align(lines, type_col=45, name_col=45):
 # ============================================================
 # ENTRYPOINT PRINCIPAL
 # ============================================================
-def generate(core_dir: Path, dictionary: Dictionary):
+def generate(core_dir: Path, dictionary: Dictionary, sizes: TextSizes):
     fields = dictionary.fields
     ns = dictionary.namespace
     include_root = dictionary.version
@@ -92,7 +93,7 @@ def generate(core_dir: Path, dictionary: Dictionary):
         for f in fields:
             name = f.name
             fix_type = f.type
-            cpp = resolve_cpp_type(name, fix_type).upper()
+            cpp = resolve_cpp_type(fix_type, sizes.of(name, fix_type).characters)
             fh.write(f"using {name:<36} = {ns}::types::{cpp};\n")
 
         fh.write("\n} // namespace fields\n")
@@ -156,14 +157,14 @@ def generate(core_dir: Path, dictionary: Dictionary):
 
         # ----------------------------------------------------
         # NULL per TYPE (BOOLEAN, INT, PRICE, UTCTIMESTAMP, ...)
-        #   - STRING-like: no NULL per type (only per field)
+        #   - STRING-like: no NULL, an empty text is the absence
         # ----------------------------------------------------
         per_type_lines = []
 
         for t in alias_types:
             cat = classify_fix_type(t)  # uses FIX type name (INT, PRICE, STRING...)
 
-            # String-like → ignore here (we generate per field)
+            # String-like → no NULL
             if cat == "string":
                 continue
 
@@ -192,35 +193,6 @@ def generate(core_dir: Path, dictionary: Dictionary):
 
         fh.write("// Per-type nulls\n")
         fh.write(_align(per_type_lines))
-        fh.write("\n\n")
-
-        # ----------------------------------------------------
-        # NULL per FIELD — only STRING-like
-        #   Ex: inline constexpr STRING<32> Symbol_NULL = STRING<32>{};
-        # ----------------------------------------------------
-        field_lines = []
-
-        for f in fields:
-            fname = f.name
-            ftype = f.type
-
-            cpp_type = resolve_cpp_type(fname, ftype)   # ex: STRING<32>, CURRENCY<3>, INT, PRICE...
-            base = cpp_type.split("<", 1)[0]            # STRING, CURRENCY, INT, PRICE...
-
-            cat = classify_fix_type(base)
-
-            if cat != "string":
-                # Only generate null per field for STRING-like
-                continue
-
-            value = f"{ns}::types::{cpp_type}{{}}"
-            var_name = f"{fname}_NULL"
-            type_decl = f"inline constexpr {ns}::types::{cpp_type}"
-
-            field_lines.append((type_decl, var_name, value))
-
-        fh.write("// Per-field nulls (only for string-like types)\n")
-        fh.write(_align(field_lines))
         fh.write("\n\n")
 
         fh.write("} // namespace fields\n")

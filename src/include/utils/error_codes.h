@@ -112,6 +112,7 @@ namespace parse {
     static constexpr Code INVALID_CHECKSUM    = -4009;
     static constexpr Code INVALID_LENGTH      = -4010;
     static constexpr Code INVALID_MESSAGE_TYPE = -4011;
+    static constexpr Code VALUE_TOO_LONG      = -4012;
 }
 
 namespace validation {
@@ -121,6 +122,7 @@ namespace validation {
     static constexpr Code GROUP_COUNT_MISMATCH        = -4203;
     static constexpr Code COMPONENT_VALIDATION_FAILED = -4204;
     static constexpr Code ENCODE_FAILED               = -4205;
+    static constexpr Code VALUE_TOO_LONG              = -4206;
 }
 
 namespace session {
@@ -246,6 +248,7 @@ namespace application {
     case code::fix::parse::INVALID_CHECKSUM: return "fix::parse::invalid_checksum";
     case code::fix::parse::INVALID_LENGTH: return "fix::parse::invalid_length";
     case code::fix::parse::INVALID_MESSAGE_TYPE: return "fix::parse::invalid_message_type";
+    case code::fix::parse::VALUE_TOO_LONG: return "fix::parse::value_too_long";
 
     case code::fix::validation::MISSING_REQUIRED: return "fix::validation::missing_required";
     case code::fix::validation::INVALID_FIELD_VALUE: return "fix::validation::invalid_field_value";
@@ -253,6 +256,7 @@ namespace application {
     case code::fix::validation::GROUP_COUNT_MISMATCH: return "fix::validation::group_count_mismatch";
     case code::fix::validation::COMPONENT_VALIDATION_FAILED: return "fix::validation::component_validation_failed";
     case code::fix::validation::ENCODE_FAILED: return "fix::validation::encode_failed";
+    case code::fix::validation::VALUE_TOO_LONG: return "fix::validation::value_too_long";
 
     case code::fix::session::UNSUPPORTED_PROTOCOL: return "fix::session::unsupported_protocol";
     case code::fix::session::SESSION_CREATE_FAILED: return "fix::session::session_create_failed";

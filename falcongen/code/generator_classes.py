@@ -14,9 +14,10 @@ from code.class_source import source_file
 from code.common import open_generated_file, write_autogen_header
 from code.cpp_class import Kind, build
 from code.dictionary import Dictionary
+from code.text_sizes import TextSizes
 
 
-def generate(include_dir: Path, cpp_dir: Path, dictionary: Dictionary) -> None:
+def generate(include_dir: Path, cpp_dir: Path, dictionary: Dictionary, sizes: TextSizes) -> None:
     """The folders are the ones of the version: include/FIX4.4 and cpp/FIX4.4."""
     classes = [("messages", Kind.PART, part) for part in (dictionary.header, dictionary.trailer) if part]
     classes += [("messages", Kind.MESSAGE, message) for message in dictionary.messages]
@@ -25,7 +26,7 @@ def generate(include_dir: Path, cpp_dir: Path, dictionary: Dictionary) -> None:
         classes.append(("components", Kind.GROUPS_COMPONENT if only_groups else Kind.COMPONENT, component))
 
     for folder, kind, scope in classes:
-        cls = build(dictionary, kind, scope)
+        cls = build(dictionary, sizes, kind, scope)
         header = header_file(cls, dictionary.namespace, dictionary.version)
         source = source_file(cls, dictionary.namespace, dictionary.version, dictionary.begin_string)
         for path, text in ((include_dir / folder / f"{scope.name}.h", header),

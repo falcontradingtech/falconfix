@@ -11,7 +11,7 @@ C++20 FIX engine. CMake ≥3.16, MSVC (Windows) / GCC-Clang (Linux), GTest. Pyth
 | `tests/<module>/` | GTest suites; `tests/support/` = helpers; `tests/main.cpp` = runner. `tests/engine/**` is generated | yes* |
 | `apps/{client_fix,server_fix}/` | Example client/server executables | yes |
 | `benchmark/<module>/` | Google Benchmark perf tests + `benchmark/support/` harness | yes |
-| `falcongen/` | Python generator (`falcon-gen.py`, `code/`, `config/*.yaml`); its tests come from `tests/generators/` | yes |
+| `falcongen/` | Python generator (`falcon-gen.py`, `code/`); its tests come from `tests/generators/` | yes |
 | `cmake/` | Macros `add_lib_custom`, `add_test_custom`, `add_app_custom`, `add_benchmark_custom`, `AddGeneratedProtocols` | rarely |
 | `CMakeLists.txt`, `CMakePresets.json` | Root build config | rarely |
 | `build/` | Preset build output (vcpkg deps live here) | never (generated) |

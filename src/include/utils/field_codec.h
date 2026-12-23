@@ -4,6 +4,7 @@
 
 #include <cstdint>
 
+#include <utils/error_codes.h>
 #include <utils/string_utils.h>
 #include <utils/utc_timestamp.h>
 
@@ -11,11 +12,12 @@
 // says whether it is valid, and only writes to out when it is. parse_int64 and parse_double are in string_utils.h.
 namespace falconfix {
 
-// What the encode of a part of a message returns: where it stopped writing, or a null end and the tag of the field
-// that has no valid representation.
+// What the encode of a part of a message returns: where it stopped writing, or a null end, the tag of the field that
+// cannot be written and why.
 struct EncodeResult {
     char *end{nullptr};
     int32_t invalidTag{0};
+    errors::Code code{errors::code::SUCCESS};
 };
 
 [[nodiscard]] inline bool parse_bool(const char *begin, const char *end, bool &out) noexcept {

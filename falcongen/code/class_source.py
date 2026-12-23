@@ -7,13 +7,13 @@
 class_source.py - The functions of a class: the .cpp of a message, of the header, of the trailer and of a component.
 """
 
-from code.class_header import null_value
 from code.common import (
     PRIMITIVE_FLOAT,
     TEMPORAL_DATE_TYPES,
     TEMPORAL_TIME_TYPES,
     TEMPORAL_TIMESTAMP_TYPES,
     classify_fix_type,
+    is_string_like,
 )
 from code.cpp_class import CppClass, CppField, Kind, indent
 
@@ -58,7 +58,8 @@ def _reset(cls: CppClass) -> str:
     body = "m_Header.reset();\nm_Trailer.reset();\n" if cls.kind == Kind.MESSAGE else ""
     for kind, name, _target in cls.items:
         if kind == "field":
-            body += f"m_{name} = {null_value(cls.fields[name])};\n"
+            fix_type = cls.fields[name].fix_type
+            body += f"m_{name}.clear();\n" if is_string_like(fix_type) else f"m_{name} = fields::NULL_{fix_type};\n"
         elif kind == "component":
             body += f"m_{name}.reset();\n"
         else:
@@ -287,13 +288,15 @@ if (p < end) {{
 
 def _encode_part(cls: CppClass, call: str) -> str:
     """Encodes a component or an entry of a group. A failure goes up with the tag of the field."""
-    failure = _encode_failure(cls, "part.invalidTag")
+    failure = ("return falconfix::errors::fix_validation(part.code, part.invalidTag);" if cls.kind == Kind.MESSAGE
+               else "return part;")
     return f"if (const auto part = {call}; part.end != nullptr) {{ p = part.end; }}\nelse {{ {failure} }}\n"
 
 
-def _encode_failure(cls: CppClass, tag: str) -> str:
-    return (f"return FF_FIX_VALIDATION_ERR(INVALID_FIELD_VALUE, {tag});" if cls.kind == Kind.MESSAGE
-            else f"return {{nullptr, {tag}}};")
+def _encode_failure(cls: CppClass, code: str, entry: CppField) -> str:
+    if cls.kind == Kind.MESSAGE:
+        return f"return FF_FIX_VALIDATION_ERR({code}, field_id::{entry.name});"
+    return f"return {{nullptr, field_id::{entry.name}, falconfix::errors::code::fix::validation::{code}}};"
 
 
 def _encode_items(cls: CppClass, ns: str) -> str:
@@ -319,7 +322,9 @@ def _encode_value(cls: CppClass, entry: CppField, ns: str) -> str:
     member = f"m_{entry.name}"
     category = classify_fix_type(entry.fix_type)
     if category == "string":
-        return f"std::memcpy(p, {member}.data(), {member}.size()); p += {member}.size();"
+        check = ("" if entry.text.truncate else
+                 f"if ({member}.truncated()) [[unlikely]] {{ {_encode_failure(cls, 'VALUE_TOO_LONG', entry)} }} ")
+        return f"{check}std::memcpy(p, {member}.data(), {member}.size()); p += {member}.size();"
     if entry.fix_type == "BOOLEAN":
         return f"*p++ = {member} ? 'Y' : 'N';"
     if entry.fix_type == "CHAR":
@@ -332,7 +337,7 @@ def _encode_value(cls: CppClass, entry: CppField, ns: str) -> str:
         return f"p += {ns}::datetime::format_UTCTimestamp({member}, p, includeMilliseconds);"
     if entry.fix_type in PRIMITIVE_FLOAT:
         return (f"const std::size_t size = falconfix::write_double({member}, p); "
-                f"if (size == 0) {{ {_encode_failure(cls, f'field_id::{entry.name}')} }} p += size;")
+                f"if (size == 0) [[unlikely]] {{ {_encode_failure(cls, 'INVALID_FIELD_VALUE', entry)} }} p += size;")
     return f"p += falconfix::itoa({member}, p);"
 
 
@@ -408,7 +413,9 @@ def _set_field_case(entry: CppField) -> str:
     """Sets a field and returns, or leaves the switch when the text is not a value of its type."""
     case = f"case field_id::{entry.name}: "
     if classify_fix_type(entry.fix_type) == "string":
-        return f"{case}set{entry.name}({{begin, len}}); return FF_OK();\n"
+        check = ("" if entry.text.truncate else
+                 f"if (len > {entry.text.characters}) [[unlikely]] {{ return FF_FIX_PARSE_ERR(VALUE_TOO_LONG, tag); }} ")
+        return f"{case}{check}set{entry.name}({{begin, len}}); return FF_OK();\n"
     return (f"{case}if (types::{entry.cpp_type} v{{}}; falconfix::{_parse_function(entry)}(begin, end, v)) "
             f"{{ set{entry.name}(v); return FF_OK(); }} break;\n")
 

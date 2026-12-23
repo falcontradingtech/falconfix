@@ -139,7 +139,7 @@ python create_project.py ProductionApp ./projects \
   --xml-file spec/FIX44.xml \
   --fix-version FIX44 \
   --message-filter "Logon,Logout,NewOrderSingle,ExecutionReport" \
-  --string-size-template
+  --config my_sizes.ini
 ```
 
 ### Parameters
@@ -151,7 +151,7 @@ python create_project.py ProductionApp ./projects \
 | `--xml-file` | Yes | Path to FIX XML specification file |
 | `--fix-version` | No | FIX version (e.g., FIX44, FIX42) - auto-detected if omitted |
 | `--message-filter` | No | Comma-separated list of message types to generate (e.g., "NewOrderSingle,ExecutionReport") |
-| `--string-size-template` | No | Enable string size templates for optimization |
+| `--config` | No | INI with the size of the text fields that differ from the defaults ([how to](falcongen/README.md#2-the-size-of-the-text-fields)) |
 
 ### What Gets Generated
 

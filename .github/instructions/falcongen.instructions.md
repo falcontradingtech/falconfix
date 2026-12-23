@@ -3,7 +3,7 @@ applyTo: "falcongen/**/*.py"
 ---
 # falcongen (Python 3 generator)
 
-- Entry: `falcongen/falcon-gen.py`; test generator `tests/generators/generate_tests.py`; the dictionary model in `falcongen/code/dictionary.py` (the XML is read only there); the class of every message, component and group in `cpp_class.py`, `class_header.py` and `class_source.py`; the other files in `generator_*.py`; config `falcongen/config/*.yaml`.
+- Entry: `falcongen/falcon-gen.py`; test generator `tests/generators/generate_tests.py`; the dictionary model in `falcongen/code/dictionary.py` (the XML is read only there); the class of every message, component and group in `cpp_class.py`, `class_header.py` and `class_source.py`; the other files in `generator_*.py`; the size of the text fields, with the INI of the user, in `text_sizes.py`.
 - Emits `src/engine/**` (`tests/generators/` emits `tests/engine/**` and the samples). Change templates here, never the output.
 - Style: PEP 8, 4 spaces, type hints, `from __future__ import annotations`, `pathlib.Path` for paths.
 - Header: `# SPDX-License-Identifier: MIT` + copyright line; module docstring describing output.

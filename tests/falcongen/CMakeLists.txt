@@ -6,4 +6,6 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/session_contract_tests.py)
     add_test(NAME falcongen.dictionary
         COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/dictionary_tests.py)
+    add_test(NAME falcongen.text_sizes
+        COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/text_sizes_tests.py)
 endif()

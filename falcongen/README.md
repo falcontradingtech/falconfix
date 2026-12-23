@@ -1,10 +1,10 @@
 # FalconGen Usage Guide
 
-This guide explains how to use the FalconGen tools to generate code, prepare configuration files, and build/run benchmarks and roundtrip tests.
+This guide explains how to use the FalconGen tools to generate code, set the size of the text fields, and build/run benchmarks and roundtrip tests.
 
 ## 1. Generating Output and Code
 
-FalconGen generates the C++ code from the XML and YAML sources; `tests/generators/` generates its tests. The main entry point is the Python script:
+FalconGen generates the C++ code from the XML; `tests/generators/` generates its tests. The main entry point is the Python script:
 
 ```
 falcongen/falcon-gen.py
@@ -18,43 +18,51 @@ From the project root or the `falcongen/` directory, run:
 python3 falcon-gen.py
 ```
 
-This will process the protocol XML and YAML files and generate output in:
+This will process the protocol XML and generate output in:
 - `falcongen/output/cpp/` (C++ source code)
 - `falcongen/output/include/` (C++ headers)
 - `falcongen/output/tests/` (test files, when run through `run.sh`)
 
-## 2. Preparing Configuration Files
+## 2. The Size of the Text Fields
 
-Before code generation, make sure the configuration files are present in:
+A text field holds up to 36 characters, so that a UUID fits. The fields written for a person to read hold 256: the ones
+of the types `DATA` and `XMLDATA`, and the ones whose name ends in `Text`, `Desc`, `Issuer`, `Headline`, `Subject`, `URLLink`, `Dtls` or
+`Parameters`.
+
+A longer text is an error, never cut in silence: `toString` fails with `fix::validation::value_too_long` and the tag of
+the field, and a message received with it is answered with a Reject.
+
+To change the sizes, copy the example of your version, [`config/text_sizes_FIX42.ini`](config/text_sizes_FIX42.ini) or
+[`config/text_sizes_FIX44.ini`](config/text_sizes_FIX44.ini). It lists every text field, commented, with its default size
+and the messages that use it. Remove the `#` of the lines you need, change their sizes and pass the file with
+`--config`, to `falcon-gen.py`, `run.sh` or `create_project.py`:
+
+```ini
+[defaults]
+text = 36
+free_text = 256
+
+[fields]
+ClOrdID = 64
+SecurityDesc = 128 truncate   ; cut a longer text instead of refusing it
+```
 
 ```
-falcongen/config/
+python3 falcon-gen.py --xml-file=templates/FIX44.xml --config=my_sizes.ini
 ```
 
-
-The most important files are:
-- `tests/generators/samples.yaml` (auto-generated if missing)
-- `falcongen/config/string_sizes.yaml` (can be generated via command)
-
-### Generating string_sizes.yaml
-To generate a template for string_sizes.yaml based on your protocol XML, run:
+For another dictionary, as the one of a broker, write its example with:
 
 ```
-python3 falcon-gen.py --string-size-template --xml-file=templates/FIX44.xml
+python3 falcon-gen.py --xml-file=broker.xml --write-config=my_sizes.ini
 ```
 
-This will create or update `falcongen/config/string_sizes.yaml`.
+The names are the ones of the dictionary, and a size is the same in every message. A section, a name or a size that is not valid stops the generation and shows
+the line. Every message carries the memory of its text fields, so large sizes make large messages.
 
 ### Editing samples.yaml
-`tests/generators/samples.yaml` sets the values of the sample messages used by the tests. If missing, it is created when the tests are generated.
-
-> Tip: If you change any YAML or XML in `falcongen/config/`, always re-run the code generation step before building.
-
-#### About the configuration files
-
-- **tests/generators/samples.yaml** — This file defines the sample values and overrides that the generator will use to create example FIX messages for all message types defined in your protocol XML (e.g., templates/FIX44.xml). You can customize default values, required fields, and specific overrides for test and benchmark generation.
-
-- **falcongen/config/string_sizes.yaml** — This file lists the maximum sizes for all string-type fields in the protocol version defined by your XML template. It is used to ensure that generated code and tests respect the correct field length constraints for each string field in the FIX dictionary.
+`tests/generators/samples.yaml` sets the values of the sample messages used by the tests: defaults, required fields and
+overrides of a message. If missing, it is created when the tests are generated.
 
 ## 3. Building and Running Benchmarks
 
@@ -84,5 +92,5 @@ This script will:
 
 ## Notes
 - Make sure you have all prerequisites installed (Python 3, CMake, Ninja, C++ compiler, etc).
-- If you modify any protocol XML or YAML in `falcongen/config/`, always re-run `falcon-gen.py` before building.
+- If you modify a protocol XML or your INI, always re-run `falcon-gen.py` before building.
 - For advanced usage or troubleshooting, check the comments in each script or the main project README.

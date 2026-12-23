@@ -69,7 +69,9 @@ inline constexpr SessionRules kSessionRules[] = {
         return RejectReason::InvalidTagNumber;
 
     case code::fix::validation::INVALID_FIELD_VALUE:
+    case code::fix::validation::VALUE_TOO_LONG:
     case code::fix::parse::OUT_OF_RANGE:
+    case code::fix::parse::VALUE_TOO_LONG:
         return RejectReason::ValueIncorrect;
 
     case code::fix::parse::UNEXPECTED_FIELD:

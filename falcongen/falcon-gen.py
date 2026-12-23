@@ -18,15 +18,14 @@ from code import generator_codec
 from code import generator_engine
 from code import generator_enums
 from code import generator_fields
-from code import generator_string_sizes
 from code import generator_types
 from code.common import (
     emit_common_macros,
     emit_datetime_header,
-    load_string_size_map,
     normalize_generated_indentation,
 )
 from code.dictionary import load
+from code import text_sizes
 
 
 # ============================================================
@@ -99,11 +98,15 @@ def parse_args():
                         help="Generate only the named FIX message(s) and their dependencies (comma-separated)")
 
 
-    # Templates (store_true → without metavar!)
-    parser.add_argument("--string-size-template",
-                        dest="generate_string_size_template",
-                        action="store_true",
-                        help="Generate string_sizes.yaml template")
+    parser.add_argument("--config",
+                        dest="config",
+                        type=str,
+                        help="INI with the size of the text fields that differ from the defaults")
+
+    parser.add_argument("--write-config",
+                        dest="write_config",
+                        type=str,
+                        help="Write an example of that INI, with every text field of the XML, and generate nothing")
 
     return parser.parse_args()
 
@@ -121,6 +124,7 @@ def run_code(args):
         sys.exit(f"[error] XML not found: {xml_path}")
 
     dictionary = load(xml_path, version=args.fix_version)
+    sizes = text_sizes.load(Path(args.config), dictionary) if args.config else text_sizes.TextSizes()
     if args.message_filter:
         names = [part.strip() for part in args.message_filter.split(",") if part.strip()]
         if not names:
@@ -128,11 +132,14 @@ def run_code(args):
         dictionary = generator_engine.select_messages(dictionary, names)
         print(f"[run] message filter active: {', '.join(names)}")
 
-    string_sizes = Path("config") / "string_sizes.yaml"
-    generator_string_sizes.generate_if_missing(dictionary, string_sizes)
-    if args.generate_string_size_template:
+    if args.write_config:
+        try:
+            with open(args.write_config, "x", encoding="utf-8", newline="\n") as file:
+                file.write(text_sizes.example(dictionary))
+        except FileExistsError:
+            sys.exit(f"[error] {args.write_config} already exists, and it may have been edited")
+        print(f"[ok] example written: {args.write_config}")
         return
-    load_string_size_map(string_sizes)
 
     base = Path(args.output_dir)
     include_dir = base / "include" / dictionary.version
@@ -145,9 +152,9 @@ def run_code(args):
 
     generator_types.generate(core_dir, dictionary)
     generator_enums.generate(core_dir, dictionary)
-    generator_fields.generate(core_dir, dictionary)
+    generator_fields.generate(core_dir, dictionary, sizes)
     generator_codec.generate(core_dir, utils_dir, dictionary)
-    generator_classes.generate(include_dir, cpp_dir, dictionary)
+    generator_classes.generate(include_dir, cpp_dir, dictionary, sizes)
     generator_engine.generate(include_dir / "engine", dictionary)
 
     normalize_generated_indentation(base)
@@ -163,6 +170,8 @@ if __name__ == "__main__":
     try:
         args = parse_args()
         run_code(args)
+    except ValueError as e:  # a mistake in the dictionary or in the INI
+        sys.exit(f"[error] {e}")
     except Exception as e:
         print(f"[error] {e}")
         raise

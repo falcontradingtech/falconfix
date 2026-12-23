@@ -455,6 +455,21 @@ FFStatus Session<Dialect>::sendLogon() noexcept {
     return FF_OK();
 }
 
+// The Text of a message of the session only explains it: one that is too long is cut, and the log says so, because the
+// message matters more than its explanation.
+template<typename Dialect>
+template<typename MessageT>
+void Session<Dialect>::setFittingText(MessageT &msg, std::string_view text) noexcept {
+    const std::size_t capacity = msg.getText().capacity();
+    if (text.size() > capacity) [[unlikely]] {
+        text = text.substr(0, capacity);
+        m_log->event(m_sidText, "text cut to the size of the field");
+    }
+    if (!text.empty()) {
+        msg.setText(text);
+    }
+}
+
 template<typename Dialect>
 FFStatus Session<Dialect>::sendLogout(std::string_view reason) noexcept {
     if (m_state.sentLogout || m_state.status == SessionStatus::Disconnected) {
@@ -463,9 +478,7 @@ FFStatus Session<Dialect>::sendLogout(std::string_view reason) noexcept {
 
     typename Dialect::Logout msg;
 
-    if (!reason.empty()) {
-        msg.setText(reason);
-    }
+    setFittingText(msg, reason);
 
     FFStatus rc = send(msg);
     if (!rc.ok()) [[unlikely]] {
@@ -574,9 +587,7 @@ FFStatus Session<Dialect>::sendReject(int64_t refSeqNum,
         msg.setRefTagID(static_cast<int64_t>(refTagID));
     }
 
-    if (!text.empty()) {
-        msg.setText(text);
-    }
+    setFittingText(msg, text);
 
     return send(msg);
 }
@@ -592,9 +603,7 @@ FFStatus Session<Dialect>::sendBusinessReject(int64_t refSeqNum,
 
     msg.setRefMsgType(refMsgType);
     msg.setBusinessRejectReason(static_cast<int64_t>(reason));
-    if (!text.empty()) {
-        msg.setText(text);
-    }
+    setFittingText(msg, text);
 
     return send(msg);
 }
