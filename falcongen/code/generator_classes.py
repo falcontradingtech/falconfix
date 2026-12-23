@@ -1,0 +1,35 @@
+# -*- coding: utf-8 -*-
+
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
+
+"""
+generator_classes.py - Writes the .h and the .cpp of every message, of the header, of the trailer and of the components.
+"""
+
+from pathlib import Path
+
+from code.class_header import header_file
+from code.class_source import source_file
+from code.common import open_generated_file, write_autogen_header
+from code.cpp_class import Kind, build
+from code.dictionary import Dictionary
+
+
+def generate(include_dir: Path, cpp_dir: Path, dictionary: Dictionary) -> None:
+    """The folders are the ones of the version: include/FIX4.4 and cpp/FIX4.4."""
+    classes = [("messages", Kind.PART, part) for part in (dictionary.header, dictionary.trailer) if part]
+    classes += [("messages", Kind.MESSAGE, message) for message in dictionary.messages]
+    classes += [("components", Kind.GROUPS_COMPONENT if component.has_groups() else Kind.COMPONENT, component)
+                for component in dictionary.components]
+
+    for folder, kind, scope in classes:
+        cls = build(dictionary, kind, scope)
+        header = header_file(cls, dictionary.namespace, dictionary.version)
+        source = source_file(cls, dictionary.namespace, dictionary.version)
+        for path, text in ((include_dir / folder / f"{scope.name}.h", header),
+                           (cpp_dir / folder / f"{scope.name}.cpp", source)):
+            with open_generated_file(path, encoding="utf-8") as fh:
+                write_autogen_header(fh)
+                fh.write(text)
+    print(f"[ok] Generated {len(classes)} classes in {include_dir} and {cpp_dir}")

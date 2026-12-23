@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
@@ -12,9 +12,7 @@ Functions to generate headers, namespaces, macros, etc.
 import hashlib
 import io
 from pathlib import Path
-from typing import TextIO, Optional, List
-
-from .formatters import indent
+from typing import TextIO
 
 
 _CONTENT_HASH_PLACEHOLDER = "__FALCONFIX_CONTENT_HASH__"
@@ -69,18 +67,8 @@ def open_generated_file(path: Path, encoding: str = "utf-8") -> _GeneratedFileCo
 
 # ===== AUTOGENERATION HEADER =====
 
-def write_autogen_header(
-    f: TextIO,
-    description: str = "Auto-generated FIX code",
-) -> None:
-    """
-    Writes boilerplate header for auto-generated file with SPDX license.
-
-    Args:
-        f: File handle aberto para escrita
-        description: Description of what the file is
-    """
-    _ = description
+def write_autogen_header(f: TextIO) -> None:
+    """Writes the license and the notice of a generated file."""
     # Write SPDX license header
     f.write("// SPDX-License-Identifier: MIT\n")
     f.write("// Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo\n")
@@ -151,7 +139,7 @@ def emit_common_macros(base_path: Path, namespace: str) -> None:
     macros_file = utils_dir / "macros.h"
 
     with open_generated_file(macros_file) as f:
-        write_autogen_header(f, "FIX common macros")
+        write_autogen_header(f)
 
         f.write("#pragma once\n\n")
         f.write("// ----------------------------------------------------------------------------- \n")
@@ -471,52 +459,8 @@ inline std::size_t now_FIXUTCTimestampStr(char *out, bool includeMilliseconds = 
 """
 
     with open_generated_file(datetime_file, encoding="utf-8") as f:
-        write_autogen_header(f, "FIX date/time utilities")
+        write_autogen_header(f)
         f.write(content)
 
 
 # ===== CUSTOM WRITERS =====
-
-def write_include_guard_open(f: TextIO, guard_name: str) -> None:
-    """
-    Escreve abertura de include guard.
-
-    Args:
-        f: File handle
-        guard_name: Nome do guard (ex: FIX44_MESSAGE_H)
-
-    Exemplo output:
-        #ifndef FIX44_MESSAGE_H
-        #define FIX44_MESSAGE_H
-    """
-    f.write(f"#ifndef {guard_name}\n")
-    f.write(f"#define {guard_name}\n\n")
-
-
-def write_include_guard_close(f: TextIO, guard_name: str) -> None:
-    """
-    Escreve fechamento de include guard.
-
-    Args:
-        f: File handle
-        guard_name: Nome do guard
-
-    Exemplo output:
-        #endif // FIX44_MESSAGE_H
-    """
-    f.write(f"\n#endif // {guard_name}\n")
-
-
-def write_include(f: TextIO, header: str, is_system: bool = False) -> None:
-    """
-    Escreve uma linha #include.
-
-    Args:
-        f: File handle
-        header: Nome do header a incluir
-        is_system: If True uses <>, otherwise uses ""
-    """
-    if is_system:
-        f.write(f"#include <{header}>\n")
-    else:
-        f.write(f"#include \"{header}\"\n")

@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
@@ -79,16 +79,6 @@ def normalize_name(name: str) -> str:
     return name.replace("-", "_").replace(" ", "_")
 
 
-def to_upper(s: str) -> str:
-    """Safe uppercase."""
-    return s.upper() if isinstance(s, str) else str(s)
-
-
-def to_lower(s: str) -> str:
-    """Safe lowercase."""
-    return s.lower() if isinstance(s, str) else str(s)
-
-
 # ===== FIX VERSION HELPERS =====
 
 def normalize_version_string(version: str) -> str:
@@ -138,9 +128,3 @@ def namespace_from_version(version: str) -> str:
 
     suffix = "".join(ch for ch in lower if ch.isalnum())
     return f"fix{suffix}"
-
-
-def short_version(version: str) -> str:
-    """Returns version without .FIX prefix"."""
-    v = normalize_version_string(version)
-    return v.replace("FIX", "")

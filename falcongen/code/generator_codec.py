@@ -161,7 +161,7 @@ def _write_serializer_header(path: Path, ns: str, include_root: str):
 
 def _write_tag_constants(path: Path, ns: str, dictionary: Dictionary):
     with open_generated_file(path, encoding="utf-8") as fh:
-        write_autogen_header(fh, "Pre-encoded FIX tag constants")
+        write_autogen_header(fh)
         fh.write("#pragma once\n\n")
         fh.write("#include <cstdint>\n\n")
         fh.write(f"namespace {ns}::tag_const {{\n\n")

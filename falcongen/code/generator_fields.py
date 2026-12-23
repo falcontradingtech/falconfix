@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
@@ -28,19 +28,6 @@ from code.dictionary import Dictionary
 # ------------------------------------------------------------
 # null alignment
 # ------------------------------------------------------------
-def _align_defines(lines, type_col=10, name_col=15):
-    """
-    Format:
-        <TYPE> <spaces> <NULL_NAME> <spaces> = <VALUE>;
-    """
-    out = []
-    for T, N, V in lines:
-        st = " " * max(1, type_col - len(T))
-        sn = " " * max(1, name_col - len(N))
-        out.append(f"{T}{st}{N}{sn} {V};")
-    return "\n".join(out)
-
-
 def _align(lines, type_col=45, name_col=45):
     """
     Format:
@@ -53,42 +40,6 @@ def _align(lines, type_col=45, name_col=45):
         out.append(f"{T}{st}{N}{sn}= {V};")
     return "\n".join(out)
 
-# ------------------------------------------------------------
-# type → NULL_<TYPE> name
-# example:
-#   UTCTimestamp → NULL_UTCTIMESTAMP
-#   PRICE → NULL_PRICE
-#   STRING<32> → NULL_STRING
-# ------------------------------------------------------------
-def _null_name_for_type(cpp_type: str) -> str:
-    # STRING<32> → STRING
-    if "<" in cpp_type:
-        base = cpp_type.split("<", 1)[0]
-        return f"NULL_{base.upper()}"
-
-    return f"NULL_{cpp_type.upper()}"
-
-# ------------------------------------------------------------
-# Resolve sentinel for the type
-# ------------------------------------------------------------
-def _null_value_for_type(category: str) -> str:
-    if category == "float":
-        return "NULL_DOUBLE"
-    if category == "int":
-        return "NULL_INT32"
-    if category == "bool":
-        return "false"
-    if category == "char":
-        return "NULL_CHAR"
-    if category == "timestamp":
-        return "NULL_INT64"
-    if category == "date":
-        return "NULL_INT32"
-    if category == "timeonly":
-        return "NULL_INT32"
-    if category == "string":
-        return None  # will become "{}" of the type
-    return None
 
 # ============================================================
 # ENTRYPOINT PRINCIPAL
@@ -104,7 +55,7 @@ def generate(core_dir: Path, dictionary: Dictionary):
     path_field_id = core_dir / "field_id.h"
 
     with open_generated_file(path_field_id, encoding="utf-8") as fh:
-        write_autogen_header(fh, "FIX Field IDs")
+        write_autogen_header(fh)
         fh.write("#pragma once\n\n")
         fh.write("#include <cstdint>\n\n")
 
@@ -128,7 +79,7 @@ def generate(core_dir: Path, dictionary: Dictionary):
     path_fields = core_dir / "fields.h"
 
     with open_generated_file(path_fields, encoding="utf-8") as fh:
-        write_autogen_header(fh, "FIX Field Type Aliases")
+        write_autogen_header(fh)
         fh.write("#pragma once\n\n")
         fh.write(f"#include <{include_root}/core/types.h>\n")
         fh.write("\n")
@@ -173,7 +124,7 @@ def generate(core_dir: Path, dictionary: Dictionary):
     alias_types = sorted(alias_types)
 
     with open_generated_file(path_nulls, encoding="utf-8") as fh:
-        write_autogen_header(fh, "Null Fields")
+        write_autogen_header(fh)
 
         fh.write("#pragma once\n\n")
         fh.write("#include <cstdint>\n#include <limits>\n")

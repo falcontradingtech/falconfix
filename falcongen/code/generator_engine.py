@@ -117,7 +117,7 @@ def _msgtype_members(dictionary: Dictionary) -> dict[str, str]:
 
 def _write_protocol_header(out_path: Path, ns: str, include_root: str):
     with open_generated_file(out_path, encoding="utf-8") as fh:
-        write_autogen_header(fh, f"{include_root} generated protocol constants")
+        write_autogen_header(fh)
         fh.write(f"""#pragma once
 
 #include <string_view>
@@ -150,7 +150,7 @@ def _write_session_header(out_path: Path, ns: str, include_root: str):
     includes = "".join(f"#include <{include_root}/messages/{name}.h>\n" for name in SESSION_MESSAGES)
     usings = "".join(f"    using {name} = {ns}::messages::{name};\n" for name in SESSION_MESSAGES)
     with open_generated_file(out_path, encoding="utf-8") as fh:
-        write_autogen_header(fh, f"{include_root} generated session dialect")
+        write_autogen_header(fh)
         fh.write(f"""#pragma once
 
 #include <memory>
@@ -192,7 +192,7 @@ extern template class falconfix::Session<{ns}::engine::Dialect>;
 
 def _write_session_cpp(out_path: Path, ns: str, include_root: str):
     with open_generated_file(out_path, encoding="utf-8") as fh:
-        write_autogen_header(fh, f"{include_root} generated session instantiation")
+        write_autogen_header(fh)
         fh.write(f"""#include <{include_root}/engine/session.h>
 
 #include <utility>
@@ -240,7 +240,7 @@ def _write_inbound_dispatch_header(out_path: Path, ns: str, include_root: str, d
         cases.append(f"    case MsgType::{member}: return {call};\n")
 
     with open_generated_file(out_path, encoding="utf-8") as fh:
-        write_autogen_header(fh, f"{include_root} generated inbound dispatch")
+        write_autogen_header(fh)
         fh.write(f"""#pragma once
 
 #include <session/dispatch.h>

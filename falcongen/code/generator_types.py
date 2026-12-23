@@ -1,15 +1,10 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 
 """
-generator_types.py
-------------------------------------
-Generates core/types.h using ONLY global definitions vindas de:
-  - common_strings: PRIMITIVE_INT, PRIMITIVE_FLOAT,
-                    TEMPORAL_TYPES, STRING_LIKE_TYPES
-  - common_code: write_autogen_header
+generator_types.py - Writes core/types.h: the C++ type of each FIX type.
 """
 
 from pathlib import Path
@@ -17,13 +12,16 @@ from pathlib import Path
 from code.common import (
     open_generated_file,
     write_autogen_header,
-    align,
     PRIMITIVE_INT,
     PRIMITIVE_FLOAT,
     TEMPORAL_TYPES,
     STRING_LIKE_TYPES,
 )
 from code.dictionary import Dictionary
+
+def align(name: str, width: int = 32) -> str:
+    return f"{name:<{width}}"
+
 
 # ------------------------------------------------------------
 # Principal Generator 
@@ -41,7 +39,7 @@ def generate(core_dir: Path, dictionary: Dictionary):
 
     with open_generated_file(out_path, encoding="utf-8") as fh:
 
-        write_autogen_header(fh, "FalconFIX Base Types")
+        write_autogen_header(fh)
 
         fh.write("#pragma once\n\n")
         fh.write("#include <cstdint>\n")

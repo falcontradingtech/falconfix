@@ -13,25 +13,16 @@ import argparse
 import sys
 from pathlib import Path
 
+from code import generator_classes
 from code import generator_codec
-from code import generator_components
-from code import generator_components_cpp
 from code import generator_engine
 from code import generator_enums
 from code import generator_fields
-from code import generator_messages
-from code import generator_messages_cpp
 from code import generator_string_sizes
 from code import generator_types
 from code.common import (
     emit_common_macros,
     emit_datetime_header,
-    ensure_base_include_structure,
-    get_components_path,
-    get_core_path,
-    get_engine_path,
-    get_messages_path,
-    get_utils_path,
     load_string_size_map,
     normalize_generated_indentation,
 )
@@ -144,10 +135,10 @@ def run_code(args):
     load_string_size_map(string_sizes)
 
     base = Path(args.output_dir)
-    ensure_base_include_structure(base, dictionary.version)
-    core_dir = get_core_path()
-    utils_dir = get_utils_path()
+    include_dir = base / "include" / dictionary.version
     cpp_dir = base / "cpp" / dictionary.version
+    core_dir = include_dir / "core"
+    utils_dir = include_dir / "utils"
 
     emit_common_macros(utils_dir, dictionary.namespace)
     emit_datetime_header(utils_dir, dictionary.namespace, dictionary.version)
@@ -156,11 +147,8 @@ def run_code(args):
     generator_enums.generate(core_dir, dictionary)
     generator_fields.generate(core_dir, dictionary)
     generator_codec.generate(core_dir, utils_dir, dictionary)
-    generator_components.generate(get_components_path(), dictionary)
-    generator_components_cpp.generate(cpp_dir / "components", dictionary)
-    generator_messages.generate(get_messages_path(), dictionary)
-    generator_messages_cpp.generate(cpp_dir / "messages", dictionary)
-    generator_engine.generate(get_engine_path(), dictionary)
+    generator_classes.generate(include_dir, cpp_dir, dictionary)
+    generator_engine.generate(include_dir / "engine", dictionary)
 
     normalize_generated_indentation(base)
 

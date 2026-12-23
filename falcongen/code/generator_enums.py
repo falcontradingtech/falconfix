@@ -8,10 +8,6 @@ generator_enums.py
 -------------------------------------------------
 Generates optimized FIX enums for HFT (no std::string),
 with support for CHAR, MULTIPLEVALUESTRING, BOOLEAN and STRING-like.
-
-New integration:
-- Uses common_code.write_autogen_header
-- Writes directly to core/enums.h (without creating 'core/' again)
 """
 
 from pathlib import Path
@@ -299,7 +295,7 @@ def generate(core_dir: Path, dictionary: Dictionary):
 
     with open_generated_file(out_path, encoding="utf-8") as fh:
         # standard FalconFIX header
-        write_autogen_header(fh, "FIX Enums (HFT optimized)")
+        write_autogen_header(fh)
 
         fh.write("#pragma once\n\n")
         fh.write("#include <cstdint>\n")
