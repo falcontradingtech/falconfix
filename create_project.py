@@ -25,9 +25,8 @@ FOLDERS = ["apps", "cmake", "falcongen", "src", "tests/generators"]
 FILES = [
     ".clang-format",
     ".gitignore",
-    "build.ps1",
-    "build.sh",
     "CMakeLists.txt",
+    "CMakePresets.json",
     "CMakeSettings.json",
     "LICENSE",
     "README-BUILD.md",

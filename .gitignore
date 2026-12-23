@@ -83,4 +83,4 @@ ENV/
 env/
 pip-wheel-metadata/
 
-CMakePresets.json
+CMakeUserPresets.json

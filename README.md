@@ -70,11 +70,11 @@ python create_project.py MyFix ./projects --xml-file spec/FIX44.xml
 
 # Build
 cd ./projects/MyFix
-cmake -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release
-cmake --build build
+cmake --preset linux-release      # or macos-release, windows-release
+cmake --build --preset linux-release
 
 # Test
-ctest --build-dir build
+ctest --preset linux-release
 ```
 
 ## Features
@@ -165,8 +165,8 @@ projects/MyProject/
 ├── src/                         # Reusable framework (config, session, socket, etc)
 ├── tests/generators/            # Generator of the tests of the messages
 ├── CMakeLists.txt               # Top-level build config
-├── vcpkg.json                   # Dependencies
-└── build.sh, build.ps1          # Build scripts
+├── CMakePresets.json            # Build presets for Linux, macOS and Windows
+└── vcpkg.json                   # Dependencies
 
 build/generated/fix44/           # Written by the build, never edited nor committed
 ├── include/falconfix/fix44/     # Generated headers
@@ -186,7 +186,7 @@ cmake -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 
 # Run tests
-ctest --build-dir build
+ctest --test-dir build
 
 # Success! Now integrate this into your application
 ```
@@ -284,22 +284,13 @@ baseline, refresh the manifest baseline before configuring again:
 
 ## Build Instructions
 
-### Windows
+The commands are the same on every system, with the preset of yours: `linux-release`, `macos-release` or
+`windows-release` (and `-debug` for each).
 
-```powershell
-cmake -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --build-dir build
 ```
-
-### Linux/macOS
-
-```bash
-./build.sh Release
-# or
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --build-dir build
+cmake --preset linux-release
+cmake --build --preset linux-release
+ctest --preset linux-release
 ```
 
 See [`README-BUILD.md`](README-BUILD.md) for detailed build instructions by platform.

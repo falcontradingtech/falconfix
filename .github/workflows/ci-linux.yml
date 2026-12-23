@@ -39,17 +39,15 @@ jobs:
 
     - name: Build with coverage
       run: |
-        chmod +x ./build.sh
-        ./build.sh
+        cmake --preset linux-release
+        cmake --build --preset linux-release
       env:
         VCPKG_ROOT: ${{ env.VCPKG_ROOT }}
         CXXFLAGS: "--coverage"
         LDFLAGS: "--coverage"
 
     - name: Run tests
-      run: |
-        cd build/linux-release
-        cmake --build . --target test --config Release
+      run: ctest --preset linux-release
 
     - name: Generate coverage report
       run: |

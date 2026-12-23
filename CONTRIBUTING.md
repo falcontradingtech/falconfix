@@ -18,7 +18,8 @@ Thank you for contributing to FalconFIX! This document covers the main requireme
 ### Prerequisites
 
 * C++20 compiler (GCC 11+, MSVC 2022, Clang 14+)
-* CMake 3.16+
+* CMake 3.21+ (for the presets)
+* Python 3.9+
 * Ninja
 * Git
 * vcpkg
@@ -33,10 +34,26 @@ git clone https://github.com/Microsoft/vcpkg.git
 ./vcpkg/bootstrap-vcpkg.sh
 
 export VCPKG_ROOT=$(pwd)/vcpkg
-./build.sh
+cmake --preset linux-release
+cmake --build --preset linux-release
+```
+
+### macOS
+
+```bash
+brew install cmake ninja pkg-config
+
+git clone https://github.com/Microsoft/vcpkg.git
+./vcpkg/bootstrap-vcpkg.sh
+
+export VCPKG_ROOT=$(pwd)/vcpkg
+cmake --preset macos-release
+cmake --build --preset macos-release
 ```
 
 ### Windows
+
+In a developer prompt of Visual Studio, where `cl.exe` is found:
 
 ```powershell
 choco install cmake ninja -y
@@ -45,10 +62,9 @@ git clone https://github.com/Microsoft/vcpkg.git
 .\vcpkg\bootstrap-vcpkg.bat
 
 $env:VCPKG_ROOT = "$(Get-Location)\vcpkg"
-.\build.ps1 -Preset windows-release
+cmake --preset windows-release
+cmake --build --preset windows-release
 ```
-
-macOS support is planned.
 
 ## Making Changes
 
@@ -79,23 +95,16 @@ git checkout -b fix/session-timeout-handling
 
 All contributions must:
 
-* Pass all existing tests on **Linux and Windows**
+* Pass all existing tests on **Linux, macOS and Windows**
 * Include appropriate tests for new functionality
 * Maintain or improve coverage
 * Achieve at least **80% coverage for new code** and **90%+ for critical paths**
 
 Run tests with:
 
-```bash
-# Linux
-./build.sh
-cd build/linux-release
-ctest --output-on-failure
-
-# Windows
-.\build.ps1 -Preset windows-release
-cd build\windows-release
-ctest --output-on-failure -C Release
+```
+cmake --build --preset linux-release      # or macos-release, windows-release
+ctest --preset linux-release
 ```
 
 ## Code Quality
@@ -136,7 +145,7 @@ Create the PR from your fork with:
 
 ### PR Checklist
 
-* [ ] Builds without warnings on Linux and Windows
+* [ ] Builds without warnings on Linux, macOS and Windows
 * [ ] All tests pass
 * [ ] Coverage maintained or improved
 * [ ] clang-format applied
@@ -148,28 +157,15 @@ Maintainers will review the PR and may request changes before merging.
 
 ## Building
 
-### Linux
+The presets of `CMakePresets.json` are `linux-*`, `macos-*` and `windows-*`, each with `-debug` and `-release`. The
+output goes to `build/<preset>/`.
 
-```bash
-./build.sh --preset linux-release
-./build.sh --preset linux-debug --clean
-./build.sh --target my_target
-./build.sh --bench
 ```
-
-### Windows
-
-```powershell
-.\build.ps1 -Preset windows-release
-.\build.ps1 -Preset windows-debug -Clean
-.\build.ps1 -Target my_target
-.\build.ps1 -Mode bench
+cmake --preset linux-debug                              # configure, once
+cmake --build --preset linux-debug                      # everything
+cmake --build --preset linux-debug --target my_target   # one target
+cmake --preset linux-debug --fresh                      # configure again from zero (CMake 3.24+)
 ```
-
-Build output:
-
-* Linux: `build/linux-release/` or `build/linux-debug/`
-* Windows: `build/windows-release/` or `build/windows-debug/`
 
 ## Performance
 

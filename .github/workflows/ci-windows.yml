@@ -50,8 +50,10 @@ jobs:
 
     - name: Build with coverage flags
       run: |
-        $env:VCPKG_ROOT = "${{ env.VCPKG_ROOT }}"
-        & .\build.ps1 -Preset windows-release
+        cmake --preset windows-release
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        cmake --build --preset windows-release
+        exit $LASTEXITCODE
       shell: powershell
       env:
         VCPKG_ROOT: ${{ env.VCPKG_ROOT }}
@@ -59,8 +61,8 @@ jobs:
     - name: Run tests with coverage
       run: |
         # Run tests normally first
-        cmake --build . --config Release
-        ctest --output-on-failure -C Release
+        ctest --output-on-failure
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
         # Run tests with OpenCppCoverage
         $openCppCoveragePath = "C:\Program Files\OpenCppCoverage\OpenCppCoverage.exe"
@@ -71,7 +73,7 @@ jobs:
             --excluded_sources "$workspaceRoot\tests" `
             --excluded_sources "${{ env.VCPKG_ROOT }}" `
             --export_type "cobertura:$workspaceRoot\windows_coverage.xml" `
-            -- ctest --output-on-failure -C Release
+            -- ctest --output-on-failure
         }
       shell: powershell
       working-directory: ${{ github.workspace }}/build/windows-release
