@@ -28,6 +28,7 @@
 #include <falconfix/store/message_store_base.h>
 #include <falconfix/utils/utc_timestamp.h>
 
+#include <support/app_test_support.h>
 #include <support/test_check_sum.h>
 
 namespace {
@@ -40,11 +41,12 @@ struct VersionParam {
 class FaultApp final : public falconfix::FIXApplication {
 public:
 	bool failAdmin{false};
+	int32_t logons{0};
 	FFStatus inboundResult{FF_OK()};
 	int32_t inbound{0};
 
 	void onCreate(const falconfix::SessionID &) override {}
-	void onLogon(const falconfix::SessionID &) override {}
+	void onLogon(const falconfix::SessionID &) override { ++logons; }
 	void onLogout(const falconfix::SessionID &) override {}
 	FFStatus toAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override {
 		return failAdmin ? FF_SYS_ERR(BAD_ALLOC) : FF_OK();
@@ -158,12 +160,15 @@ protected:
 		connection.closed = false;
 		connection.onWrite = nullptr;
 		app.failAdmin = false;
+		app.logons = 0;
+		app.inbound = 0;
 		app.inboundResult = FF_OK();
 		falconfix::SessionConfig cfg;
 		cfg.protocol.version = GetParam().version;
 		cfg.connection.heartBtIntMs = heartBtIntMs;
 		cfg.connection.validateSendingTime = validateSendingTime;
 		cfg.connection.connectionType = connectionType;
+		cfg.connection.resetOnLogon = resetOnLogon;
 		cfg.connection.validateRequiredFields = validateRequiredFields;
 		cfg.sessionID = falconfix::SessionID(GetParam().beginString, "SRV_MV", "CLI_MV");
 
@@ -228,6 +233,7 @@ protected:
 	uint64_t heartBtIntMs{30000};
 	bool validateSendingTime{false};
 	bool validateRequiredFields{false};
+	bool resetOnLogon{false};
 	falconfix::ConnectionType connectionType{falconfix::ConnectionType::Acceptor};
 	FaultApp app;
 	FaultConnection connection;
@@ -395,15 +401,152 @@ TEST_P(SessionFaultTests, ALogonWithANumberAlreadyUsedIsRefused) {
 	EXPECT_EQ(session->nextTargetSeqNumForTest(), 8);
 }
 
+// The answer starts again from 1 too.
 TEST_P(SessionFaultTests, ALogonThatResetsTheSequenceIsAccepted) {
 	session->setNextTargetSeqNumForTest(8);
-	const auto writesBefore = connection.writes.size();
+	session->setNextSenderSeqNumForTest(5);
 	EXPECT_TRUE(feed(inbound("A", 1, {{98, "0"}, {108, "30"}, {141, "Y"}})).ok());
 	EXPECT_FALSE(connection.disconnected);
-	EXPECT_EQ(connection.writes.size(), writesBefore);
+	ASSERT_EQ(connection.writes.size(), 1U);
+	EXPECT_NE(connection.writes.back().find("\x01" "34=1\x01"), std::string::npos);
+	EXPECT_NE(connection.writes.back().find("\x01" "141=Y\x01"), std::string::npos);
+	EXPECT_EQ(session->nextSenderSeqNumForTest(), 2);
 	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
 	EXPECT_TRUE(feed(inbound("0", 2)).ok());
 	EXPECT_EQ(session->nextTargetSeqNumForTest(), 3);
+}
+
+TEST_P(SessionFaultTests, AnAnswerThatResetsTheSequenceKeepsTheNumberOfOurLogon) {
+	connectionType = falconfix::ConnectionType::Initiator;
+	createSession();
+	session->setNextTargetSeqNumForTest(8);
+	EXPECT_TRUE(feed(inbound("A", 1, {{98, "0"}, {108, "30"}, {141, "Y"}})).ok());
+	EXPECT_EQ(connection.writes.size(), 1U);
+	EXPECT_EQ(session->nextSenderSeqNumForTest(), 2);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
+}
+
+TEST_P(SessionFaultTests, AnAcceptorThatResetsAtEveryLogonAcceptsOneFrom1) {
+	resetOnLogon = true;
+	createSession();
+	session->setNextTargetSeqNumForTest(8);
+	session->setNextSenderSeqNumForTest(5);
+	EXPECT_TRUE(feed(inbound("A", 1, {{98, "0"}, {108, "30"}})).ok());
+	ASSERT_EQ(connection.writes.size(), 1U);
+	EXPECT_NE(connection.writes.back().find("\x01" "34=1\x01"), std::string::npos);
+	EXPECT_NE(connection.writes.back().find("\x01" "141=Y\x01"), std::string::npos);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
+}
+
+TEST_P(SessionFaultTests, OnlyTheInitiatorSendsItsLogonOnConnecting) {
+	EXPECT_TRUE(connection.writes.empty());
+	logon();
+	ASSERT_EQ(connection.writes.size(), 1U);
+	EXPECT_NE(connection.writes.back().find("\x01" "35=A\x01"), std::string::npos);
+	EXPECT_EQ(app.logons, 1);
+
+	connectionType = falconfix::ConnectionType::Initiator;
+	createSession();
+	ASSERT_EQ(connection.writes.size(), 1U);
+	EXPECT_NE(connection.writes.back().find("\x01" "35=A\x01"), std::string::npos);
+	EXPECT_EQ(app.logons, 0);
+	logon();
+	EXPECT_EQ(connection.writes.size(), 1U);
+	EXPECT_EQ(app.logons, 1);
+}
+
+TEST_P(SessionFaultTests, AnAcceptorAnswersNothingButALogon) {
+	const std::string logonOfAnother = [&] {
+		std::string raw = inbound("A", 1, {{98, "0"}, {108, "30"}});
+		raw.replace(raw.find("CLI_MV"), 6, "OTHER_");
+		raw.resize(raw.rfind("10="));
+		return raw + falconfix::test::checkSumField(raw);
+	}();
+	const std::string messages[] = {
+		inbound("0", 1),
+		inbound("1", 1, {{112, "x"}}),
+		inbound("5", 1),
+		inbound("3", 1, {{45, "1"}}),
+		inbound("4", 1, {{36, "9"}}),
+		inbound("D", 5),
+		inbound("0", 1, {{52, "not a time"}}),
+		logonOfAnother,
+	};
+	for (const std::string &message : messages) {
+		createSession();
+		// What comes next in the same read is not read either.
+		EXPECT_FALSE(feed(message + inbound("A", 1, {{98, "0"}, {108, "30"}})).ok()) << message;
+		EXPECT_TRUE(connection.disconnected) << message;
+		EXPECT_TRUE(connection.writes.empty()) << message;
+		EXPECT_EQ(app.inbound, 0) << message;
+		EXPECT_EQ(session->nextTargetSeqNumForTest(), 1) << message;
+	}
+}
+
+TEST_P(SessionFaultTests, AnInitiatorReadsTheRefusalOfItsLogon) {
+	connectionType = falconfix::ConnectionType::Initiator;
+	createSession();
+	EXPECT_TRUE(feed(inbound("3", 1, {{45, "1"}})).ok());
+	EXPECT_FALSE(connection.disconnected);
+	EXPECT_TRUE(feed(inbound("5", 2, {{58, "no"}})).ok());
+	EXPECT_TRUE(connection.closed);
+	EXPECT_EQ(app.inbound, 2);
+	EXPECT_EQ(app.logons, 0);
+
+	createSession();
+	EXPECT_FALSE(feed(inbound("0", 1)).ok());
+	EXPECT_TRUE(connection.disconnected);
+	EXPECT_EQ(app.inbound, 0);
+}
+
+TEST_P(SessionFaultTests, ALogoutBeforeAnyLogonOnlyEndsTheConnection) {
+	EXPECT_TRUE(session->doLogout("bye").ok());
+	EXPECT_TRUE(connection.disconnected);
+	EXPECT_TRUE(connection.writes.empty());
+}
+
+TEST_P(SessionFaultTests, ASessionWhoseAnswerDoesNotLeaveIsNotOpen) {
+	connection.failWrite = true;
+	EXPECT_FALSE(feed(inbound("A", 1, {{98, "0"}, {108, "30"}})).ok());
+	EXPECT_EQ(app.logons, 0);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 1);
+	EXPECT_EQ(session->nextSenderSeqNumForTest(), 1);
+	EXPECT_TRUE(connection.disconnected);
+}
+
+TEST_P(SessionFaultTests, ALogonTheApplicationRefusesIsNotAnswered) {
+	app.inboundResult = FF_FIX_SESSION_ERR(REJECTED_BY_APPLICATION, 0);
+	EXPECT_FALSE(feed(inbound("A", 1, {{98, "0"}, {108, "30"}})).ok());
+	EXPECT_TRUE(connection.disconnected);
+	EXPECT_TRUE(connection.writes.empty());
+	EXPECT_EQ(app.logons, 0);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 1);
+}
+
+TEST(SessionBeforeLogonTests, AnApplicationMessageDoesNotLeaveBeforeTheLogon) {
+	FaultApp app;
+	FaultConnection connection;
+	falconfix::SessionConfig cfg;
+	cfg.protocol.version = falconfix::ProtocolVersion::FIX44;
+	cfg.connection.connectionType = falconfix::ConnectionType::Acceptor;
+	cfg.connection.validateSendingTime = false;
+	cfg.sessionID = falconfix::SessionID("FIX.4.4", "SRV_MV", "CLI_MV");
+	auto base = falconfix::ProtocolFactory::createSession(
+		app, cfg, std::make_unique<falconfix::NullMessageLog>(), std::make_unique<falconfix::MemoryMessageStore>());
+	auto *session = dynamic_cast<fix44::engine::Session *>(base.get());
+	ASSERT_NE(session, nullptr);
+	session->bindConnection(connection);
+	ASSERT_TRUE(base->onConnected().ok());
+
+	app_test_support::TestMessage msg;
+	EXPECT_EQ(session->send(msg).code, falconfix::errors::code::fix::session::NOT_LOGGED_ON);
+	EXPECT_TRUE(connection.writes.empty());
+	EXPECT_EQ(session->nextSenderSeqNumForTest(), 1);
+
+	const std::string logon = falconfix::test::peerLogon(cfg.sessionID);
+	ASSERT_TRUE(base->onReceive(logon.data(), logon.size()).ok());
+	EXPECT_TRUE(session->send(msg).ok());
+	EXPECT_EQ(connection.writes.size(), 2U);
 }
 
 TEST_P(SessionFaultTests, ANumberAlreadyUsedAfterOurLogoutWaitsForItsAnswer) {

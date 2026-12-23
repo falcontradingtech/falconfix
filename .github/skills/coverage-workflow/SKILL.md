@@ -24,7 +24,7 @@ Group `//class` nodes by `filename` (one file can appear in several classes), ta
 
 ## Session test techniques
 - Inject failures with test doubles: `failAdmin` (toAdmin), `failWrite` (connection), `StoreFlags` (`failOutgoing`, `failIncoming`, `failGet`, `preload`) wrapped by a `MessageStoreBase` subclass.
-- `onConnected()` sends Logon, so do not assert OK when a failure is injected.
+- `onConnected()` sends the Logon of an initiator (the default `connectionType`); an acceptor answers the peer's. Feed `test::peerLogon(sid)` before any other message. So do not assert OK when a failure is injected.
 - ResendRequest paths need preloaded stored messages: admin, application, gaps, malformed raw, missing SendingTime.
 - Do not call the success-asserting `logon()` helper for intentionally failing logons; feed a raw message instead.
 - Prefer deterministic tests over timer sleeps.

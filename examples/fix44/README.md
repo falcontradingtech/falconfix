@@ -57,7 +57,10 @@ FileLogKeepFiles=10                      # required here
 `PersistMessages=N` keeps the numbers and not the messages. With `StoreType=file` on one side, use it on the other too:
 the one that goes on answers the Logon of the one that starts again from 1 with a Logout, `MsgSeqNum too low, expecting 8
 but received 1`, and ends the connection. With `ResetOnLogon=Y` on the client, its Logon asks to start
-again from 1, and is accepted.
+again from 1, and the server answers from 1 too.
+
+The client sends its Logon as soon as it connects; the server waits for it before it sends anything. `fromAdmin` of the
+server gets that Logon first: return an error there to refuse the client, and the connection ends without an answer.
 
 ## Start your project from it
 

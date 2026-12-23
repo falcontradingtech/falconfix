@@ -79,6 +79,11 @@ public:
     FFStatus send(Msg &msg) noexcept {
         std::lock_guard<std::recursive_mutex> lock(m_mutex);
 
+        // Connected, and no Logon has left yet: it is always the first message.
+        if (!Msg::IS_ADMIN && m_state.status == SessionStatus::Connected) [[unlikely]] {
+            return FF_FIX_SESSION_ERR(NOT_LOGGED_ON, 0);
+        }
+
         const int64_t seqNum = m_store->nextSenderSeqNum();
 
         FFStatus rc = prepareOutbound<Dialect>(msg, seqNum, m_sid);
@@ -139,11 +144,13 @@ private:
     FFStatus handleMalformedFrame(const TCPFrameView &frame, const FFStatus &error) noexcept;
     FFStatus refuseMessage(const TCPFrameView &frame, const FFStatus &error) noexcept;
     FFStatus refuseLowSeqNum(const TCPFrameView &frame) noexcept;
+    FFStatus checkBeforeLogon(const TCPFrameView &frame) noexcept;
+    void giveUp() noexcept;
     FFStatus consumeMessage(const TCPFrameView &frame, bool advance) noexcept;
     FFStatus requestResend(int64_t untilSeqNum) noexcept;
     FFStatus answerLogout() noexcept;
 
-    FFStatus sendLogon() noexcept;
+    FFStatus sendLogon(bool resetSeqNums) noexcept;
     FFStatus sendLogout(std::string_view reason) noexcept;
     template<typename MessageT>
     void setFittingText(MessageT &msg, std::string_view text) noexcept;

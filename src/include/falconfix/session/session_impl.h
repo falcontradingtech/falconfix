@@ -47,6 +47,11 @@ FFStatus Session<Dialect>::doLogout(std::string_view reason) noexcept {
         return FF_OK();
     }
 
+    if (m_state.status == SessionStatus::Connected) { // no Logon has left, so there is no session to end
+        giveUp();
+        return FF_OK();
+    }
+
     if (m_state.awaitingResend) {
         m_logoutReason = reason;
         beginClosing(SessionStatus::Closing);
@@ -116,6 +121,9 @@ FFStatus Session<Dialect>::onReceive(const char *data, std::size_t size) noexcep
             if (!rc.ok() && result.ok()) {
                 result = rc;
             }
+            if (m_state.gaveUp) {
+                break;
+            }
             cursor = frame.end;
             continue;
         }
@@ -155,11 +163,25 @@ FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
     );
     if (!rc.ok()) [[unlikely]] {
         m_log->event(m_sidText, errors::format_error(rc));
+        if (!m_state.receivedLogon) {
+            giveUp(); // not the peer of this session: nothing is answered
+        }
         return rc;
     }
 
     m_log->incoming(m_sidText, {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)});
     m_state.lastReceivedMs = TickClock::getTickCount();
+
+    rc = checkBeforeLogon(frame);
+    if (!rc.ok()) [[unlikely]] {
+        return rc;
+    }
+
+    // An acceptor that starts again at every Logon does so before it looks at the number of this one.
+    if (frame.msgType == Dialect::Logon::MSGTYPE && !m_state.receivedLogon && !m_state.sentLogon &&
+        m_cfg.connection.resetOnLogon) {
+        m_store->reset();
+    }
 
     // These get a sequence out of trouble, so they hold whatever their own number: a SequenceReset without GapFillFlag,
     // and a Logon that starts again from 1.
@@ -212,6 +234,9 @@ FFStatus Session<Dialect>::handleFrame(const TCPFrameView &frame) noexcept {
         if (frame.msgSeqNum == m_store->nextTargetSeqNum() && frame.msgType != Dialect::Logon::MSGTYPE) {
             (void)consumeMessage(frame, true);
         }
+        if (!m_state.sentLogon && !m_state.sentLogout) {
+            giveUp(); // the Logon was refused, by the application for one, and nothing will answer it
+        }
         return rc;
     }
 
@@ -237,6 +262,19 @@ template<typename Dialect>
 FFStatus Session<Dialect>::handleMalformedFrame(const TCPFrameView &frame, const FFStatus &error) noexcept {
     m_log->incoming(m_sidText, {frame.begin, static_cast<std::size_t>(frame.end - frame.begin)});
     m_state.lastReceivedMs = TickClock::getTickCount();
+
+    if (!m_state.receivedLogon) {
+        FFStatus rc = validateSessionIdentity(frame.beginString, frame.senderCompID, frame.targetCompID);
+        if (!rc.ok()) {
+            m_log->event(m_sidText, errors::format_error(error));
+            giveUp();
+            return error;
+        }
+        rc = checkBeforeLogon(frame);
+        if (!rc.ok()) {
+            return rc;
+        }
+    }
 
     if (frame.msgSeqNum > 0) {
         switch (classifySeqNum(frame.msgSeqNum, m_store->nextTargetSeqNum(), frame.possDup)) {
@@ -275,9 +313,31 @@ FFStatus Session<Dialect>::refuseLowSeqNum(const TCPFrameView &frame) noexcept {
     }
 
     const FFStatus rc = sendLogout(text.data());
+    giveUp();
+    return rc.ok() ? error : rc;
+}
+
+// Until the peer's Logon arrives, only it is read, or the answer to what was already sent: a Logout or a Reject.
+template<typename Dialect>
+FFStatus Session<Dialect>::checkBeforeLogon(const TCPFrameView &frame) noexcept {
+    if (m_state.receivedLogon || frame.msgType == Dialect::Logon::MSGTYPE) {
+        return FF_OK();
+    }
+    if ((m_state.sentLogon || m_state.sentLogout) &&
+        (frame.msgType == Dialect::Logout::MSGTYPE || frame.msgType == Dialect::Reject::MSGTYPE)) {
+        return FF_OK();
+    }
+
+    m_log->event(m_sidText, "the first message is not a Logon");
+    giveUp();
+    return FF_FIX_SESSION_ERR(NOT_LOGGED_ON, session_tags::MsgType);
+}
+
+// Ends the connection, and nothing more is read from it.
+template<typename Dialect>
+void Session<Dialect>::giveUp() noexcept {
     m_state.gaveUp = true;
     connection().disconnect();
-    return rc.ok() ? error : rc;
 }
 
 // Answers with a Reject. The message counts as received: otherwise the next one would open a gap, and the refused
@@ -353,7 +413,10 @@ FFStatus Session<Dialect>::onConnected() noexcept {
     m_in.clear();
     m_log->event(m_sidText, "connected");
 
-    return sendLogon();
+    // The side that connects speaks first. The other one answers its Logon, once it knows who is there.
+    return m_cfg.connection.connectionType == ConnectionType::Initiator
+        ? sendLogon(m_cfg.connection.resetOnLogon)
+        : FF_OK();
 }
 
 template<typename Dialect>
@@ -461,10 +524,10 @@ FFStatus Session<Dialect>::onTimer() noexcept {
 }
 
 template<typename Dialect>
-FFStatus Session<Dialect>::sendLogon() noexcept {
+FFStatus Session<Dialect>::sendLogon(bool resetSeqNums) noexcept {
     typename Dialect::Logon msg;
 
-    if (m_cfg.connection.resetOnLogon) {
+    if (resetSeqNums) {
         m_store->reset();
         msg.setResetSeqNumFlag(true);
     }
@@ -907,23 +970,25 @@ FFStatus Session<Dialect>::handleLogonReceived(const typename Dialect::Logon &ms
         return FF_FIX_SESSION_ERR(LOGON_FAILED, session_tags::HeartBtInt);
     }
 
-    if (msg.hasResetSeqNumFlag() && msg.getResetSeqNumFlag()) {
+    m_log->event(m_sidText, "logon received");
+
+    const bool resetsSeqNums = msg.hasResetSeqNumFlag() && msg.getResetSeqNumFlag();
+    if (!m_state.sentLogon) {
+        // The answer to a Logon that starts again from 1 starts again from 1 too.
+        FFStatus rc = sendLogon(resetsSeqNums || m_cfg.connection.resetOnLogon);
+        if (!rc.ok()) [[unlikely]] {
+            return rc;
+        }
+    }
+    else if (resetsSeqNums) {
+        // Our Logon has already left: only what is received starts again.
         const int64_t senderSeq = m_store->nextSenderSeqNum();
         m_store->reset();
         m_store->setNextSenderSeqNum(senderSeq);
     }
 
     m_state.receivedLogon = true;
-
-    if (!m_state.sentLogon) {
-        FFStatus rc = sendLogon();
-        if (!rc.ok()) [[unlikely]] {
-            return rc;
-        }
-    }
     m_state.status = SessionStatus::LoggedOn;
-
-    m_log->event(m_sidText, "logon received");
     m_app.onLogon(m_sid);
 
     return FF_OK();

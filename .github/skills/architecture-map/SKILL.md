@@ -18,7 +18,7 @@ FIXApplication (user)  ──▶ FIXRuntime(app, settings, ISocketContext&)
 `stop()`: flips `m_running`, joins timer thread, `doLogout("engine shutdown")` each session, then `detach()` + `close()` each connection. `FIXRuntime` also exposes `findSession(sid)`, `sendToTarget<Msg>(msg, sid)` (casts to the version's `SessionType`, checks `Protocol::VERSION`), `sendLogout(sid, reason)`.
 
 ## Lifecycle of one FIX session (`src/include/falconfix/session/session.h`, one for every version)
-Logon handshake: initiator sends Logon (`LogonSent`), on valid Logon reply → `LoggedOn` + `app.onLogon`; acceptor validates identity/HeartBtInt/EncryptMethod first, replies or logs out. Heartbeat/TestRequest driven by `onTimer` using `SessionState::last{Sent,Received}Ms`. Gap detected → ResendRequest (`awaitingResend`), replays from `MessageStore::getOutgoing` with PossDup. Logout: `doLogout` sends Logout (`LogoutSent`) → on ack `Disconnected`; may `resetSeqNumsOnDisconnect`.
+Logon handshake: initiator sends Logon (`LogonSent`), on valid Logon reply → `LoggedOn` + `app.onLogon`; acceptor sends nothing on connect: it waits for the Logon, validates identity/HeartBtInt/EncryptMethod (and `app.fromAdmin`) first, then replies or logs out; a `ResetSeqNumFlag=Y` is answered from 1 too. Anything else before the peer's Logon ends the connection unanswered (`checkBeforeLogon`). Heartbeat/TestRequest driven by `onTimer` using `SessionState::last{Sent,Received}Ms`. Gap detected → ResendRequest (`awaitingResend`), replays from `MessageStore::getOutgoing` with PossDup. Logout: `doLogout` sends Logout (`LogoutSent`) → on ack `Disconnected`; may `resetSeqNumsOnDisconnect`.
 
 ## Inbound message flow (bytes → app)
 ```

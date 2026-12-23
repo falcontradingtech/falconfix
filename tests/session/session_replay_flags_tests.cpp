@@ -18,6 +18,7 @@
 #include <falconfix/utils/fast_buffer.h>
 
 #include <support/app_test_support.h>
+#include <support/test_check_sum.h>
 
 namespace {
 
@@ -110,6 +111,10 @@ std::unique_ptr<falconfix::SessionBase> makeBoundSession(TestApp &app,
 
     session->bindConnection(connection);
     FFStatus rc = session->onConnected();
+    EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+    const std::string logon = falconfix::test::peerLogon(cfg.sessionID);
+    rc = session->onReceive(logon.data(), logon.size());
     EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     return session;
 }
