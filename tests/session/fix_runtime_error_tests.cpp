@@ -2,6 +2,9 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <sstream>
 #include <string>
 
@@ -171,6 +174,11 @@ TEST(FIXRuntimeTests, DisconnectForTestClosesKnownSessionAndRejectsUnknown) {
 TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 	spdlog::drop_all();
 
+	const auto dir = std::filesystem::path(::testing::TempDir()) / "falconfix-unknown-begin-string";
+	std::filesystem::remove_all(dir);
+	const bool loggingDisabled = falconfix::LogFactory::isLoggingDisabled();
+	falconfix::LogFactory::setLoggingDisabled(false);
+
 	const int port = falconfix::test::findFreeLoopbackPort();
 	ASSERT_GT(port, 0);
 
@@ -179,7 +187,7 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 
 	NoopApp app;
 
-	// An unknown BeginString has no registered protocol, so ProtocolFactory::
+	// A BeginString that is not the one of a version has no registered protocol, so ProtocolFactory::
 	// createSession returns nullptr and start() reports SESSION_CREATE_FAILED.
 	std::ostringstream cfg;
 	cfg << "[DEFAULT]\n";
@@ -188,9 +196,10 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 	cfg << "SocketAcceptPort=" << port << "\n";
 	cfg << "HeartBtInt=5\n";
 	cfg << "StoreType=memory\n";
-	cfg << "LogType=none\n\n";
+	cfg << "LogType=file\n";
+	cfg << "FileLogPath=" << dir.string() << "\n\n";
 	cfg << "[SESSION]\n";
-	cfg << "BeginString=FIX9.9\n";
+	cfg << "BeginString=FIX4.4\n";
 	cfg << "SenderCompID=SERVER\n";
 	cfg << "TargetCompID=CLIENT\n";
 
@@ -205,6 +214,15 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 	engine.stop();
 	socketEngine.stop();
 	spdlog::drop_all();
+	falconfix::LogFactory::setLoggingDisabled(loggingDisabled);
+
+	std::string events;
+	for (const auto &file : std::filesystem::directory_iterator(dir)) {
+		std::ifstream in(file.path());
+		events.append(std::istreambuf_iterator<char>(in), {});
+	}
+	EXPECT_NE(events.find("no FIX version for BeginString=FIX4.4"), std::string::npos) << events;
+	std::filesystem::remove_all(dir);
 }
 
 TEST(FIXRuntimeTests, AcceptorBindFailureIsReported) {

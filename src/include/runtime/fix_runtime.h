@@ -2,6 +2,9 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #pragma once
 
+#ifdef FALCONFIX_ENABLE_TEST_API
+#include <iostream>
+#endif
 #include <memory>
 #include <string>
 #include <vector>
@@ -72,7 +75,10 @@ public:
             );
             if (!session) [[unlikely]] {
                 const auto rc = FF_FIX_SESSION_ERR(SESSION_CREATE_FAILED, 0);
-                m_log->error("no FIX version for BeginString=" + std::string(cfg.sessionID.beginString().view()));
+                LogFactory::createSessionLog(cfg)->event(
+                    cfg.sessionID.toString(),
+                    "no FIX version for BeginString=" + std::string(cfg.sessionID.beginString().view())
+                );
                 m_log->error(falconfix::errors::format_error(rc));
                 return rc;
             }
