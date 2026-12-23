@@ -61,7 +61,6 @@ TEST(SessionSettingsParsingTests, ParsesFileLogTypeWithRotation) {
 		"LogLevel=debug\n"
 		"FileLogPattern=%v\n"
 		"FileLogPath=/tmp/logs\n"
-		"FileLogRotationMaxDays=3\n"
 		"FileLogRotationMaxSizeBytes=1024\n"
 		"FileLogKeepFiles=7\n"
 		"StoreType=none\n"));
@@ -70,9 +69,24 @@ TEST(SessionSettingsParsingTests, ParsesFileLogTypeWithRotation) {
 	EXPECT_EQ(cfg.logging.level, falconfix::LogLevel::Debug);
 	EXPECT_EQ(cfg.logging.file.pattern, "%v");
 	EXPECT_EQ(cfg.logging.file.path, "/tmp/logs");
-	EXPECT_EQ(cfg.logging.file.rotationMaxDays, 3);
+	EXPECT_FALSE(cfg.logging.file.rotateDaily);
 	EXPECT_EQ(cfg.logging.file.rotationMaxSizeBytes, 1024);
 	EXPECT_EQ(cfg.logging.file.keepFiles, 7);
+}
+
+TEST(SessionSettingsParsingTests, ParsesTheDailyRotation) {
+	const auto cfg = parseSingle(wrap("LogType=file\nFileLogRotateDaily=Y\nFileLogKeepFiles=7\n"));
+	EXPECT_TRUE(cfg.logging.file.rotateDaily);
+	EXPECT_EQ(cfg.logging.file.keepFiles, 7);
+	EXPECT_TRUE(parseSingle(wrap("FileLogRotateDaily=Y\n")).logging.file.rotateDaily);
+}
+
+TEST(SessionSettingsParsingTests, RefusesARotationThatWouldNotWork) {
+	for (const char *text : {"FileLogRotationMaxSizeBytes=1024\n", "FileLogRotationMaxSizeBytes=10MB\nFileLogKeepFiles=3\n",
+							 "FileLogRotationMaxSizeBytes=1024\nFileLogKeepFiles=-1\n", "FileLogKeepFiles=10001\n",
+							 "FileLogRotateDaily=Y\nFileLogRotationMaxSizeBytes=1024\nFileLogKeepFiles=3\n"}) {
+		EXPECT_THROW((void)parseSingle(wrap(text)), std::runtime_error) << text;
+	}
 }
 
 TEST(SessionSettingsParsingTests, ParsesWarnWarningAndErrorOffLevels) {

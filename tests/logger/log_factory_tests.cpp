@@ -5,6 +5,7 @@
 #include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <sstream>
 #include <string>
 
@@ -111,6 +112,71 @@ TEST_F(LogFactorySessionLogTest, FileLogWritesIncomingOutgoingAndEventToFiles) {
 
 	log.reset();
 	spdlog::drop_all();
+	std::filesystem::remove_all(dir);
+}
+
+// Writes events in several logs of the same session, as when the program runs again.
+static void writeEvents(const SessionConfig &config, std::initializer_list<const char *> events) {
+	auto log = LogFactory::createSessionLog(config);
+	for (const char *event : events) {
+		log->event("S", event);
+	}
+	log.reset();
+	spdlog::drop_all();
+}
+
+TEST_F(LogFactorySessionLogTest, FileLogGoesOnInTheSameFile) {
+	const auto dir = std::filesystem::temp_directory_path() / "falconfix-logtest-append";
+	std::filesystem::remove_all(dir);
+	auto config = makeConfig("APP_S", "APP_T", LogType::File);
+	config.logging.file.path = dir.string();
+
+	writeEvents(config, {"first run"});
+	writeEvents(config, {"second run"});
+
+	const std::string text = readFile(dir / "FIX-4-2-APP_S-APP_T.event.log");
+	EXPECT_NE(text.find("first run"), std::string::npos);
+	EXPECT_NE(text.find("second run"), std::string::npos);
+	std::filesystem::remove_all(dir);
+}
+
+TEST_F(LogFactorySessionLogTest, FileLogRotatesBySizeAndKeepsTheOldFiles) {
+	const auto dir = std::filesystem::temp_directory_path() / "falconfix-logtest-size";
+	std::filesystem::remove_all(dir);
+	auto config = makeConfig("ROT_S", "ROT_T", LogType::File);
+	config.logging.file.path = dir.string();
+	config.logging.file.pattern = "%v";
+	config.logging.file.rotationMaxSizeBytes = 20; // one event in each file
+	config.logging.file.keepFiles = 2;
+
+	writeEvents(config, {"event 1", "event 2", "event 3", "event 4"});
+
+	const std::string stem = "FIX-4-2-ROT_S-ROT_T.event";
+	EXPECT_NE(readFile(dir / (stem + ".log")).find("event 4"), std::string::npos);
+	EXPECT_NE(readFile(dir / (stem + ".1.log")).find("event 3"), std::string::npos);
+	EXPECT_NE(readFile(dir / (stem + ".2.log")).find("event 2"), std::string::npos);
+	EXPECT_FALSE(std::filesystem::exists(dir / (stem + ".3.log")));
+	std::filesystem::remove_all(dir);
+}
+
+TEST_F(LogFactorySessionLogTest, FileLogRotatesDaily) {
+	const auto dir = std::filesystem::temp_directory_path() / "falconfix-logtest-daily";
+	std::filesystem::remove_all(dir);
+	auto config = makeConfig("DAY_S", "DAY_T", LogType::File);
+	config.logging.file.path = dir.string();
+	config.logging.file.rotateDaily = true;
+	config.logging.file.keepFiles = 5;
+
+	writeEvents(config, {"today"});
+
+	std::size_t found = 0;
+	for (const auto &entry : std::filesystem::directory_iterator(dir)) {
+		const std::string name = entry.path().filename().string(); // <session>.event_YYYY-MM-DD.log
+		if (name.starts_with("FIX-4-2-DAY_S-DAY_T.event_20") && readFile(entry.path()).find("today") != std::string::npos) {
+			++found;
+		}
+	}
+	EXPECT_EQ(found, 1U);
 	std::filesystem::remove_all(dir);
 }
 

@@ -101,10 +101,15 @@ private:
 
 int main(int argc, char **argv) {
     try {
+        const auto settings = falconfix::SessionSettings::fromFile(argc > 1 ? argv[1] : "server.ini");
+
         falconfix::socket::BoostSocketContext sockets;
         sockets.start(1); // the number of threads
         ServerApp app;
-        falconfix::FIXRuntime engine(app, falconfix::SessionSettings::fromFile(argc > 1 ? argv[1] : "server.ini"), sockets);
+        // The engine creates the log and the store of each session, from the LogType (screen, file or none) and the
+        // StoreType (memory, file or none) of the settings: there is no object of them to create here. All the
+        // options, the rotation of the files too, are in ../fix44/server.ini.
+        falconfix::FIXRuntime engine(app, settings, sockets);
         app.engine = &engine;
         const bool started = engine.start().ok();
         const auto deadline = std::chrono::steady_clock::now() + give_up;

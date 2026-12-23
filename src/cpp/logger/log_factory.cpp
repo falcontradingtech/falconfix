@@ -4,6 +4,8 @@
 #include <falconfix/logger/spdlog_engine_log.h>
 
 #include <spdlog/sinks/basic_file_sink.h>
+#include <spdlog/sinks/daily_file_sink.h>
+#include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
 
@@ -120,7 +122,17 @@ getOrCreateLogger(const std::string &name,
 static spdlog::sink_ptr fileSink(const SessionConfig::Logging &logging, const std::string &fileName) {
     const std::filesystem::path dir = logging.file.path.empty() ? "logs" : logging.file.path;
     std::filesystem::create_directories(dir);
-    return std::make_shared<spdlog::sinks::basic_file_sink_mt>((dir / fileName).string(), true);
+    const std::string file = (dir / fileName).string();
+    if (logging.file.rotateDaily) {
+        // The sink counts the file of today too.
+        const int32_t files = logging.file.keepFiles > 0 ? logging.file.keepFiles + 1 : 0;
+        return std::make_shared<spdlog::sinks::daily_file_sink_mt>(file, 0, 0, false, static_cast<uint16_t>(files));
+    }
+    if (logging.file.rotationMaxSizeBytes > 0) {
+        return std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
+            file, static_cast<std::size_t>(logging.file.rotationMaxSizeBytes), static_cast<std::size_t>(logging.file.keepFiles));
+    }
+    return std::make_shared<spdlog::sinks::basic_file_sink_mt>(file);
 }
 
 } // namespace

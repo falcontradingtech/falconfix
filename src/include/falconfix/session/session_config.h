@@ -107,9 +107,9 @@ struct SessionConfig {
         struct File {
             std::string pattern{"[%Y-%m-%d %H:%M:%S.%e] %v"};
             std::string path;
-            int32_t rotationMaxDays{0};
-            int64_t rotationMaxSizeBytes{0};
-            int32_t keepFiles{0};
+            bool rotateDaily{false};         // a file for each day, with the date in the name
+            int64_t rotationMaxSizeBytes{0}; // a new file when the current one gets to this size; 0: never
+            int32_t keepFiles{0};            // the old files that stay; 0, with rotateDaily: all of them
         };
 
         Screen screen;

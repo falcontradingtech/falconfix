@@ -20,6 +20,43 @@ build/linux-release/examples/example_fix44_client examples/fix44/client.ini
 
 Or both at once, as the test does: `ctest --preset linux-release -R example.fix44`.
 
+## The log and the store
+
+The engine (`FIXRuntime`) creates both, from the INI: the code has no log and no store to create. They are chosen for all
+the sessions in `[DEFAULT]`, or for one in its `[SESSION]`.
+`client.ini` and `server.ini` have every option, commented.
+
+| `LogType` | |
+|---|---|
+| `screen` | The messages and the events on the console, with the separator of the fields shown as `\|` |
+| `file` | In `FileLogPath` (by default `logs`): `<session>.messages.log`, `<session>.event.log` and, for the engine, `<session>.engine.log` of the first session that has a log |
+| `none` | No log, the default |
+
+A log in files goes on in the same file when the program starts again. To split it:
+
+```ini
+LogType=file
+FileLogPath=logs
+FileLogRotateDaily=Y                     # a file for each day: <session>.messages_2027-01-15.log
+FileLogKeepFiles=30                      # and the last 30 stay; without it, all of them
+```
+
+```ini
+LogType=file
+FileLogPath=logs
+FileLogRotationMaxSizeBytes=104857600    # a new file at each 100 MB: <session>.messages.1.log is the newest old one
+FileLogKeepFiles=10                      # required here
+```
+
+| `StoreType` | The messages sent, to send them again when the other side asks | The sequence numbers |
+|---|---|---|
+| `file` | In `FileStorePath` (by default `.falconfix_store`), and in memory | Go on when the program starts again |
+| `memory` | In memory | Start from 1 |
+| `none` | Not kept, the default: the other side gets a gap fill in their place | Start from 1 |
+
+`PersistMessages=N` keeps the numbers and not the messages. With `StoreType=file` on one side, use it on the other too:
+the one that goes on does not accept the messages of the one that starts again from 1, and the session does not open.
+
 ## Start your project from it
 
 Copy `client.cpp` and `client.ini` and write a `CMakeLists.txt` as in the

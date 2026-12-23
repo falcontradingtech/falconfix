@@ -74,6 +74,12 @@ int main(int argc, char **argv) {
         falconfix::socket::BoostSocketContext sockets;
         sockets.start(1); // the number of threads
         ClientApp app;
+        // The engine creates the log and the store of each session, from the LogType (screen, file or none) and the
+        // StoreType (memory, file or none) of the settings: there is no object of them to create here. client.ini has
+        // all the options, the rotation of the files too.
+        // Without a file, the same settings can come from the code (falconfix/config/fix_config.h):
+        //   SessionSettings::fromConfig(FIXConfig::parse("[DEFAULT]\nLogType=file\nFileLogPath=logs\nFileLogRotateDaily=Y\n"
+        //                                                "StoreType=file\nFileStorePath=store\n..."))
         falconfix::FIXRuntime engine(app, settings, sockets);
         bool ok = engine.start().ok() && waitFor(app.loggedOn);
         if (ok) {

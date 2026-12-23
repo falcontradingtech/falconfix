@@ -79,10 +79,18 @@ private:
 
 int main(int argc, char **argv) {
     try {
+        const auto settings = falconfix::SessionSettings::fromFile(argc > 1 ? argv[1] : "server.ini");
+
         falconfix::socket::BoostSocketContext sockets;
         sockets.start(1); // the number of threads
         ServerApp app;
-        falconfix::FIXRuntime engine(app, falconfix::SessionSettings::fromFile(argc > 1 ? argv[1] : "server.ini"), sockets);
+        // The engine creates the log and the store of each session, from the LogType (screen, file or none) and the
+        // StoreType (memory, file or none) of the settings: there is no object of them to create here. server.ini has
+        // all the options, the rotation of the files too.
+        // Without a file, the same settings can come from the code (falconfix/config/fix_config.h):
+        //   SessionSettings::fromConfig(FIXConfig::parse("[DEFAULT]\nLogType=file\nFileLogPath=logs\nFileLogRotateDaily=Y\n"
+        //                                                "StoreType=file\nFileStorePath=store\n..."))
+        falconfix::FIXRuntime engine(app, settings, sockets);
         app.engine = &engine;
         const bool started = engine.start().ok();
         const auto deadline = std::chrono::steady_clock::now() + give_up;

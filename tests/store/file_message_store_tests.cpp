@@ -176,6 +176,62 @@ TEST(FileMessageStoreTests, RestoresValidPrefixBeforeTruncatedRecord) {
     std::filesystem::remove_all(root);
 }
 
+TEST(FileMessageStoreTests, WhatIsStoredAfterATruncatedRecordIsRead) {
+    const auto root = makeTempStorePath("after_truncated");
+    const falconfix::SessionID sid("FIX.4.4", "AT", "AC");
+    {
+        falconfix::FileMessageStore store(root.string(), sid);
+        ASSERT_TRUE(store.storeOutgoing(1, "TEST", true, "msg-1").ok());
+    }
+    FileRecordHeaderWire truncated{};
+    truncated.seqNum = 2;
+    truncated.msgTypeSize = 4;
+    truncated.rawSize = 10;
+    appendCorruptRecordHeader(outgoingFilePath(root, sid), truncated);
+    appendBytes(outgoingFilePath(root, sid), "TESThalf");
+    {
+        falconfix::FileMessageStore store(root.string(), sid);
+        ASSERT_TRUE(store.storeOutgoing(2, "TEST", true, "msg-2").ok());
+    }
+    {
+        falconfix::FileMessageStore store(root.string(), sid);
+        std::vector<falconfix::StoredMessageView> out;
+        ASSERT_TRUE(store.getOutgoing(1, 10, out).ok());
+        ASSERT_EQ(out.size(), 2U);
+        EXPECT_EQ(out[1].raw, "msg-2");
+    }
+    std::filesystem::remove_all(root);
+}
+
+// What is stored is in the files at once, without closing the store: the process may end at any point.
+TEST(FileMessageStoreTests, AnotherInstanceSeesEveryWriteAtOnce) {
+    const auto root = makeTempStorePath("at_once");
+    const falconfix::SessionID sid("FIX.4.4", "AO", "OC");
+    {
+        falconfix::FileMessageStore store(root.string(), sid);
+        for (int64_t seqNum = 1; seqNum <= 12; ++seqNum) {
+            ASSERT_TRUE(store.storeOutgoing(seqNum, "D", false, "msg-" + std::to_string(seqNum)).ok());
+            store.incrNextSenderSeqNum();
+            store.setNextTargetSeqNum(100 - seqNum); // shorter and shorter: nothing of the old one stays
+            falconfix::FileMessageStore other(root.string(), sid);
+            std::vector<falconfix::StoredMessageView> out;
+            ASSERT_TRUE(other.getOutgoing(1, 100, out).ok());
+            ASSERT_EQ(out.size(), static_cast<std::size_t>(seqNum));
+            EXPECT_EQ(other.nextSenderSeqNum(), seqNum + 1);
+            EXPECT_EQ(other.nextTargetSeqNum(), 100 - seqNum);
+        }
+        store.reset();
+        ASSERT_TRUE(store.storeOutgoing(1, "D", false, "new").ok());
+        falconfix::FileMessageStore other(root.string(), sid);
+        std::vector<falconfix::StoredMessageView> out;
+        ASSERT_TRUE(other.getOutgoing(1, 100, out).ok());
+        ASSERT_EQ(out.size(), 1U);
+        EXPECT_EQ(out[0].raw, "new");
+        EXPECT_EQ(other.nextSenderSeqNum(), 1);
+    }
+    std::filesystem::remove_all(root);
+}
+
 TEST(FileMessageStoreTests, StopsGracefullyOnInvalidRecordHeader) {
     const auto root = makeTempStorePath("bad_header");
     const falconfix::SessionID sid("FIX.4.4", "BH", "BC");

@@ -82,6 +82,29 @@ void BM_FileMessageStore_StoreOutgoing(benchmark::State &state) {
     state.SetBytesProcessed(static_cast<int64_t>(state.iterations()) * static_cast<int64_t>(payloadSize));
 }
 
+// All a session asks of the store for a message sent, and for one received.
+void BM_FileMessageStore_MessageSent(benchmark::State &state) {
+    const std::string payload(static_cast<std::size_t>(state.range(0)), 'F');
+    falconfix::bench::FileStoreFixture fixture("sent", "BENCHSS", "BENCHSC");
+    auto &store = fixture.store();
+
+    for (auto _ : state) {
+        benchmark::DoNotOptimize(store.storeOutgoing(store.nextSenderSeqNum(), "D", false, payload).ok());
+        store.incrNextSenderSeqNum();
+    }
+}
+
+void BM_FileMessageStore_MessageReceived(benchmark::State &state) {
+    const std::string payload(static_cast<std::size_t>(state.range(0)), 'F');
+    falconfix::bench::FileStoreFixture fixture("received", "BENCHRS", "BENCHRC");
+    auto &store = fixture.store();
+
+    for (auto _ : state) {
+        benchmark::DoNotOptimize(store.storeIncoming(store.nextTargetSeqNum(), payload).ok());
+        store.incrNextTargetSeqNum();
+    }
+}
+
 void BM_FileMessageStore_GetOutgoingWindow(benchmark::State &state) {
     const int64_t window = state.range(0);
     const int64_t total = 8192;
@@ -115,4 +138,6 @@ BENCHMARK(BM_MemoryMessageStore_StoreOutgoing)->Arg(64)->Arg(256)->Arg(1024)->Ar
 BENCHMARK(BM_MemoryMessageStore_GetOutgoingWindow)->Arg(16)->Arg(128)->Arg(512)->Arg(2048);
 BENCHMARK(BM_NullMessageStore_StoreOutgoing)->Arg(64)->Arg(256)->Arg(1024)->Arg(4096);
 BENCHMARK(BM_FileMessageStore_StoreOutgoing)->Arg(64)->Arg(256)->Arg(1024);
+BENCHMARK(BM_FileMessageStore_MessageSent)->Arg(256);
+BENCHMARK(BM_FileMessageStore_MessageReceived)->Arg(256);
 BENCHMARK(BM_FileMessageStore_GetOutgoingWindow)->Arg(16)->Arg(128)->Arg(512);

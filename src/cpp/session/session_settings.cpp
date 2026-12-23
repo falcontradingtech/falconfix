@@ -51,6 +51,20 @@ inline int32_t getIntOr(const SessionConfig::Params &p,
     return out;
 }
 
+// Zero when it is absent; an invalid number is an error, and not a setting that is ignored in silence.
+inline int64_t getCount(const SessionConfig::Params &p, std::string_view key, int64_t max) {
+    const auto it = p.find(key);
+    if (it == p.end()) return 0;
+
+    int64_t out = 0;
+    const char *end = it->second.data() + it->second.size();
+    const auto rc = std::from_chars(it->second.data(), end, out);
+    if (rc.ec != std::errc{} || rc.ptr != end || out < 0 || out > max) {
+        throw std::runtime_error(std::string(key) + " is not a number from 0 to " + std::to_string(max));
+    }
+    return out;
+}
+
 inline int32_t getIntOrAlias(const SessionConfig::Params &p,
                              std::string_view canonicalKey,
                              std::string_view aliasKey,
@@ -437,9 +451,15 @@ SessionConfig::Logging::fromParams(const Params &parameters) {
 
     l.file.path = getOr(parameters, "FileLogPath");
 
-    l.file.rotationMaxDays = getIntOr(parameters, "FileLogRotationMaxDays", 0);
-    l.file.rotationMaxSizeBytes = getIntOr(parameters, "FileLogRotationMaxSizeBytes", 0);
-    l.file.keepFiles = getIntOr(parameters, "FileLogKeepFiles", 0);
+    l.file.rotateDaily = getBoolOr(parameters, "FileLogRotateDaily", false);
+    l.file.rotationMaxSizeBytes = getCount(parameters, "FileLogRotationMaxSizeBytes", INT64_MAX);
+    l.file.keepFiles = static_cast<int32_t>(getCount(parameters, "FileLogKeepFiles", 10000));
+    if (l.file.rotateDaily && l.file.rotationMaxSizeBytes > 0) {
+        throw std::runtime_error("FileLogRotateDaily is not compatible with FileLogRotationMaxSizeBytes");
+    }
+    if (l.file.rotationMaxSizeBytes > 0 && l.file.keepFiles == 0) {
+        throw std::runtime_error("FileLogRotationMaxSizeBytes needs FileLogKeepFiles, the number of old files to keep");
+    }
 
     return l;
 }
