@@ -269,6 +269,17 @@ namespace falconfix::socket {
         done.wait();
     }
 
+    void BoostTCPSocket::closeAsync() noexcept {
+        const bool wasOpen = m_isOpen.exchange(false, std::memory_order_acq_rel);
+        const bool wasConnecting = m_isConnecting.exchange(false, std::memory_order_acq_rel);
+        if (!wasOpen && !wasConnecting)
+            return;
+
+        boost::asio::post(m_strand, [self = shared_from_this()]() {
+            self->closeInternal();
+        });
+    }
+
     std::size_t BoostTCPSocket::write(const char *data, std::size_t size) noexcept {
         if (!m_isOpen.load(std::memory_order_acquire) || !data || size == 0)
             return 0;

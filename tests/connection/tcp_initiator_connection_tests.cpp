@@ -19,6 +19,7 @@ public:
 	bool connectResult{true}; bool asyncResult{true}; std::size_t writeResult{0}; int closeCalls{0}; int callbackCalls{0};
 	std::string host; uint16_t port{0}; socket::TCPMode mode{socket::TCPMode::Plain}; socket::SocketCallbacks callbacks{}; socket::SocketOptions options{};
 	bool connect(std::string_view value, uint16_t valuePort, std::string_view) noexcept override { host = value; port = valuePort; return connectResult; }
+	void closeAsync() noexcept override {}
 	void close() noexcept override { ++closeCalls; }
 	bool isOpen() const noexcept override { return true; }
 	std::size_t write(const char *, std::size_t) noexcept override { return writeResult; }

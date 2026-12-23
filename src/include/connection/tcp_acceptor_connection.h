@@ -20,11 +20,23 @@ class TCPAcceptorConnection final : public IConnection {
     SessionConfig::Connection m_config;
 
     std::shared_ptr<socket::ITCPServer> m_server;
+    mutable std::mutex m_socketMutex;
     std::shared_ptr<socket::ITCPSocket> m_socket;
-    // Held for the whole duration of every socket/accept callback; detach() takes it so
+
+    // The mutex is held for the whole duration of every socket/accept callback; detach() takes it so
     // the owner (and its Session) cannot be destroyed while a callback is still running.
-    std::recursive_mutex m_callbackMutex;
-    bool m_detached{false};
+    struct Guard {
+        std::recursive_mutex mutex;
+        TCPAcceptorConnection *connection{nullptr}; // null once detached
+    };
+    std::shared_ptr<Guard> m_guard{std::make_shared<Guard>()};
+
+    // The context of the callbacks of one accepted socket. A socket that was replaced may still have
+    // handlers to run, even after this connection is gone, so its callbacks own the context.
+    struct Accepted {
+        std::shared_ptr<Guard> guard;
+        socket::ITCPSocket *socket{nullptr};
+    };
 
 public:
     TCPAcceptorConnection(socket::ISocketContext &engine,
@@ -38,6 +50,12 @@ public:
     void detach() noexcept override;
 
 private:
+    std::shared_ptr<socket::ITCPSocket> currentSocket() const noexcept;
+    std::shared_ptr<socket::ITCPSocket> exchangeSocket(std::shared_ptr<socket::ITCPSocket> socket) noexcept;
+
+    template<typename Function>
+    static void withCurrent(void *ctx, Function &&function) noexcept;
+
     static void onAccept(void *ctx, std::shared_ptr<socket::ITCPSocket> socket) noexcept;
     static void onConnected(void *ctx) noexcept;
     static void onRead(void *ctx, socket::SocketReadView view) noexcept;

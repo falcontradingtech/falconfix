@@ -74,6 +74,7 @@ namespace falconfix::socket {
         bool connect(std::string_view host, uint16_t port, std::string_view iface = {}) noexcept override;
         void attach(boost::asio::ip::tcp::socket &&socket) noexcept;
         void close() noexcept override;
+        void closeAsync() noexcept override;
 
         [[nodiscard]] bool isOpen() const noexcept override {
             return m_isOpen.load(std::memory_order_acquire);

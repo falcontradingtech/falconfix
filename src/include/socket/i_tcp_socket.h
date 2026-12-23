@@ -17,6 +17,8 @@ namespace falconfix::socket {
 
         virtual bool connect(std::string_view host, uint16_t port, std::string_view iface = {}) noexcept = 0;
         virtual void close() noexcept = 0;
+        // Closes without waiting for the handlers that may be running.
+        virtual void closeAsync() noexcept = 0;
         [[nodiscard]] virtual bool isOpen() const noexcept = 0;
         [[nodiscard]] virtual std::size_t write(const char *data, std::size_t size) noexcept = 0;
         [[nodiscard]] virtual bool writeAsync(const char *data, std::size_t size) noexcept = 0;

@@ -41,6 +41,8 @@ namespace falconfix::socket {
 
     struct SocketCallbacks {
         void *m_ctx{nullptr};
+        // What m_ctx points at, when it has to live as long as these callbacks.
+        std::shared_ptr<void> m_owner{};
 
         void (*onConnected)(void *) noexcept{detail::noopConnected};
         void (*onClosed)(void *) noexcept{detail::noopClosed};

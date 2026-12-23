@@ -411,19 +411,24 @@ namespace falconfix::socket {
         done.wait();
     }
 
+    void BoostTCPSocketSSL::closeAsync() noexcept {
+        const bool wasOpen = m_isOpen.exchange(false, std::memory_order_acq_rel);
+        const bool wasConnecting = m_isConnecting.exchange(false, std::memory_order_acq_rel);
+        if (!wasOpen && !wasConnecting)
+            return;
+
+        boost::asio::post(m_strand, [self = shared_from_this()]() {
+            self->closeInternal();
+        });
+    }
+
     std::size_t BoostTCPSocketSSL::write(const char *data, std::size_t size) noexcept {
         if (!m_isOpen.load(std::memory_order_acquire) || !data || size == 0)
             return 0;
 
-        if (m_strand.running_in_this_thread()) {
-            if (m_isWriting || m_pendingWriteCount.load(std::memory_order_acquire) > 0) {
-                PendingWrite pending{};
-                pending.data.assign(data, size);
-                m_pendingWriteCount.fetch_add(1, std::memory_order_acq_rel);
-                enqueueWrite(std::move(pending));
-                return size;
-            }
-
+        // Only with nothing ahead of it: a write from another thread may be posted and not queued yet.
+        if (m_strand.running_in_this_thread() && !m_isWriting &&
+            m_pendingWriteCount.load(std::memory_order_acquire) == 0) {
             std::size_t totalSent = 0;
             while (totalSent < size) {
                 boost::system::error_code ec;
@@ -451,7 +456,7 @@ namespace falconfix::socket {
             return totalSent;
         }
 
-        // Off-strand writes are enqueued and flushed on the strand. We must not
+        // Any other write goes through the strand, in the order of the calls. We must not
         // block the caller waiting for the strand here: the session calls write()
         // while holding its mutex, and the strand may be concurrently blocked in a
         // read handler trying to acquire that same mutex. Blocking would deadlock
