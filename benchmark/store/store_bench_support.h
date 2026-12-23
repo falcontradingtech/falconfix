@@ -5,10 +5,10 @@
 #include <../support/bench_protocols.h>
 #include <../support/bench_runtime_support.h>
 
-#include <session/session_id.h>
-#include <store/file_message_store.h>
-#include <store/memory_message_store.h>
-#include <store/null_message_store.h>
+#include <falconfix/session/session_id.h>
+#include <falconfix/store/file_message_store.h>
+#include <falconfix/store/memory_message_store.h>
+#include <falconfix/store/null_message_store.h>
 
 #include <cstddef>
 #include <string_view>

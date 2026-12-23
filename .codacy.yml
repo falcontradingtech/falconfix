@@ -1,17 +1,17 @@
 ---
 exclude_paths:
   - "tests/**"
-  - "apps/**"
+  - "examples/**"
   - "benchmark/**"
 
 exclude_paths_go:
   - "tests/**"
-  - "apps/**"
+  - "examples/**"
   - "benchmark/**"
 
 exclude_paths_javascript:
   - "tests/**"
-  - "apps/**"
+  - "examples/**"
   - "benchmark/**"
 
 tools:
@@ -19,5 +19,5 @@ tools:
     enabled: true
     exclude_paths:
       - "tests/**"
-      - "apps/**"
+      - "examples/**"
       - "benchmark/**"

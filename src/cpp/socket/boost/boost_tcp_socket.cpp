@@ -7,9 +7,9 @@
 
 #include <utility>
 
-#include <socket/boost/boost_tcp_socket.h>
+#include <falconfix/socket/boost/boost_tcp_socket.h>
 
-#include <utils/error_codes.h>
+#include <falconfix/utils/error_codes.h>
 
 
 namespace falconfix::socket {

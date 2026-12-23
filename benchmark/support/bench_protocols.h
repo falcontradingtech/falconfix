@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #pragma once
 
-#include <session/session_id.h>
+#include <falconfix/session/session_id.h>
 
 #if defined(FALCONFIX_ENABLE_FIX44)
 #include <falconfix/fix44/engine/session.h>

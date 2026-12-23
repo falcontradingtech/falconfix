@@ -16,7 +16,7 @@ Always reuse the preset build dir; never create ad-hoc `build-*` dirs.
 | Test subset | add `-R <regex>` | add `-R <regex>` |
 | Re-run failed | add `--rerun-failed` | same |
 
-Targets: libs `falconfix_<module>`, tests `<module>_tests`, apps per `apps/`.
+Targets: the engine `falconfix`, the dictionaries `falconfix_<name>`, tests `<module>_tests`, examples `example_<folder>_{server,client}`.
 Run builds/ctest in background and poll; if no output for 3 min, stop and ask the user.
 Read only the first error; fix root cause; rebuild the single target.
 

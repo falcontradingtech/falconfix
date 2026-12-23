@@ -5,7 +5,7 @@
 #include <sstream>
 #include <string>
 
-#include <utils/fixed_string.h>
+#include <falconfix/utils/fixed_string.h>
 
 namespace falconfix {
 

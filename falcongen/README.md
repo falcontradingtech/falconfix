@@ -38,7 +38,7 @@ the field, and a message received with it is answered with a Reject.
 To change the sizes, copy the example of your version, [`config/text_sizes_FIX42.ini`](config/text_sizes_FIX42.ini) or
 [`config/text_sizes_FIX44.ini`](config/text_sizes_FIX44.ini). It lists every text field, commented, with its default size
 and the messages that use it. Remove the `#` of the lines you need, change their sizes and pass the file with
-`--config`, to `falcon-gen.py` or `create_project.py`, or with `CONFIG` in `falconfix_add_dictionary`:
+`--config`, to `falcon-gen.py`, or with `CONFIG` in `falconfix_add_dictionary`:
 
 ```ini
 [defaults]

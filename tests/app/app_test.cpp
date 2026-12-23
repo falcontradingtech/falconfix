@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <app/fix_application.h>
+#include <falconfix/app/fix_application.h>
 
 #include "app_test_support.h"
 

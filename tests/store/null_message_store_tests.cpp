@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include <store/null_message_store.h>
+#include <falconfix/store/null_message_store.h>
 
 namespace {
 

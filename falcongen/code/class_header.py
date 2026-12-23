@@ -29,14 +29,14 @@ def _includes(cls: CppClass, include_root: str) -> str:
         out += "#include <cstddef>\n" if cls.groups else ""
         out += "#include <cstdint>\n#include <string_view>\n"
         out += "#include <utility>\n#include <vector>\n" if cls.groups else ""
-        out += "\n#include <utils/error_codes.h>\n#include <utils/field_codec.h>\n"
+        out += "\n#include <falconfix/utils/error_codes.h>\n#include <falconfix/utils/field_codec.h>\n"
         out += f"{core}field_id.h>\n{core}null_fields.h>\n{core}types.h>\n"
         used = _member_components(cls)
     else:
         out = "#include <array>\n#include <cstdint>\n"
         if cls.kind == Kind.MESSAGE:
-            out += "#include <string_view>\n#include <utils/fast_buffer.h>\n"
-        out += "#include <utils/error_codes.h>\n#include <utils/field_codec.h>\n"
+            out += "#include <string_view>\n#include <falconfix/utils/fast_buffer.h>\n"
+        out += "#include <falconfix/utils/error_codes.h>\n#include <falconfix/utils/field_codec.h>\n"
         out += "#include <utility>\n#include <vector>\n" if cls.groups else ""
         out += f"{core}types.h>\n{core}null_fields.h>\n{core}field_id.h>\n"
         if cls.kind == Kind.MESSAGE:

@@ -74,7 +74,7 @@ Work on one target file at a time and keep iterating on that same file until it 
    justified as above). Then restart the loop for the new file.
 
 Scope exclusions:
-- **Skip all socket module files for now** (e.g. `src/include/socket/**`, `src/cpp/socket/**`, and any
+- **Skip all socket module files for now** (e.g. `src/include/falconfix/socket/**`, `src/cpp/socket/**`, and any
   `socket_*`/`*_socket*` sources). Do not attempt to improve their coverage unless explicitly asked.
   If a socket file is passed as a target, note that it is intentionally skipped and move on.
 

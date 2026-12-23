@@ -5,15 +5,15 @@
 #include <atomic>
 #include <falconfix/fix44/core/enums.h>
 #include <falconfix/fix44/engine/session.h>
-#include <session/tcp_frame_view.h>
+#include <falconfix/session/tcp_frame_view.h>
 #include <falconfix/fix44/messages/Logon.h>
-#include <app/fix_application.h>
-#include <connection/i_connection.h>
-#include <logger/message_log.h>
-#include <runtime/protocol_factory.h>
-#include <store/memory_message_store.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/connection/i_connection.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/runtime/protocol_factory.h>
+#include <falconfix/store/memory_message_store.h>
 #include <support/app_test_support.h>
-#include <utils/fast_buffer.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #include <string>
 

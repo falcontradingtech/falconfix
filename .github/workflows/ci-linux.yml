@@ -39,15 +39,20 @@ jobs:
 
     - name: Build with coverage
       run: |
-        cmake --preset linux-release
+        cmake --preset linux-release -DFALCONFIX_CODE_COVERAGE=ON
         cmake --build --preset linux-release
       env:
         VCPKG_ROOT: ${{ env.VCPKG_ROOT }}
-        CXXFLAGS: "--coverage"
-        LDFLAGS: "--coverage"
 
     - name: Run tests
       run: ctest --preset linux-release
+
+    - name: Check the package
+      run: |
+        cmake --preset linux-package
+        cmake --build --preset linux-package
+        cmake --install build/linux-package --prefix build/package
+        python3 packaging/check_package.py build/package
 
     - name: Generate coverage report
       run: |

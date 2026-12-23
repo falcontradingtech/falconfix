@@ -17,7 +17,7 @@ FIXApplication (user)  ──▶ FIXRuntime(app, settings, ISocketContext&)
 ```
 `stop()`: flips `m_running`, joins timer thread, `doLogout("engine shutdown")` each session, then `detach()` + `close()` each connection. `FIXRuntime` also exposes `findSession(sid)`, `sendToTarget<Msg>(msg, sid)` (casts to the version's `SessionType`, checks `Protocol::VERSION`), `sendLogout(sid, reason)`.
 
-## Lifecycle of one FIX session (`src/include/session/session.h`, one for every version)
+## Lifecycle of one FIX session (`src/include/falconfix/session/session.h`, one for every version)
 Logon handshake: initiator sends Logon (`LogonSent`), on valid Logon reply → `LoggedOn` + `app.onLogon`; acceptor validates identity/HeartBtInt/EncryptMethod first, replies or logs out. Heartbeat/TestRequest driven by `onTimer` using `SessionState::last{Sent,Received}Ms`. Gap detected → ResendRequest (`awaitingResend`), replays from `MessageStore::getOutgoing` with PossDup. Logout: `doLogout` sends Logout (`LogoutSent`) → on ack `Disconnected`; may `resetSeqNumsOnDisconnect`.
 
 ## Inbound message flow (bytes → app)
@@ -49,7 +49,7 @@ Outbound: `runtime.sendToTarget<Msg>` / session builds via `outbound_prepare`, `
 `Disconnected → Connecting → Connected → LogonSent → LoggedOn → LogoutSent|LogoutReceived → Closing → Disconnected`. Flags in `SessionState`: sentLogon/receivedLogon/sentLogout/receivedLogout/awaitingResend/awaitingTestResponse, lastSentMs/lastReceivedMs. Change status only inside the engine session impl.
 
 ## Status contract
-Everything on the hot path returns `FFStatus` (`errors::Status{code,tag,reason,domain}`, `ok()`); build with `FF_OK()`, `FF_SYS_ERR`, `FF_CONFIG_ERR`, `FF_SOCKET_ERR`, `FF_TLS_ERR`, `FF_FIX_PARSE_ERR(code,tag)`, `FF_FIX_VALIDATION_ERR(code,tag)`, `FF_FIX_SESSION_ERR(code,reason)`, `FF_APP_ERR(code,reason)`. Codes in `utils/error_codes.h` per `errors::code::<domain>`. Exceptions only in config parsing.
+Everything on the hot path returns `FFStatus` (`errors::Status{code,tag,reason,domain}`, `ok()`); build with `FF_OK()`, `FF_SYS_ERR`, `FF_CONFIG_ERR`, `FF_SOCKET_ERR`, `FF_TLS_ERR`, `FF_FIX_PARSE_ERR(code,tag)`, `FF_FIX_VALIDATION_ERR(code,tag)`, `FF_FIX_SESSION_ERR(code,reason)`, `FF_APP_ERR(code,reason)`. Codes in `falconfix/utils/error_codes.h` per `errors::code::<domain>`. Exceptions only in config parsing.
 
 ## Ownership / threading
 `FIXRuntime` owns sessions (`unique_ptr<SessionBase>`) and connections; connection holds `shared_ptr<ITCPSocket>` and references to session + `ISocketContext`; app is a reference. Socket callbacks (`onConnected/onRead/onClosed/onError`) are static `void*` ctx trampolines on the socket thread(s); `onTimer` runs on the runtime timer thread. Each concrete session serializes its work with a `std::recursive_mutex` and buffers via `FastBuffer m_in`/`m_out` (inbound accumulates until a full frame). State shared across threads is `std::atomic` (`m_running`, `TransportState`). All methods `noexcept`; no blocking in callbacks.

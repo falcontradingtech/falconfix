@@ -4,7 +4,7 @@
 
 #include <string>
 
-#include <utils/fast_buffer.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #if defined(FALCONFIX_ENABLE_FIX42)
 #include <falconfix/fix42/messages/Heartbeat.h>

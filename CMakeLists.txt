@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.21)
 
 # ------------------------------------------------------------------------------
 # cmake policy settings
@@ -14,16 +14,10 @@ endif()
 # Configure vcpkg before project()
 # ------------------------------------------------------------------------------
 
-if(DEFINED ENV{VCPKG_ROOT})
-    if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
-        set(CMAKE_TOOLCHAIN_FILE
-            "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
-            CACHE STRING "vcpkg toolchain file")
-    endif()
-else()
-    message(FATAL_ERROR "VCPKG_ROOT environment variable is not defined.")
+# The dependencies come from vcpkg when VCPKG_ROOT is set, and from the system (or CMAKE_PREFIX_PATH) when it is not.
+if(DEFINED ENV{VCPKG_ROOT} AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+    set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" CACHE STRING "vcpkg toolchain file")
 endif()
-
 
 # On macOS vcpkg picks the triplet of the machine (arm64-osx or x64-osx).
 if(NOT DEFINED VCPKG_TARGET_TRIPLET)
@@ -40,7 +34,7 @@ endif()
 # Project definition
 # ------------------------------------------------------------------------------
 
-project(FalconFix LANGUAGES CXX)
+project(FalconFix VERSION 0.1.0 LANGUAGES CXX)
 
 # ------------------------------------------------------------------------------
 # C++ standard
@@ -63,16 +57,12 @@ message(STATUS "VCPKG_TARGET_TRIPLET  : ${VCPKG_TARGET_TRIPLET}")
 # Build options
 # ------------------------------------------------------------------------------
 
-option(FALCONFIX_BUILD_TESTS "Build unit tests" ON)
-option(FALCONFIX_BUILD_BENCHMARKS "Build benchmark targets" ON)
-option(FALCONFIX_CODE_COVERAGE "Enable code coverage instrumentation" ON)
-
-# ------------------------------------------------------------------------------
-# Testing support
-# ------------------------------------------------------------------------------
-
-include(CTest)
-enable_testing()
+# On by default only when this is the project being built, and not a part of another one (FetchContent).
+option(FALCONFIX_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
+option(FALCONFIX_BUILD_BENCHMARKS "Build the benchmarks" ${PROJECT_IS_TOP_LEVEL})
+option(FALCONFIX_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
+option(FALCONFIX_CODE_COVERAGE "Measure the code coverage" OFF)
+option(FALCONFIX_NATIVE_ARCH "Optimize for the CPU of this machine: the result may not run on another one" OFF)
 
 # ------------------------------------------------------------------------------
 # Code coverage instrumentation
@@ -107,7 +97,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
         add_link_options(/OPT:REF /OPT:ICF)
     else()
         add_compile_options(-O3 -DNDEBUG)
-        if(NOT APPLE)
+        if(FALCONFIX_NATIVE_ARCH)
             add_compile_options(-march=native)
         endif()
         add_link_options(-flto)
@@ -122,55 +112,53 @@ endif()
 # Dependencies
 # ------------------------------------------------------------------------------
 
-find_package(GTest CONFIG REQUIRED)
-find_package(benchmark CONFIG REQUIRED)
+if(FALCONFIX_BUILD_TESTS)
+    find_package(GTest CONFIG REQUIRED)
+endif()
+if(FALCONFIX_BUILD_BENCHMARKS)
+    find_package(benchmark CONFIG REQUIRED)
+endif()
 find_package(fmt CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(Boost REQUIRED)
 find_package(OpenSSL REQUIRED)
-
-include(CTest)
-enable_testing()
+find_package(Threads REQUIRED)
 
 # ------------------------------------------------------------------------------
 # Project modules
 # ------------------------------------------------------------------------------
 
-include(cmake/AddApp.cmake)
-include(cmake/AddLib.cmake)
 include(cmake/AddTest.cmake)
 include(cmake/AddBenchmark.cmake)
 include(cmake/FalconfixDictionary.cmake)
 
 # ------------------------------------------------------------------------------
-# Include Dirs
-# ------------------------------------------------------------------------------
-
-include_directories(src)
-include_directories(src/include)
-include_directories(tests/support)
-include_directories(benchmark/support)
-include_directories(${Boost_INCLUDE_DIRS})
-include_directories(${OPENSSL_INCLUDE_DIR})
-
-# ------------------------------------------------------------------------------
-# Add projects
+# Projects
 # ------------------------------------------------------------------------------
 
 add_subdirectory(src)
 
-set(FALCONFIX_DICTIONARIES_FILE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Dictionaries.cmake"
-    CACHE FILEPATH "The CMake file that adds the FIX dictionaries")
-include("${FALCONFIX_DICTIONARIES_FILE}")
+# For falconfix_add_dictionary in the project that uses this one, as in the installed package.
+set(FALCONFIX_TEMPLATES_DIR "${PROJECT_SOURCE_DIR}/falcongen/templates" CACHE INTERNAL "The XML of each FIX version")
 
-# What links with every dictionary of the build.
-get_property(names GLOBAL PROPERTY FALCONFIX_DICTIONARIES)
-list(TRANSFORM names PREPEND "falconfix::" OUTPUT_VARIABLE FALCONFIX_DICTIONARY_LIBRARIES)
+if(FALCONFIX_BUILD_TESTS OR FALCONFIX_BUILD_BENCHMARKS OR FALCONFIX_BUILD_EXAMPLES)
+    include(cmake/Dictionaries.cmake)
 
-add_subdirectory(apps)
+    # What links with every dictionary of the build.
+    get_property(names GLOBAL PROPERTY FALCONFIX_DICTIONARIES)
+    list(TRANSFORM names PREPEND "falconfix::" OUTPUT_VARIABLE FALCONFIX_DICTIONARY_LIBRARIES)
+endif()
+
 if(FALCONFIX_BUILD_TESTS)
+    enable_testing()
     add_subdirectory(tests)
 endif()
-if(FALCONFIX_BUILD_BENCHMARKS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/benchmark")
+if(FALCONFIX_BUILD_BENCHMARKS)
     add_subdirectory(benchmark)
+endif()
+if(FALCONFIX_BUILD_EXAMPLES)
+    add_subdirectory(examples)
+endif()
+if(PROJECT_IS_TOP_LEVEL)
+    include(cmake/FalconfixPackage.cmake)
 endif()

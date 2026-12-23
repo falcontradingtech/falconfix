@@ -4,15 +4,15 @@
 
 #include <string>
 
-#include <app/fix_application.h>
-#include <runtime/protocol_factory.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/protocol_factory.h>
 
 #include <falconfix/fix44/engine/session.h>
 #include <falconfix/fix44/messages/Heartbeat.h>
-#include <connection/i_connection.h>
-#include <logger/message_log.h>
-#include <store/memory_message_store.h>
-#include <utils/fast_buffer.h>
+#include <falconfix/connection/i_connection.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/store/memory_message_store.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #include <support/app_test_support.h>
 

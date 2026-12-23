@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <config/fix_config.h>
-#include <session/session_settings.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/session/session_settings.h>
 
 #include "../support/test_config_builder.h"
 #include "../support/test_runtime_support.h"

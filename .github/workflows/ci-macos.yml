@@ -41,8 +41,15 @@ jobs:
     # The coverage comes from the Linux and Windows workflows.
     - name: Build
       run: |
-        cmake --preset macos-release -DFALCONFIX_CODE_COVERAGE=OFF
+        cmake --preset macos-release
         cmake --build --preset macos-release
 
     - name: Run tests
       run: ctest --preset macos-release
+
+    - name: Check the package
+      run: |
+        cmake --preset macos-package
+        cmake --build --preset macos-package
+        cmake --install build/macos-package --prefix build/package
+        python3 packaging/check_package.py build/package

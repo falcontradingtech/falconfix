@@ -1,7 +1,7 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
-#include <logger/log_factory.h>
-#include <logger/spdlog_engine_log.h>
+#include <falconfix/logger/log_factory.h>
+#include <falconfix/logger/spdlog_engine_log.h>
 
 #include <spdlog/sinks/basic_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>

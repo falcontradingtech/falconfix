@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <connection/tcp_acceptor_connection.h>
+#include <falconfix/connection/tcp_acceptor_connection.h>
 
 namespace {
 using namespace falconfix;

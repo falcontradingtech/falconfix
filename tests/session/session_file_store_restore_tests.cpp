@@ -11,10 +11,10 @@
 
 #include <spdlog/spdlog.h>
 
-#include <app/fix_application.h>
-#include <config/fix_config.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
 #include <falconfix/fix44/messages/Logon.h>
 

@@ -2,9 +2,9 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <app/fix_application.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
 #include <support/test_runtime_support.h>
 

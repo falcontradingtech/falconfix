@@ -11,10 +11,10 @@
 #include <string_view>
 #include <vector>
 
-#include <session/session_settings.h>
-#include <store/file_message_store.h>
-#include <store/memory_message_store.h>
-#include <store/message_store_factory.h>
+#include <falconfix/session/session_settings.h>
+#include <falconfix/store/file_message_store.h>
+#include <falconfix/store/memory_message_store.h>
+#include <falconfix/store/message_store_factory.h>
 
 namespace {
 

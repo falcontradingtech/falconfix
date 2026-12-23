@@ -619,7 +619,7 @@ def _generate_test_header(component: dict, fix_version: str) -> str:
 		"",
 		f"#include <{include_root}/components/{header_name}.h>",
 		f"#include <{include_root}/utils/serializer.h>",
-		"#include <utils/fast_buffer.h>",
+		"#include <falconfix/utils/fast_buffer.h>",
 		"",
 		f"using namespace {component['namespace']};",
 		"",

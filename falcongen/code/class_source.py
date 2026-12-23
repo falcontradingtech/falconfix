@@ -29,7 +29,7 @@ def source_file(cls: CppClass, namespace: str, include_root: str, begin_string: 
     includes = "".join(f"#include <{include_root}/utils/{name}.h>\n"
                        for name in ("macros", "serializer", "tag_constants", "datetime"))
     return (f"#include <{include_root}/{folder}/{cls.name}.h>\n\n#include <cstring>\n\n{includes}"
-            f"#include <utils/field_codec.h>\n#include <utils/string_utils.h>\n\nnamespace {namespace}::{folder} {{\n\n"
+            f"#include <falconfix/utils/field_codec.h>\n#include <falconfix/utils/string_utils.h>\n\nnamespace {namespace}::{folder} {{\n\n"
             f"{_functions(cls, namespace, begin_string)}}} // namespace {namespace}::{folder}\n")
 
 

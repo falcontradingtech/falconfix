@@ -2,10 +2,10 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <socket/boost/boost_socket_context.h>
-#include <socket/boost/boost_tcp_socket_ssl.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+#include <falconfix/socket/boost/boost_tcp_socket_ssl.h>
 
-#include <utils/error_codes.h>
+#include <falconfix/utils/error_codes.h>
 
 #include <algorithm>
 #include <chrono>

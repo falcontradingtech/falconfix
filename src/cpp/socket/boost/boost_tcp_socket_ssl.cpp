@@ -7,9 +7,9 @@
 
 #include <boost/asio/ssl/host_name_verification.hpp>
 
-#include <socket/boost/boost_tcp_socket_ssl.h>
+#include <falconfix/socket/boost/boost_tcp_socket_ssl.h>
 
-#include <utils/error_codes.h>
+#include <falconfix/utils/error_codes.h>
 
 namespace falconfix::socket {
 

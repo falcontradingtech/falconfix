@@ -8,9 +8,9 @@
 #include <stdexcept>
 #include <string>
 
-#include <config/fix_config.h>
-#include <session/session_settings.h>
-#include <session/session_types.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/session/session_settings.h>
+#include <falconfix/session/session_types.h>
 
 namespace {
 

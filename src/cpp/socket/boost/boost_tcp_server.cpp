@@ -2,10 +2,10 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <algorithm>
 
-#include <socket/boost/boost_tcp_server.h>
-#include <socket/boost/boost_tcp_socket.h>
+#include <falconfix/socket/boost/boost_tcp_server.h>
+#include <falconfix/socket/boost/boost_tcp_socket.h>
 
-#include <utils/error_codes.h>
+#include <falconfix/utils/error_codes.h>
 
 namespace falconfix::socket {
 

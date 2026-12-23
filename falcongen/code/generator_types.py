@@ -43,7 +43,7 @@ def generate(core_dir: Path, dictionary: Dictionary):
 
         fh.write("#pragma once\n\n")
         fh.write("#include <cstdint>\n")
-        fh.write("#include <utils/fixed_string.h>\n\n")
+        fh.write("#include <falconfix/utils/fixed_string.h>\n\n")
 
         fh.write(f"namespace {ns} {{\n")
         fh.write("namespace types {\n\n")

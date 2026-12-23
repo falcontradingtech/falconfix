@@ -2,9 +2,9 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <session/session_id.h>
-#include <utils/fast_buffer.h>
-#include <utils/utc_timestamp.h>
+#include <falconfix/session/session_id.h>
+#include <falconfix/utils/fast_buffer.h>
+#include <falconfix/utils/utc_timestamp.h>
 
 #include <falconfix/fix44/engine/session.h>
 #include <falconfix/fix44/messages/Heartbeat.h>

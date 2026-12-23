@@ -12,7 +12,7 @@
 #include <string_view>
 #include <utility>
 
-#include <utils/string_utils.h>
+#include <falconfix/utils/string_utils.h>
 
 namespace falconfix {
 

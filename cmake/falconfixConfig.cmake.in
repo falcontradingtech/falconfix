@@ -1,0 +1,21 @@
+# find_package(falconfix): the installed package of falconfix @PROJECT_VERSION@.
+#
+#   falconfix::client                                      the engine, which every program links
+#   falconfix_add_dictionary(<name> <xml> [CONFIG <ini>] [MESSAGES <message>...])
+#                                                          generates the messages of a dictionary: falconfix::<name>
+#   FALCONFIX_TEMPLATES_DIR                                the folder with the XML of each version
+@PACKAGE_INIT@
+
+# Before the dependencies, whose own files change the variables of these lines.
+set_and_check(FALCONFIX_TEMPLATES_DIR "@PACKAGE_package_share@/templates")
+set_and_check(FALCONFIX_GENERATOR_DIR "@PACKAGE_package_share@/falcongen")
+
+include(CMakeFindDependencyMacro)
+find_dependency(Boost)
+find_dependency(fmt)
+find_dependency(OpenSSL)
+find_dependency(spdlog)
+find_dependency(Threads)
+
+include("${CMAKE_CURRENT_LIST_DIR}/falconfixTargets.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/FalconfixDictionary.cmake")

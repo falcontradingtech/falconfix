@@ -2,12 +2,12 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <app/fix_application.h>
-#include <runtime/fix_runtime.h>
-#include <logger/message_log.h>
-#include <session/session_id.h>
-#include <session/session_settings.h>
-#include <store/memory_message_store.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/session/session_id.h>
+#include <falconfix/session/session_settings.h>
+#include <falconfix/store/memory_message_store.h>
 
 #include <support/app_test_support.h>
 

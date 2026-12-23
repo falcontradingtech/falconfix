@@ -1,5 +1,5 @@
 ---
-applyTo: "src/include/connection/**,src/cpp/connection/**,src/include/socket/**,src/cpp/socket/**"
+applyTo: "src/include/falconfix/connection/**,src/cpp/connection/**,src/include/falconfix/socket/**,src/cpp/socket/**"
 ---
 # Connection / socket rules
 - `IConnection` = transport only: `start/write/writeAsync/close/detach/onTimer`; `TransportState{Idle,Connecting,Connected,Closing}` is an atomic changed only via `transitionTransportState(expected,desired)` (CAS) / `setTransportState`. It knows `SessionBase` only to call `onConnected/onReceive(data,size)/onDisconnected`; no FIX parsing, no seqnums.

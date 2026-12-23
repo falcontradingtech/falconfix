@@ -2,7 +2,7 @@
 name: error-codes
 description: FalconFIX status/error contract — FFStatus, FF_* macros, and the error code domains/names. Load instead of reading utils/error_codes.h when returning or checking errors.
 ---
-# Status & error codes (`utils/error_codes.h`, namespace `falconfix::errors`)
+# Status & error codes (`falconfix/utils/error_codes.h`, namespace `falconfix::errors`)
 
 `FFStatus` = `errors::Status{ Code code; int32_t tag; int32_t reason; Domain domain; }`; `.ok()` / `explicit operator bool`. `Code` is `int32_t` (0 = success, negatives = errors). Success: `FF_OK()`.
 

@@ -10,8 +10,8 @@
 #include <string>
 #include <string_view>
 
-#include <utils/error_codes.h>
-#include <utils/fast_buffer.h>
+#include <falconfix/utils/error_codes.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #if defined(FALCONFIX_ENABLE_FIX42)
 #include <falconfix/fix42/messages/NewOrderSingle.h>

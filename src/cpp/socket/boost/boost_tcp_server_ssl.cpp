@@ -1,8 +1,8 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
-#include <socket/boost/boost_tcp_server_ssl.h>
+#include <falconfix/socket/boost/boost_tcp_server_ssl.h>
 
-#include <utils/error_codes.h>
+#include <falconfix/utils/error_codes.h>
 
 namespace falconfix::socket {
 

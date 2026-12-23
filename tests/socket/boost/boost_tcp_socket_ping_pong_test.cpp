@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
 #include <atomic>
 #include <chrono>

@@ -7,7 +7,7 @@ macro(add_test_custom test_name)
     )
 
     # Add the main.cpp from tests directory if it exists
-    set(TEST_MAIN_FILE "${CMAKE_SOURCE_DIR}/tests/main.cpp")
+    set(TEST_MAIN_FILE "${PROJECT_SOURCE_DIR}/tests/main.cpp")
     if(EXISTS "${TEST_MAIN_FILE}")
         list(APPEND TEST_SOURCES "${TEST_MAIN_FILE}")
     endif()

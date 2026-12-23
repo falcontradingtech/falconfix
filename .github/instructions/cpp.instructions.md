@@ -1,9 +1,9 @@
 ---
-applyTo: "src/include/**/*.h,src/cpp/**/*.{h,cpp},apps/**/*.{h,cpp},tests/**/*.{h,cpp},benchmark/**/*.{h,cpp}"
+applyTo: "src/include/**/*.h,src/cpp/**/*.{h,cpp},examples/**/*.{h,cpp},tests/**/*.{h,cpp},benchmark/**/*.{h,cpp}"
 ---
 # C++ rules
 
-## Header (`src/include/<module>/name.h`)
+## Header (`src/include/falconfix/<module>/name.h`)
 ```cpp
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
@@ -11,7 +11,7 @@ applyTo: "src/include/**/*.h,src/cpp/**/*.{h,cpp},apps/**/*.{h,cpp},tests/**/*.{
 
 #include <memory>                 // std first
 
-#include <connection/i_connection.h>   // project, angle brackets, alphabetical
+#include <falconfix/connection/i_connection.h>   // project, angle brackets, alphabetical
 
 namespace falconfix {
 

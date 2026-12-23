@@ -4,12 +4,12 @@
 
 #include <gtest/gtest.h>
 
-#include <connection/i_connection.h>
-#include <session/session_base.h>
-#include <session/session_settings.h>
-#include <socket/i_socket_context.h>
-#include <socket/i_tcp_socket.h>
-#include <connection/tcp_initiator_connection.h>
+#include <falconfix/connection/i_connection.h>
+#include <falconfix/session/session_base.h>
+#include <falconfix/session/session_settings.h>
+#include <falconfix/socket/i_socket_context.h>
+#include <falconfix/socket/i_tcp_socket.h>
+#include <falconfix/connection/tcp_initiator_connection.h>
 
 namespace {
 using namespace falconfix;

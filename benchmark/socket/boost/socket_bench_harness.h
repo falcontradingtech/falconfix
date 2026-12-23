@@ -7,8 +7,8 @@
 #include <../support/bench_protocols.h>
 #include <../support/bench_runtime_support.h>
 
-#include <socket/boost/boost_socket_context.h>
-#include <utils/fast_buffer.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #include <atomic>
 #include <chrono>

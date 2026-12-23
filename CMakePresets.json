@@ -40,6 +40,17 @@
       }
     },
     {
+      "name": "linux-package",
+      "inherits": "linux-release",
+      "cacheVariables": {
+        "FALCONFIX_BUILD_TESTS": "OFF",
+        "FALCONFIX_BUILD_BENCHMARKS": "OFF",
+        "FALCONFIX_BUILD_EXAMPLES": "OFF",
+        "FALCONFIX_CODE_COVERAGE": "OFF",
+        "FALCONFIX_NATIVE_ARCH": "OFF"
+      }
+    },
+    {
       "name": "macos-base",
       "hidden": true,
       "inherits": "base",
@@ -61,6 +72,17 @@
       "inherits": "macos-base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "macos-package",
+      "inherits": "macos-release",
+      "cacheVariables": {
+        "FALCONFIX_BUILD_TESTS": "OFF",
+        "FALCONFIX_BUILD_BENCHMARKS": "OFF",
+        "FALCONFIX_BUILD_EXAMPLES": "OFF",
+        "FALCONFIX_CODE_COVERAGE": "OFF",
+        "FALCONFIX_NATIVE_ARCH": "OFF"
       }
     },
     {
@@ -90,6 +112,17 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
+    },
+    {
+      "name": "windows-package",
+      "inherits": "windows-release",
+      "cacheVariables": {
+        "FALCONFIX_BUILD_TESTS": "OFF",
+        "FALCONFIX_BUILD_BENCHMARKS": "OFF",
+        "FALCONFIX_BUILD_EXAMPLES": "OFF",
+        "FALCONFIX_CODE_COVERAGE": "OFF",
+        "FALCONFIX_NATIVE_ARCH": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -116,6 +149,18 @@
     {
       "name": "windows-release",
       "configurePreset": "windows-release"
+    },
+    {
+      "name": "linux-package",
+      "configurePreset": "linux-package"
+    },
+    {
+      "name": "macos-package",
+      "configurePreset": "macos-package"
+    },
+    {
+      "name": "windows-package",
+      "configurePreset": "windows-package"
     }
   ],
   "testPresets": [

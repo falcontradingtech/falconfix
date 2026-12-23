@@ -277,7 +277,7 @@ def _render(version: str, message: str, unexpected: list[str], required_empty: b
 		"",
 		f"#include <{include_root_from_version(version)}/core/field_id.h>",
 		f"#include <{include_root_from_version(version)}/messages/{message}.h>",
-		"#include <utils/fast_buffer.h>",
+		"#include <falconfix/utils/fast_buffer.h>",
 		"",
 		"namespace {",
 		"",

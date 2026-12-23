@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <string>
 
-#include <session/session_settings.h>
+#include <falconfix/session/session_settings.h>
 
 #include "test_protocols.h"
 

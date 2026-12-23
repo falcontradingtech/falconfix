@@ -4,7 +4,7 @@ agent: agent
 ---
 Write tests for ${input:target:class or function, e.g. falconfix::TCPInitiatorConnection}.
 
-1. Locate the header in `src/include/`; read only the public API.
+1. Locate the header in `src/include/falconfix/`; read only the public API.
 2. Put tests in `tests/<module>/<topic>_tests.cpp` (create if missing; reuse `tests/support/` helpers, mock `I*` interfaces).
 3. Cover: happy path, error/failure status, edge (empty/boundary). Name `TEST(ModuleTests, Action_Condition_Expected)`.
 4. If new dir: `add_test_custom(<module>_tests <libs>)` in its `CMakeLists.txt` and `add_subdirectory` in `tests/CMakeLists.txt`.

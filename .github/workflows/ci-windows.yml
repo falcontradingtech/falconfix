@@ -50,7 +50,7 @@ jobs:
 
     - name: Build with coverage flags
       run: |
-        cmake --preset windows-release
+        cmake --preset windows-release -DFALCONFIX_CODE_COVERAGE=ON
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         cmake --build --preset windows-release
         exit $LASTEXITCODE
@@ -77,6 +77,17 @@ jobs:
         }
       shell: powershell
       working-directory: ${{ github.workspace }}/build/windows-release
+
+    - name: Check the package
+      run: |
+        cmake --preset windows-package
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        cmake --build --preset windows-package
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        cmake --install build/windows-package --prefix build/package
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        python packaging/check_package.py build/package
+      shell: powershell
 
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v5

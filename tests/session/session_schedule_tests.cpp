@@ -11,22 +11,22 @@
 
 #include <spdlog/spdlog.h>
 
-#include <app/fix_application.h>
-#include <config/fix_config.h>
-#include <runtime/fix_runtime.h>
-#include <runtime/protocol_factory.h>
-#include <logger/message_log.h>
-#include <session/session_settings.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/runtime/protocol_factory.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/session/session_settings.h>
 
-#include <socket/boost/boost_socket_context.h>
-#include <store/memory_message_store.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+#include <falconfix/store/memory_message_store.h>
 
 #include <falconfix/fix44/messages/Heartbeat.h>
 #include <falconfix/fix44/messages/Logout.h>
 
 #include <support/app_test_support.h>
 #include <support/test_runtime_support.h>
-#include <session/session_time.h>
+#include <falconfix/session/session_time.h>
 
 namespace {
 

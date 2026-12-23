@@ -6,9 +6,12 @@
 # Generates the C++ of a FIX dictionary into the build folder and makes the library falconfix::<name> of it:
 #
 #   falconfix_add_dictionary(fix44 "FIX44.xml")
-#   target_link_libraries(my_app PRIVATE falconfix::fix44)
+#   target_link_libraries(my_app PRIVATE falconfix::client falconfix::fix44)
 #
 #   #include <falconfix/fix44/messages/NewOrderSingle.h>
+#
+# FALCONFIX_TEMPLATES_DIR is the folder with the XML of each version, for a dictionary with nothing of a broker:
+#   falconfix_add_dictionary(fix44 "${FALCONFIX_TEMPLATES_DIR}/FIX44.xml")
 #
 # <name> is the one of the version of the XML: fix42, fix44. CONFIG is the INI with the size of the text fields
 # (falcongen/README.md). MESSAGES keeps only these messages and the ones of the session.
@@ -16,7 +19,12 @@
 # The code is generated when CMake runs, and CMake runs again by itself when the XML, the INI or the generator changes.
 # Only the files with something different are written, so only they are compiled again.
 
-set(FALCONFIX_ROOT_DIR "${CMAKE_CURRENT_LIST_DIR}/..")
+# The same file serves this repository, a project that takes it with FetchContent, and the installed package, which sets
+# FALCONFIX_GENERATOR_DIR (falconfixConfig.cmake).
+if(NOT DEFINED FALCONFIX_GENERATOR_DIR)
+    get_filename_component(FALCONFIX_GENERATOR_DIR "${CMAKE_CURRENT_LIST_DIR}/../falcongen" ABSOLUTE)
+endif()
+set_property(GLOBAL PROPERTY FALCONFIX_GENERATOR_DIR "${FALCONFIX_GENERATOR_DIR}")
 
 function(falconfix_add_dictionary name xml)
     cmake_parse_arguments(ARG "" "CONFIG" "MESSAGES" ${ARGN})
@@ -38,7 +46,8 @@ function(falconfix_add_dictionary name xml)
     endif()
 
     set(folder "${PROJECT_BINARY_DIR}/generated/${name}")
-    _falconfix_run_generator(${name} "${FALCONFIX_ROOT_DIR}/falcongen" falcon-gen.py
+    get_property(generator GLOBAL PROPERTY FALCONFIX_GENERATOR_DIR)
+    _falconfix_run_generator(${name} "${generator}" falcon-gen.py
         ${arguments} --name=${name} ${config_argument})
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${xml}" ${config})
 
@@ -48,7 +57,7 @@ function(falconfix_add_dictionary name xml)
     string(TOUPPER "FALCONFIX_ENABLE_${name}" enable)
     target_compile_definitions(falconfix_${name} PUBLIC ${enable})
     target_include_directories(falconfix_${name} PUBLIC "${folder}/include")
-    target_link_libraries(falconfix_${name} PUBLIC falconfix_session falconfix_core)
+    target_link_libraries(falconfix_${name} PUBLIC falconfix::client)
 
     # For falconfix_add_dictionary_tests, which generates the tests of the same code.
     set_target_properties(falconfix_${name} PROPERTIES FALCONFIX_FOLDER "${folder}" FALCONFIX_ARGUMENTS "${arguments}")

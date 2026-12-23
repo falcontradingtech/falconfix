@@ -10,9 +10,9 @@
 
 #include <spdlog/spdlog.h>
 
-#include <config/fix_config.h>
-#include <logger/log_factory.h>
-#include <session/session_config.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/logger/log_factory.h>
+#include <falconfix/session/session_config.h>
 
 namespace falconfix {
 

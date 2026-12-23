@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <config/fix_config.h>
+#include <falconfix/config/fix_config.h>
 #include <fstream>
 #include <sstream>
 #include <filesystem>

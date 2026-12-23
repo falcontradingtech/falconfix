@@ -8,7 +8,7 @@ generator_engine.py
 -------------------------------------------------------
 Generate what ties a FIX version to the session.
 
-The session itself is not generated: it is one, written by hand in src/include/session/session.h, with what changes
+The session itself is not generated: it is one, written by hand in src/include/falconfix/session/session.h, with what changes
 from one version to another in session_rules.h. This module checks that the dictionary has what that session needs,
 and emits:
 
@@ -122,7 +122,7 @@ def _write_protocol_header(out_path: Path, ns: str, version: str, begin_string: 
 
 #include <string_view>
 
-#include <app/fix_message_ref.h>
+#include <falconfix/app/fix_message_ref.h>
 
 namespace falconfix {{
 template<typename Dialect>
@@ -158,7 +158,7 @@ def _write_session_header(out_path: Path, ns: str, include_root: str, dictionary
 
 #include <memory>
 
-#include <session/session.h>
+#include <falconfix/session/session.h>
 
 #include <{include_root}/engine/protocol.h>
 {includes}#include <{include_root}/utils/datetime.h>
@@ -207,7 +207,7 @@ def _write_session_cpp(out_path: Path, ns: str, include_root: str):
 
 #include <utility>
 
-#include <session/session_impl.h>
+#include <falconfix/session/session_impl.h>
 
 #include <{include_root}/engine/inbound_dispatch.h>
 
@@ -253,9 +253,9 @@ def _write_inbound_dispatch_header(out_path: Path, ns: str, include_root: str, d
         write_autogen_header(fh)
         fh.write(f"""#pragma once
 
-#include <session/dispatch.h>
-#include <session/session_rules.h>
-#include <session/session_tags.h>
+#include <falconfix/session/dispatch.h>
+#include <falconfix/session/session_rules.h>
+#include <falconfix/session/session_tags.h>
 
 #include <{include_root}/core/enums.h>
 #include <{include_root}/utils/all_messages.h>

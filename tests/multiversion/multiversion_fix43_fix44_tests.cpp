@@ -11,10 +11,10 @@
 #include <falconfix/fix44/messages/MarketDataIncrementalRefresh.h>
 #include <falconfix/fix44/samples/fix_messages.h>
 
-#include <app/fix_application.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
-#include <utils/error_codes.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+#include <falconfix/utils/error_codes.h>
 
 #include <spdlog/spdlog.h>
 
