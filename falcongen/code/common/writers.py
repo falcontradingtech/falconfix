@@ -236,7 +236,7 @@ struct UtcSecondCache {{
     int64_t cached_sec{{-1}};
     int64_t compact_base{{0}};       // YYYYMMDDHHMMSS000
     int32_t date{{0}};               // YYYYMMDD
-    int32_t time_ms_base{{0}};       // ms since midnight, without current ms
+    int32_t time_base{{0}};               // HHMMSS000
     char fix_prefix[18]{{}};         // YYYYMMDD-HH:MM:SS.
 
     inline void update(int64_t sec) noexcept {{
@@ -256,7 +256,7 @@ struct UtcSecondCache {{
         const int32_t s = tm.tm_sec;
 
         date = y * 10000 + mon * 100 + d;
-        time_ms_base = ((h * 60 + m) * 60 + s) * 1000;
+        time_base = ((h * 100 + m) * 100 + s) * 1000;
 
         compact_base =
             static_cast<int64_t>(
@@ -336,7 +336,7 @@ inline std::size_t now_FIXUTCTimestampStr(char *out, bool includeMilliseconds = 
     const int32_t ms = static_cast<int32_t>(epoch_ms - sec * 1000);
 
     auto &cache = detail::utc_cache_for(sec);
-    return static_cast<UTCTIMEONLY>(cache.time_ms_base + ms);
+    return static_cast<UTCTIMEONLY>(cache.time_base + ms);
 }}
 
 [[nodiscard]] inline LOCALMKTDATE now_LocalMktDate() noexcept {{
@@ -384,11 +384,11 @@ inline std::size_t now_FIXUTCTimestampStr(char *out, bool includeMilliseconds = 
     return 8;
 }}
 
-[[nodiscard]] inline std::size_t format_UTCTimeOnly(UTCTIMEONLY ms_since_midnight, char *out) noexcept {{
-    const int32_t h = static_cast<int32_t>(ms_since_midnight / 3600000);
-    const int32_t m = static_cast<int32_t>((ms_since_midnight / 60000) % 60);
-    const int32_t s = static_cast<int32_t>((ms_since_midnight / 1000) % 60);
-    const int32_t ms = static_cast<int32_t>(ms_since_midnight % 1000);
+[[nodiscard]] inline std::size_t format_UTCTimeOnly(UTCTIMEONLY hhmmssmmm, char *out) noexcept {{
+    const int32_t h = static_cast<int32_t>(hhmmssmmm / 10000000);
+    const int32_t m = static_cast<int32_t>((hhmmssmmm / 100000) % 100);
+    const int32_t s = static_cast<int32_t>((hhmmssmmm / 1000) % 100);
+    const int32_t ms = static_cast<int32_t>(hhmmssmmm % 1000);
 
     write2(out + 0, h);
     out[2] = ':';
