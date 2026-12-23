@@ -9,6 +9,7 @@ add_compile_definitions(FALCONFIX_TESTS)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 add_subdirectory(app)
+add_subdirectory(codec)
 add_subdirectory(config)
 add_subdirectory(connection)
 add_subdirectory(falcongen)

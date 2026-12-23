@@ -299,18 +299,18 @@ class _Sampler:
         return _fake_value_for(name, self.types[name], self.cfg, self.numbers[name])
 
     def _items(self, items: list) -> list[str]:
-        # The components are left out: the samples never had them, and the tests expect these samples.
         out = []
         for kind, name, target in items:
             if kind == "field" and (target.required or not self.cfg["only_required"]):
                 out.append(self._tag(name, self._value(name)))
             elif kind == "group":
                 out += self._group(name, target)
+            elif kind == "component":
+                out += self._items(target.items)
         return out
 
     def _group(self, name: str, scope: Scope) -> list[str]:
-        # The nested groups come after the fields, as the classes write them.
-        entry = self._items(sorted(scope.items, key=lambda item: item.kind == "group"))
+        entry = self._items(scope.items)
         count = int(self.cfg["group_repetitions"])
         return [self._tag(name, count)] + entry * count if entry and count else []
 

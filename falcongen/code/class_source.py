@@ -15,7 +15,6 @@ from code.common import (
     classify_fix_type,
 )
 from code.cpp_class import CppClass, CppField, Kind, indent
-from code.dictionary import Item, Scope
 
 # What the message writes and reads itself, not the header or the trailer.
 FRAME_FIELDS = ("BeginString", "BodyLength", "MsgType", "CheckSum")
@@ -50,20 +49,13 @@ def _function(signature: str, body: str) -> str:
     return f"{signature} {{\n{indent(body)}}}\n\n"
 
 
-def _wire_items(cls: CppClass) -> list[Item]:
-    """The items in the order they are written: in a group of a message, the fields come first and the groups last."""
-    if cls.kind != Kind.MESSAGE_GROUP:
-        return cls.items
-    return sorted(cls.items, key=lambda item: ("field", "component", "group").index(item.kind))
-
-
 # ------------------------------------------------------------
 # reset and checkRequired
 # ------------------------------------------------------------
 
 def _reset(cls: CppClass) -> str:
     body = "m_Header.reset();\nm_Trailer.reset();\n" if cls.kind == Kind.MESSAGE else ""
-    for kind, name, _target in _wire_items(cls):
+    for kind, name, _target in cls.items:
         if kind == "field":
             body += f"m_{name} = {null_value(cls.fields[name])};\n"
         elif kind == "component":
@@ -83,7 +75,7 @@ def _check_required(cls: CppClass) -> str:
         else:
             body += "if ((m_presence & REQUIRED) != REQUIRED) {\n    return false;\n}\n"
 
-    for kind, name, _target in _wire_items(cls):
+    for kind, name, _target in cls.items:
         if kind == "group":
             body += (f"for (const auto &entry : m_{name}Group) {{\n"
                      "    if (!entry.checkRequired()) {\n        return false;\n    }\n}\n")
@@ -120,9 +112,12 @@ def _read_value(ns: str) -> str:
 
 
 def _read_entries(name: str, on_error: str) -> str:
-    """Reads the entries of a group, after its count."""
-    return (f"m_{name}Group.clear();\nm_{name}Group.reserve(count);\n"
-            "for (std::size_t i = 0; i < count; ++i) {\n"
+    """Reads the count of a group and its entries. A count that the bytes left cannot hold is refused before the
+    memory is reserved: the shortest entry has four bytes."""
+    return ("const int64_t count = falconfix::atoi(valueBegin, valueEnd);\n"
+            f"if (count < 0 || count > (end - p + 1) / 4) {{ {on_error} }}\n"
+            f"m_{name}Group.clear();\nm_{name}Group.reserve(static_cast<std::size_t>(count));\n"
+            "for (int64_t i = 0; i < count; ++i) {\n"
             f"    m_{name}Group.emplace_back();\n"
             f"    if (!m_{name}Group.back().decode(p, end)) {{ {on_error} }}\n"
             "}\n")
@@ -132,48 +127,39 @@ def _switch(cases: str, default: str = "\n    break;") -> str:
     return f"switch (tag) {{\n{cases}default:{default}\n}}\n" if cases else ""
 
 
-def _group_cases(cls: CppClass, on_error, after: str = "") -> str:
-    count = "const std::size_t count = static_cast<std::size_t>(falconfix::atoi(valueBegin, valueEnd));\n"
+def _group_cases(cls: CppClass, on_error, after: str = "", before: str = "") -> str:
     return "".join(
         f"case field_id::{group.name}: {{\n"
-        f"{indent(count + _read_entries(group.name, on_error(group.name)) + after)}    continue;\n}}\n"
+        f"{indent(before + _read_entries(group.name, on_error(group.name)) + after)}    continue;\n}}\n"
         for group in cls.groups
     )
 
 
-def _component_cases(routes: list[tuple[str, str]], arguments: str) -> str:
-    return "".join(
-        f"case field_id::{tag}:\n    p = tag_start;\n"
-        f"    if (!{member}.decode(p, end{arguments})) {{ return false; }}\n"
-        "    consumed = true;\n    continue;\n"
-        for member, tag in routes
-    )
-
-
-def _component_routes(cls: CppClass) -> list[tuple[str, str]]:
-    """The tag that starts each component, with the member that reads it."""
+def _component_routes(cls: CppClass) -> list[tuple[str, list[str]]]:
+    """Each component with its tags: any of them leads to it, because the order of the fields is free."""
+    taken = {item.name for item in cls.items if item.kind != "component"}
+    if cls.kind == Kind.MESSAGE:
+        taken |= PART_FIELDS
     routes = []
     for item in cls.components:
-        first = item.target.first_tag()
-        if first is None:
-            continue
-        if cls.kind == Kind.COMPONENT and first.kind == "group":
-            routes += [(f"m_{item.name}{path}", tag) for tag, path in _group_paths(item.target).items()]
-        else:
-            routes.append((f"m_{item.name}", first.name))
+        tags = [tag for tag in item.target.tag_names() if tag not in taken]
+        taken.update(tags)
+        if tags:
+            routes.append((item.name, tags))
     return routes
 
 
-def _group_paths(scope: Scope) -> dict[str, str]:
-    """The groups of a component and of the ones inside it, each with the calls that lead to it."""
-    paths = {}
-    for kind, name, target in scope.items:
-        if kind == "group":
-            paths.setdefault(name, "")
-        elif kind == "component":
-            for tag, path in _group_paths(target).items():
-                paths.setdefault(tag, f".getRef{name}(){path}")
-    return paths
+def _case_labels(tags: list[str]) -> str:
+    return "".join(f"case field_id::{tag}:\n" for tag in tags)
+
+
+def _component_cases(cls: CppClass, arguments: str) -> str:
+    return "".join(
+        f"{_case_labels(tags)}    p = tag_start;\n"
+        f"    if (!m_{name}.decode(p, end{arguments})) {{ return false; }}\n"
+        "    consumed = true;\n    continue;\n"
+        for name, tags in _component_routes(cls)
+    )
 
 
 def _stop(condition: str) -> str:
@@ -192,24 +178,23 @@ def _decode_functions(cls: CppClass, loop: str, result: str) -> str:
 
 
 def _decode_nested(cls: CppClass, ns: str) -> str:
-    routes = _component_routes(cls)
     if cls.kind == Kind.COMPONENT:
         stop = _stop("stop_on_repetition && consumed && tag == stop_tag")
-        cases = _component_cases(routes, ", stop_tag, stop_on_repetition")
+        cases = _component_cases(cls, ", stop_tag, stop_on_repetition")
     else:
         delimiter = f"field_id::{cls.scope.first_tag().name}"
         stop = _stop(f"consumed && tag == {delimiter}")
-        cases = _component_cases(routes, f", {delimiter}, true")
+        cases = _component_cases(cls, f", {delimiter}, true")
 
     set_field = "if (!setField(tag, valueBegin, valueEnd)) {{\n    p = tag_start;\n    {};\n}}\nconsumed = true;\n"
+    groups = _group_cases(cls, lambda name: "return false;", "consumed = true;\n")
     if cls.kind != Kind.MESSAGE_GROUP:
-        loop = READ_TAG + stop + _switch(cases) + _read_value(ns) + set_field.format("break")
+        loop = READ_TAG + stop + _switch(cases) + _read_value(ns) + _switch(groups) + set_field.format("break")
         return _decode_functions(cls, loop, "return true;\n" if cls.kind == Kind.COMPONENT else "return consumed;\n")
 
     # The entry of a group of a message takes a last value without its separator.
     read_tag = READ_TAG.replace("tag = 0;\n", "tag = 0;\n\n")
     read_value = _read_value(ns).replace("if (p >= end) { return false; }\n", "").replace("\n++p;\n", "\nif (p < end) { ++p; }\n")
-    groups = _group_cases(cls, lambda name: "return false;", "consumed = true;\n")
     loop = (f"{read_tag}\n{stop}{read_value}\n{_switch(groups, ' break;')}{_switch(cases, ' break;')}"
             f"{set_field.format('return consumed')}")
     return _decode_functions(cls, loop, "\nreturn consumed;\n")
@@ -217,14 +202,7 @@ def _decode_nested(cls: CppClass, ns: str) -> str:
 
 def _decode_groups(cls: CppClass, ns: str) -> str:
     """A component with groups: it reads its groups and stops at any other tag."""
-    count = ("const int64_t count_i64 = falconfix::atoi(valueBegin, valueEnd);\nif (count_i64 < 0) { return false; }\n"
-             "const std::size_t count = static_cast<std::size_t>(count_i64);\n")
-    cases = "".join(
-        f"case field_id::{group.name}: {{\n"
-        f"{indent(_read_value(ns) + count + _read_entries(group.name, 'return false;'))}"
-        "    consumed = true;\n    continue;\n}\n"
-        for group in cls.groups
-    )
+    cases = _group_cases(cls, lambda name: "return false;", "consumed = true;\n", before=_read_value(ns))
     loop = (READ_TAG + _stop("stop_on_repetition && consumed && tag == stop_tag")
             + _switch(cases, "\n    p = tag_start;\n    return consumed;"))
     return _decode_functions(cls, loop, "return consumed;\n")
@@ -236,9 +214,8 @@ def _decode_message(cls: CppClass, ns: str) -> str:
     def error(code: str, tag: str) -> str:
         return f"return FF_FIX_PARSE_ERR({code}, {tag});" if is_message else "return false;"
 
-    def part_case(tags: list[str], member: str) -> str:
-        labels = "".join(f"case field_id::{tag}:\n" for tag in tags)
-        return (f"{labels}    p = tag_start;\n    if (!m_{member}.decode(p, end)) {{\n"
+    def member_case(name: str, tags: list[str]) -> str:
+        return (f"{_case_labels(tags)}    p = tag_start;\n    if (!m_{name}.decode(p, end)) {{\n"
                 f"        {error('DECODE_FAILED', f'field_id::{tags[0]}')}\n    }}\n    continue;\n")
 
     loop = f"""const char *tag_start = p;
@@ -258,9 +235,9 @@ if (p >= end) {{
 
 """
     if is_message:
-        cases = part_case(["BeginString"], "Header")
-        cases += part_case(["SignatureLength", "Signature", "CheckSum"], "Trailer")
-        cases += "".join(part_case([tag], member.removeprefix("m_")) for member, tag in _component_routes(cls))
+        cases = member_case("Header", ["BeginString"])
+        cases += member_case("Trailer", ["SignatureLength", "Signature", "CheckSum"])
+        cases += "".join(member_case(name, tags) for name, tags in _component_routes(cls))
         loop += _switch(cases) + "\n"
     loop += f"""++p;
 const char *valueBegin = p;
@@ -279,7 +256,7 @@ if (p < end) {{
 
     not_mine = "return true;\n"
     if is_message:
-        mine = cls.scope.tag_names() | PART_FIELDS
+        mine = PART_FIELDS.union(cls.scope.tag_names())
         unexpected = "".join(f"case field_id::{name}: {error('UNEXPECTED_FIELD', 'tag')}\n"
                              for name in cls.numbers if name not in mine)
         not_mine = _switch(unexpected, f" {error('UNKNOWN_FIELD_ID', 'tag')}")
@@ -298,7 +275,7 @@ if (p < end) {{
 
 def _encode_items(cls: CppClass, ns: str) -> str:
     out = ""
-    for kind, name, _target in _wire_items(cls):
+    for kind, name, _target in cls.items:
         write_tag = f"WRITE_TAG{len(str(cls.numbers[name])) + 1}({ns}::tag_const::{name});" if kind != "component" else ""
         if kind == "field":
             if cls.kind != Kind.PART or name not in FRAME_FIELDS:

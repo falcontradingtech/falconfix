@@ -48,7 +48,7 @@ class DictionaryModel(unittest.TestCase):
         self.assertEqual(loaded.field_types()["Account"], "STRING")
         self.assertEqual([(item.kind, item.name) for item in order.items], [("component", "Outer"), ("field", "ClOrdID")])
         self.assertEqual(order.first_tag().name, "NoAllocs")
-        self.assertEqual(order.tag_names(), {"NoAllocs", "Text", "ClOrdID"})
+        self.assertEqual(order.tag_names(), ["NoAllocs", "Text", "ClOrdID"])
         self.assertEqual([item.name for item in order.walk()],
                          ["Outer", "Inner", "NoAllocs", "AllocAccount", "Text", "ClOrdID"])
         self.assertTrue(order.items[1].target.required)

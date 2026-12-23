@@ -53,7 +53,7 @@ def _group_structs(cpp: str, message: str) -> list:
 			continue
 		nested = re.findall(r"case field_id::(\w+):\s*p = tag_start;\s*if \(!m_\w+\.decode\(p, end, field_id::", body.group(0))
 		ngroups = []
-		for nc in re.findall(r"case field_id::(\w+): \{\s*const std::size_t count", body.group(0)):
+		for nc in re.findall(r"case field_id::(\w+): \{\s*const int64_t count", body.group(0)):
 			nd = re.search(rf"bool {message}::{struct}::{nc}::decode\(.*?consumed && tag == field_id::(\w+)", cpp, re.S)
 			if nd:
 				ngroups.append((nc, nd.group(1)))

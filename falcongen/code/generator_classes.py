@@ -20,8 +20,9 @@ def generate(include_dir: Path, cpp_dir: Path, dictionary: Dictionary) -> None:
     """The folders are the ones of the version: include/FIX4.4 and cpp/FIX4.4."""
     classes = [("messages", Kind.PART, part) for part in (dictionary.header, dictionary.trailer) if part]
     classes += [("messages", Kind.MESSAGE, message) for message in dictionary.messages]
-    classes += [("components", Kind.GROUPS_COMPONENT if component.has_groups() else Kind.COMPONENT, component)
-                for component in dictionary.components]
+    for component in dictionary.components:
+        only_groups = all(item.kind == "group" for item in component.items)
+        classes.append(("components", Kind.GROUPS_COMPONENT if only_groups else Kind.COMPONENT, component))
 
     for folder, kind, scope in classes:
         cls = build(dictionary, kind, scope)

@@ -70,15 +70,12 @@ class Scope:
                 return nested
         return None
 
-    def tag_names(self) -> set[str]:
+    def tag_names(self) -> list[str]:
         """The fields and group counters of this scope and its components, without what is inside the groups."""
-        names = set()
+        names = {}
         for item in self.items:
-            if item.kind == "component":
-                names |= item.target.tag_names()
-            else:
-                names.add(item.name)
-        return names
+            names |= dict.fromkeys(item.target.tag_names() if item.kind == "component" else [item.name])
+        return list(names)
 
     def walk(self) -> Iterator[Item]:
         """Every item, into the groups and the components."""

@@ -22,9 +22,9 @@ class Kind(Enum):
     MESSAGE = auto()
     PART = auto()  # the header and the trailer
     MESSAGE_GROUP = auto()  # an entry of a group of a message, or of another of these groups
-    COMPONENT = auto()  # a component without groups
-    GROUPS_COMPONENT = auto()  # a component with groups: it holds only the groups
-    COMPONENT_GROUP = auto()  # an entry of a group of a component: its own groups are left out
+    COMPONENT = auto()
+    GROUPS_COMPONENT = auto()  # a component with nothing but groups
+    COMPONENT_GROUP = auto()  # an entry of a group of a component, or of another of these groups
 
 
 COMPONENT_KINDS = (Kind.COMPONENT, Kind.GROUPS_COMPONENT, Kind.COMPONENT_GROUP)
@@ -46,10 +46,13 @@ class CppClass:
     name: str
     scope: Scope
     qualified_name: str  # with the classes it is nested in
-    items: list[Item]
     numbers: dict[str, int]
     fields: dict[str, CppField] = field(default_factory=dict)
     groups: list["CppClass"] = field(default_factory=list)
+
+    @property
+    def items(self) -> list[Item]:
+        return self.scope.items
 
     @property
     def components(self) -> list[Item]:
@@ -77,11 +80,9 @@ def build(dictionary: Dictionary, kind: Kind, scope: Scope) -> CppClass:
     numbers = dictionary.field_numbers()
 
     def make(kind: Kind, scope: Scope, owner: str) -> CppClass:
-        left_out = {Kind.GROUPS_COMPONENT: ("field", "component"), Kind.COMPONENT_GROUP: ("group",)}.get(kind, ())
-        items = [item for item in scope.items if item.kind not in left_out]
-        cls = CppClass(kind, scope.name, scope, owner + scope.name, items, numbers)
+        cls = CppClass(kind, scope.name, scope, owner + scope.name, numbers)
         group_kind = Kind.COMPONENT_GROUP if cls.in_components else Kind.MESSAGE_GROUP
-        for item in items:
+        for item in scope.items:
             if item.kind == "field":
                 fix_type = types[item.name]
                 cls.fields[item.name] = CppField(item.name, numbers[item.name], fix_type,

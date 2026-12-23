@@ -13,7 +13,7 @@ from code.cpp_class import CppClass, CppField, Kind, indent
 
 def header_file(cls: CppClass, namespace: str, version: str) -> str:
     folder = "components" if cls.in_components else "messages"
-    if cls.kind == Kind.GROUPS_COMPONENT:
+    if cls.in_components and cls.groups:
         body = (f"public:\n{indent(_nested_structs(cls))}private:\n{indent(_private(cls))}"
                 f"public:\n{indent(_public(cls, namespace))}")
     else:
@@ -28,9 +28,9 @@ def _includes(cls: CppClass, version: str) -> str:
         out = "#include <array>\n"
         out += "#include <cstddef>\n" if cls.groups else ""
         out += "#include <cstdint>\n#include <string_view>\n"
-        out += "#include <vector>\n\n" if cls.groups else "\n#include <utils/error_codes.h>\n"
+        out += "#include <utility>\n#include <vector>\n\n" if cls.groups else "\n#include <utils/error_codes.h>\n"
         out += f"{core}field_id.h>\n{core}null_fields.h>\n{core}types.h>\n"
-        used = {item.name for owner in (cls, *cls.groups) for item in owner.components}
+        used = _member_components(cls)
     else:
         out = "#include <array>\n#include <cstdint>\n"
         if cls.kind == Kind.MESSAGE:
@@ -44,6 +44,10 @@ def _includes(cls: CppClass, version: str) -> str:
     if used:
         out += "\n" + "".join(f"#include <{version}/components/{name}.h>\n" for name in sorted(used))
     return out
+
+
+def _member_components(cls: CppClass) -> set[str]:
+    return {item.name for item in cls.components}.union(*(_member_components(group) for group in cls.groups))
 
 
 def _nested_structs(cls: CppClass) -> str:
@@ -64,11 +68,11 @@ def _private(cls: CppClass) -> str:
         out += "static constexpr uint64_t REQUIRED = 0ULL;\n"
     else:
         out = "".join(_bit(entry.name, entry.bit) for entry in cls.fields.values())
-        if structs and cls.kind != Kind.MESSAGE_GROUP:
+        if structs and cls.kind in (Kind.MESSAGE, Kind.PART):
             out += "\n" + structs
         out += "\n" + _required(cls)
     out += f"static constexpr std::size_t MAX_ENCODE_SIZE = {cls.max_encode_size};\n\n"
-    if cls.kind == Kind.MESSAGE_GROUP:
+    if cls.kind in (Kind.MESSAGE_GROUP, Kind.COMPONENT_GROUP):
         out += structs
     if cls.kind == Kind.MESSAGE:
         out += "Header m_Header{};\nTrailer m_Trailer{};\n\n"
@@ -185,17 +189,14 @@ def _accessors(cls: CppClass) -> str:
     if cls.kind == Kind.MESSAGE:
         out += _reference_accessors("Header", "Header", "m_Header")
         out += _reference_accessors("Trailer", "Trailer", "m_Trailer") + "\n"
-    items = cls.items
-    if cls.kind == Kind.COMPONENT_GROUP:
-        items = sorted(items, key=lambda item: item.kind == "field")
-    for kind, name, _target in items:
+    for kind, name, _target in cls.items:
         if kind == "field":
             out += f"const types::{cls.fields[name].cpp_type} &get{name}() const noexcept {{ return m_{name}; }}\n"
         elif kind == "component":
             out += _reference_accessors(_component_type(cls, name), name, f"m_{name}")
         else:
             out += _reference_accessors(f"std::vector<{name}>", f"{name}Group", f"m_{name}Group")
-            if cls.kind == Kind.GROUPS_COMPONENT:
+            if cls.in_components:
                 out += f"std::size_t get{name}() const noexcept {{ return m_{name}Group.size(); }}\n"
     return out
 
@@ -208,7 +209,7 @@ def _mutators(cls: CppClass) -> str:
             value = f"const types::{entry.cpp_type} &v" if is_string_like(entry.fix_type) else f"types::{entry.cpp_type} v"
             word, mask = _presence_bit(cls, name)
             out += f"void set{name}({value}) noexcept {{ m_{name} = v; {word} |= {mask}; }}\n"
-        elif kind == "group" and cls.kind != Kind.GROUPS_COMPONENT:
+        elif kind == "group":
             out += (f"void add{name}Group(const {name} &item) {{ m_{name}Group.push_back(item); }}\n"
                     f"void add{name}Group({name} &&item) noexcept {{ m_{name}Group.push_back(std::move(item)); }}\n")
     return out
