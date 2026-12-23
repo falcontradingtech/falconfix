@@ -48,7 +48,6 @@ from .paths import (
     get_session_path,
     get_proto_path,
     get_utils_path,
-    namespace_from_spec,
 )
 
 # ===== FORMATTERS =====
@@ -85,7 +84,6 @@ from .strings import (
     normalize_name,
     to_upper,
     to_lower,
-    parse_fix_version_from_xml,
     normalize_version_string,
     namespace_from_version,
     short_version,
@@ -120,7 +118,6 @@ __all__ = [
     "get_session_path",
     "get_proto_path",
     "get_utils_path",
-    "namespace_from_spec",
     # Formatters
     "format_current_datetime",
     "format_date_header",
@@ -146,7 +143,6 @@ __all__ = [
     "normalize_name",
     "to_upper",
     "to_lower",
-    "parse_fix_version_from_xml",
     "normalize_version_string",
     "namespace_from_version",
     "short_version",

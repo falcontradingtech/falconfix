@@ -23,9 +23,8 @@ from pathlib import Path
 from code.common import (
     open_generated_file,
     write_autogen_header,
-    namespace_from_spec,
-    normalize_version_string,
 )
+from code.dictionary import Dictionary
 from code.generator_enums import safe_enum_name
 
 # What the session reads and writes in each of its messages: the MsgType, the handler and the fields.
@@ -70,27 +69,30 @@ PROTOCOL_VERSIONS = {
 }
 
 
-def _field_names(entry: dict) -> set[str]:
-    return {field["name"] for field in entry.get("fields", [])}
+def select_messages(dictionary: Dictionary, names: list[str]) -> Dictionary:
+    """The dictionary cut down to these messages and the ones the session needs, which come in whatever the names."""
+    present = {message.name for message in dictionary.messages}
+    names = list(dict.fromkeys(names))
+    return dictionary.only(names + [name for name in SESSION_MESSAGES if name in present and name not in names])
 
 
-def session_contract_errors(spec: dict) -> list[str]:
+def session_contract_errors(dictionary: Dictionary) -> list[str]:
     """What the session needs and the dictionary does not have, one text per problem."""
     errors = []
-    header = _field_names(spec.get("header") or {})
+    header = dictionary.header.field_names() if dictionary.header else set()
     for name in SESSION_HEADER_FIELDS:
         if name not in header:
             errors.append(f"the header has no {name}")
 
-    messages = {message["name"]: message for message in spec.get("messages", [])}
+    messages = {message.name: message for message in dictionary.messages}
     for name, (msgtype, _, fields) in SESSION_MESSAGES.items():
         message = messages.get(name)
         if message is None:
             errors.append(f"there is no {name} message (MsgType {msgtype})")
             continue
-        if message.get("msgtype") != msgtype:
-            errors.append(f"{name} has the MsgType {message.get('msgtype')}, expected {msgtype}")
-        present = _field_names(message)
+        if message.msgtype != msgtype:
+            errors.append(f"{name} has the MsgType {message.msgtype}, expected {msgtype}")
+        present = message.field_names()
         errors.extend(f"{name} has no {field}" for field in fields if field not in present)
     return errors
 
@@ -102,13 +104,13 @@ def _protocol_version(include_root: str) -> str:
         raise ValueError(f"unsupported FIX version format: {include_root}") from exc
 
 
-def _msgtype_members(spec: dict) -> dict[str, str]:
-    for field in spec.get("fields", []):
-        if field.get("name") == "MsgType":
+def _msgtype_members(dictionary: Dictionary) -> dict[str, str]:
+    for field in dictionary.fields:
+        if field.name == "MsgType":
             return {
-                value["enum"]: safe_enum_name(value.get("description"), idx)
-                for idx, value in enumerate(field.get("values", []))
-                if value.get("enum")
+                value.enum: safe_enum_name(value.description, idx)
+                for idx, value in enumerate(field.values)
+                if value.enum
             }
     return {}
 
@@ -222,13 +224,13 @@ makeSession(falconfix::FIXApplication &app,
 """)
 
 
-def _write_inbound_dispatch_header(out_path: Path, ns: str, include_root: str, spec: dict):
-    members = _msgtype_members(spec)
+def _write_inbound_dispatch_header(out_path: Path, ns: str, include_root: str, dictionary: Dictionary):
+    members = _msgtype_members(dictionary)
     cases = []
-    for message in spec.get("messages", []):
-        name = message.get("name")
-        member = members.get(message.get("msgtype"))
-        if not name or not member:
+    for message in dictionary.messages:
+        name = message.name
+        member = members.get(message.msgtype)
+        if not member:
             continue
         if name in SESSION_MESSAGES:
             handler = SESSION_MESSAGES[name][1]
@@ -275,16 +277,13 @@ inline FFStatus dispatchInbound(SessionT &session,
 """)
 
 
-def generate(engine_dir: Path, spec: dict):
-    errors = session_contract_errors(spec)
+def generate(engine_dir: Path, dictionary: Dictionary):
+    errors = session_contract_errors(dictionary)
     if errors:
         raise ValueError("the dictionary does not have what the FIX session needs:\n  " + "\n  ".join(errors))
 
-    ns = namespace_from_spec(spec)
-    version = spec.get("fix_version") or spec.get("version")
-    if not version:
-        raise ValueError("spec is missing FIX version (expected 'fix_version' or 'version')")
-    include_root = normalize_version_string(version)
+    ns = dictionary.namespace
+    include_root = dictionary.version
     cpp_engine_dir = engine_dir.parents[2] / "cpp" / include_root / "engine"
     engine_dir.mkdir(parents=True, exist_ok=True)
     cpp_engine_dir.mkdir(parents=True, exist_ok=True)
@@ -292,5 +291,5 @@ def generate(engine_dir: Path, spec: dict):
     _write_protocol_header(engine_dir / "protocol.h", ns, include_root)
     _write_session_header(engine_dir / "session.h", ns, include_root)
     _write_session_cpp(cpp_engine_dir / "session.cpp", ns, include_root)
-    _write_inbound_dispatch_header(engine_dir / "inbound_dispatch.h", ns, include_root, spec)
+    _write_inbound_dispatch_header(engine_dir / "inbound_dispatch.h", ns, include_root, dictionary)
     print(f"[ok] Generated engine files in {engine_dir} and {cpp_engine_dir}")

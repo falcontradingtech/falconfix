@@ -6,13 +6,12 @@
 """
 strings.py - String Manipulation and Naming Utilities
 
-Functions for name normalization, FIX version parsing, string sizes, etc.
+Functions for name normalization, FIX version names, string sizes, etc.
 """
 
 from pathlib import Path
-from typing import Optional, Dict
+from typing import Dict
 import yaml
-import xml.etree.ElementTree as ET
 
 # ===== GLOBAL STATE FOR STRING SIZES =====
 # This global is compatibility with old code. 
@@ -74,7 +73,7 @@ def get_string_size(field_name: str, fix_type: str) -> int:
 
 
 def normalize_name(name: str) -> str:
-    """Converts FIX names to C\+\+ identifiers."""
+    """Converts FIX names to C++ identifiers."""
     if not isinstance(name, str):
         return str(name)
     return name.replace("-", "_").replace(" ", "_")
@@ -91,24 +90,6 @@ def to_lower(s: str) -> str:
 
 
 # ===== FIX VERSION HELPERS =====
-
-def parse_fix_version_from_xml(xml_path, override: Optional[str] = None) -> str:
-    """Extracts FIX version from XML file."""
-    if override:
-        return normalize_version_string(override)
-    
-    xml_file = Path(xml_path)
-    tree = ET.parse(xml_file)
-    root = tree.getroot()
-
-    major = root.attrib.get("major")
-    minor = root.attrib.get("minor")
-
-    if not major or not minor:
-        raise ValueError(f"XML {xml_file} missing FIX major/minor attributes")
-
-    return f"FIX{major}.{minor}"
-
 
 def normalize_version_string(version: str) -> str:
     """Normalizes FIX version string to standard format."""

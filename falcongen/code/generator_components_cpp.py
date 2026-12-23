@@ -15,100 +15,13 @@ from typing import Dict
 from code.common import (
     open_generated_file,
     write_autogen_header,
-    namespace_from_spec,
-    normalize_version_string,
-    normalize_name,
     classify_fix_type,
     is_string_like,
     TEMPORAL_TIMESTAMP_TYPES,
     TEMPORAL_DATE_TYPES,
     TEMPORAL_TIME_TYPES,
 )
-
-
-def _iter_component_items(obj: dict, all_components_map: dict):
-    groups_by = {normalize_name(g["name"]): g for g in obj.get("groups", [])}
-    fields_by = {normalize_name(f["name"]): f for f in obj.get("fields", [])}
-
-    raw_comps = obj.get("components", [])
-    comps_by = {}
-    for comp in raw_comps:
-        if isinstance(comp, dict):
-            cname = normalize_name(comp["name"])
-            comps_by[cname] = comp
-        else:
-            cname = normalize_name(comp)
-            resolved = all_components_map.get(cname)
-            if resolved is not None:
-                comps_by[cname] = resolved
-
-    raw = obj.get("raw_children") or []
-
-    if raw:
-        for entry in raw:
-            tag = (entry.get("tag") or "").lower()
-            name = normalize_name(entry.get("name") or "")
-            if not name:
-                continue
-            if tag == "field":
-                payload = fields_by.get(name)
-                if payload:
-                    yield "field", name, payload
-            elif tag == "group":
-                payload = groups_by.get(name)
-                if payload:
-                    yield "group", name, payload
-            elif tag == "component":
-                payload = comps_by.get(name)
-                if payload is None:
-                    payload = all_components_map.get(name)
-                if payload is not None:
-                    yield "component", name, payload
-        return
-
-    for field in obj.get("fields", []):
-        yield "field", normalize_name(field["name"]), field
-
-    for group in obj.get("groups", []):
-        yield "group", normalize_name(group["name"]), group
-
-    for comp in obj.get("components", []):
-        if isinstance(comp, dict):
-            yield "component", normalize_name(comp["name"]), comp
-        else:
-            cname = normalize_name(comp)
-            payload = all_components_map.get(cname) or {
-                "name": cname,
-                "fields": [],
-                "groups": [],
-                "components": [],
-                "raw_children": [],
-            }
-            yield "component", cname, payload
-
-
-def _build_context(spec: dict):
-    ns = namespace_from_spec(spec)
-    version = spec.get("fix_version") or spec.get("version")
-    if not version:
-        raise ValueError("spec is missing FIX version (expected 'fix_version' or 'version')")
-    include_root = normalize_version_string(version)
-
-    fields_catalog = spec.get("fields", [])
-    field_type_map = {
-        normalize_name(f["name"]): (f.get("type") or "STRING").upper()
-        for f in fields_catalog
-    }
-    name_to_num = {
-        normalize_name(f["name"]): f.get("number")
-        for f in fields_catalog
-        if f.get("name")
-    }
-    all_components_map = {
-        normalize_name(c["name"] if isinstance(c, dict) else c): c
-        for c in spec.get("components", [])
-    }
-    return ns, include_root, field_type_map, name_to_num, all_components_map
+from code.dictionary import Dictionary, Scope
 
 
 def _field_init(name: str, fix_type: str) -> str:
@@ -166,38 +79,16 @@ def _emit_encode_field_line(name: str, fix_type: str, ns: str, name_to_num: dict
     return f"{write_macro} {value_expr} *p++ = {ns}::serialize::SOH;"
 
 
-def _first_trigger_field(obj: dict, all_components_map: dict) -> str | None:
-    for tag, name, payload in _iter_component_items(obj, all_components_map):
-        if tag in ("field", "group"):
-            return name
-        if tag == "component":
-            nested = _first_trigger_field(payload, all_components_map)
-            if nested:
-                return nested
-    return None
-
-
-def _first_trigger_item(obj: dict, all_components_map: dict) -> tuple[str, str] | None:
-    for tag, name, payload in _iter_component_items(obj, all_components_map):
-        if tag in ("field", "group"):
-            return tag, name
-        if tag == "component":
-            nested = _first_trigger_item(payload, all_components_map)
-            if nested:
-                return nested
-    return None
-
-
-def _collect_group_decode_routes(obj: dict, all_components_map: dict) -> list[tuple[str, list[str]]]:
+def _collect_group_decode_routes(obj: Scope) -> list[tuple[str, list[str]]]:
     routes: list[tuple[str, list[str]]] = []
     seen: set[str] = set()
-    for tag, name, payload in _iter_component_items(obj, all_components_map):
+    for tag, name, payload in obj.items:
         if tag == "group":
             if name not in seen:
                 seen.add(name)
                 routes.append((name, []))
         elif tag == "component":
-            for trigger, chain in _collect_group_decode_routes(payload, all_components_map):
+            for trigger, chain in _collect_group_decode_routes(payload):
                 if trigger not in seen:
                     seen.add(trigger)
                     routes.append((trigger, [name] + chain))
@@ -215,9 +106,9 @@ def _emit_setfield_switch(fh, scope: str, field_items: list, ns: str):
     fh.write("}\n\n")
 
 
-def _emit_plain_impl(fh, cname: str, comp: dict, ns: str, field_type_map: Dict[str, str],
-                     name_to_num: dict, all_components_map: dict):
-    items = list(_iter_component_items(comp, all_components_map))
+def _emit_plain_impl(fh, cname: str, comp: Scope, ns: str, field_type_map: Dict[str, str],
+                     name_to_num: dict):
+    items = comp.items
     ordered_items = [(t, name) for t, name, _ in items]
     field_items = [(name, field_type_map.get(name, "STRING")) for t, name, _ in items if t == "field"]
     component_items = [name for t, name, _ in items if t == "component"]
@@ -227,13 +118,13 @@ def _emit_plain_impl(fh, cname: str, comp: dict, ns: str, field_type_map: Dict[s
     decode_triggers = []
     for t, name, payload in items:
         if t == "component":
-            trigger_item = _first_trigger_item(payload, all_components_map)
+            trigger_item = payload.first_tag()
             if trigger_item:
-                trigger_tag, trigger_name = trigger_item
+                trigger_tag, trigger_name, _target = trigger_item
                 if trigger_tag == "field":
                     decode_triggers.append((name, trigger_name, []))
                 else:
-                    for nested_trigger, chain in _collect_group_decode_routes(payload, all_components_map):
+                    for nested_trigger, chain in _collect_group_decode_routes(payload):
                         decode_triggers.append((name, nested_trigger, chain))
 
     fh.write(f"void {cname}::reset() noexcept {{\n")
@@ -246,7 +137,7 @@ def _emit_plain_impl(fh, cname: str, comp: dict, ns: str, field_type_map: Dict[s
     fh.write("}\n\n")
 
     fh.write(f"bool {cname}::checkRequired() const noexcept {{\n")
-    has_required = any(t == "field" and p.get("required", "N") == "Y" for t, _, p in items)
+    has_required = any(t == "field" and p.required for t, _, p in items)
     if not has_required:
         pass
     elif nwords > 1:
@@ -332,22 +223,22 @@ def _emit_plain_impl(fh, cname: str, comp: dict, ns: str, field_type_map: Dict[s
     _emit_setfield_switch(fh, cname, field_items, ns)
 
 
-def _emit_group_entry_impl(fh, scope: str, grp: dict, ns: str, field_type_map: Dict[str, str],
-                           name_to_num: dict, all_components_map: dict):
-    items = list(_iter_component_items(grp, all_components_map))
+def _emit_group_entry_impl(fh, scope: str, grp: Scope, ns: str, field_type_map: Dict[str, str],
+                           name_to_num: dict):
+    items = grp.items
     ordered_items = [(t, name) for t, name, _ in items]
     field_items = [(name, field_type_map.get(name, "STRING")) for t, name, _ in items if t == "field"]
     component_items = [name for t, name, _ in items if t == "component"]
     field_type_by_name = {name: fix_type for name, fix_type in field_items}
-    delimiter = _first_trigger_field(grp, all_components_map)
+    delimiter = grp.first_tag().name
     nwords = max(1, (len(field_items) + 63) // 64)
 
     decode_triggers = []
     for t, name, payload in items:
         if t == "component":
-            trigger_item = _first_trigger_item(payload, all_components_map)
+            trigger_item = payload.first_tag()
             if trigger_item:
-                trigger_tag, trigger_name = trigger_item
+                trigger_tag, trigger_name, _target = trigger_item
                 if trigger_tag == "field":
                     decode_triggers.append((name, trigger_name, []))
                 else:
@@ -363,7 +254,7 @@ def _emit_group_entry_impl(fh, scope: str, grp: dict, ns: str, field_type_map: D
     fh.write("}\n\n")
 
     fh.write(f"bool {scope}::checkRequired() const noexcept {{\n")
-    has_required = any(t == "field" and p.get("required", "N") == "Y" for t, _, p in items)
+    has_required = any(t == "field" and p.required for t, _, p in items)
     if not has_required:
         pass
     elif nwords > 1:
@@ -449,14 +340,14 @@ def _emit_group_entry_impl(fh, scope: str, grp: dict, ns: str, field_type_map: D
     _emit_setfield_switch(fh, scope, field_items, ns)
 
 
-def _emit_group_component_impl(fh, cname: str, comp: dict, ns: str, field_type_map: Dict[str, str],
-                               name_to_num: dict, all_components_map: dict):
-    group_items = [(name, payload) for t, name, payload in _iter_component_items(comp, all_components_map) if t == "group"]
+def _emit_group_component_impl(fh, cname: str, comp: Scope, ns: str, field_type_map: Dict[str, str],
+                               name_to_num: dict):
+    group_items = [(name, payload) for t, name, payload in comp.items if t == "group"]
     nwords = max(1, (len(group_items) + 63) // 64)
 
     for gname, grp in group_items:
         scope = f"{cname}::{gname}"
-        _emit_group_entry_impl(fh, scope, grp, ns, field_type_map, name_to_num, all_components_map)
+        _emit_group_entry_impl(fh, scope, grp, ns, field_type_map, name_to_num)
 
     fh.write(f"void {cname}::reset() noexcept {{\n")
     for gname, _ in group_items:
@@ -546,9 +437,9 @@ def _emit_group_component_impl(fh, cname: str, comp: dict, ns: str, field_type_m
     fh.write("}\n\n")
 
 
-def _write_component_cpp(out_path: Path, cname: str, comp: dict, ns: str, include_root: str,
-                         field_type_map: Dict[str, str], name_to_num: dict, all_components_map: dict):
-    items = list(_iter_component_items(comp, all_components_map))
+def _write_component_cpp(out_path: Path, cname: str, comp: Scope, ns: str, include_root: str,
+                         field_type_map: Dict[str, str], name_to_num: dict):
+    items = comp.items
     has_groups = any(t == "group" for t, _, _ in items)
 
     with open_generated_file(out_path, encoding="utf-8") as fh:
@@ -564,21 +455,22 @@ def _write_component_cpp(out_path: Path, cname: str, comp: dict, ns: str, includ
         fh.write(f"namespace {ns}::components {{\n\n")
 
         if has_groups:
-            _emit_group_component_impl(fh, cname, comp, ns, field_type_map, name_to_num, all_components_map)
+            _emit_group_component_impl(fh, cname, comp, ns, field_type_map, name_to_num)
         else:
-            _emit_plain_impl(fh, cname, comp, ns, field_type_map, name_to_num, all_components_map)
+            _emit_plain_impl(fh, cname, comp, ns, field_type_map, name_to_num)
 
         fh.write(f"}} // namespace {ns}::components\n")
 
 
-def generate(components_cpp_dir: Path, spec: dict):
+def generate(components_cpp_dir: Path, dictionary: Dictionary):
     components_cpp_dir.mkdir(parents=True, exist_ok=True)
-    ns, include_root, field_type_map, name_to_num, all_components_map = _build_context(spec)
+    ns = dictionary.namespace
+    include_root = dictionary.version
+    field_type_map = dictionary.field_types()
+    name_to_num = dictionary.field_numbers()
 
-    for comp in spec.get("components", []):
-        cname = normalize_name(comp.get("name") or "")
-        if not cname:
-            continue
+    for comp in dictionary.components:
+        cname = comp.name
         _write_component_cpp(
             components_cpp_dir / f"{cname}.cpp",
             cname,
@@ -587,5 +479,4 @@ def generate(components_cpp_dir: Path, spec: dict):
             include_root,
             field_type_map,
             name_to_num,
-            all_components_map,
         )

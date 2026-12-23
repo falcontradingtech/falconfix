@@ -10,7 +10,6 @@ Component header generator.
 
 Design goals:
 - XML-driven generation (no fallback copy path)
-- Shared item iterator (_iter_component_items) compatible with generator_components_cpp
 - Handles two component shapes:
     * Plain components: fields and/or sub-components, no groups
     * Repeating-group components: wraps exactly one (or more) groups, no direct fields
@@ -22,112 +21,11 @@ from typing import Dict
 from code.common import (
     open_generated_file,
     write_autogen_header,
-    namespace_from_spec,
-    normalize_version_string,
-    normalize_name,
     resolve_cpp_type,
     is_string_like,
-    classify_fix_type,
     max_value_encode_bytes,
-    TEMPORAL_TIMESTAMP_TYPES,
-    TEMPORAL_DATE_TYPES,
-    TEMPORAL_TIME_TYPES,
 )
-
-
-def _iter_component_items(obj: dict, all_components_map: dict):
-    """
-    Iterate fields/groups/components preserving XML declaration order.
-    Exported for use by generator_components_cpp if needed.
-    """
-    groups_by = {normalize_name(g["name"]): g for g in obj.get("groups", [])}
-    fields_by = {normalize_name(f["name"]): f for f in obj.get("fields", [])}
-
-    raw_comps = obj.get("components", [])
-    comps_by = {}
-    for comp in raw_comps:
-        if isinstance(comp, dict):
-            cname = normalize_name(comp["name"])
-            comps_by[cname] = comp
-        else:
-            cname = normalize_name(comp)
-            resolved = all_components_map.get(cname)
-            if resolved is not None:
-                comps_by[cname] = resolved
-
-    raw = obj.get("raw_children") or []
-
-    if raw:
-        for entry in raw:
-            tag = (entry.get("tag") or "").lower()
-            name = normalize_name(entry.get("name") or "")
-            if not name:
-                continue
-            if tag == "field":
-                payload = fields_by.get(name)
-                if payload:
-                    yield "field", name, payload
-            elif tag == "group":
-                payload = groups_by.get(name)
-                if payload:
-                    yield "group", name, payload
-            elif tag == "component":
-                payload = comps_by.get(name) or all_components_map.get(name)
-                if payload:
-                    yield "component", name, payload
-        return
-
-    for field in obj.get("fields", []):
-        yield "field", normalize_name(field["name"]), field
-
-    for group in obj.get("groups", []):
-        yield "group", normalize_name(group["name"]), group
-
-    for comp in obj.get("components", []):
-        if isinstance(comp, dict):
-            yield "component", normalize_name(comp["name"]), comp
-        else:
-            cname = normalize_name(comp)
-            payload = all_components_map.get(cname) or {
-                "name": cname,
-                "fields": [],
-                "groups": [],
-                "components": [],
-                "raw_children": [],
-            }
-            yield "component", cname, payload
-
-
-def _build_context(spec: dict):
-    ns = namespace_from_spec(spec)
-    version = spec.get("fix_version") or spec.get("version")
-    if not version:
-        raise ValueError("spec is missing FIX version (expected 'fix_version' or 'version')")
-    include_root = normalize_version_string(version)
-
-    fields_catalog = spec.get("fields", [])
-    field_type_map = {
-        normalize_name(f["name"]): (f.get("type") or "STRING").upper()
-        for f in fields_catalog
-    }
-    name_to_num = {
-        normalize_name(f["name"]): f.get("number")
-        for f in fields_catalog
-        if f.get("name")
-    }
-    all_components_map = {
-        normalize_name(c["name"] if isinstance(c, dict) else c): c
-        for c in spec.get("components", [])
-    }
-    return ns, include_root, field_type_map, name_to_num, all_components_map
-
-
-def _required_mask_expr(required_names: list) -> str:
-    if not required_names:
-        return "0ULL"
-    if len(required_names) == 1:
-        return f"P_{required_names[0]}"
-    return " |\n        ".join([f"P_{name}" for name in required_names])
+from code.dictionary import Dictionary, Scope
 
 
 def _presence_nwords(bit_count: int) -> int:
@@ -181,25 +79,13 @@ def _write_has_any_set(fh, indent: str, nwords: int, component_items: list[str],
     fh.write(f"{indent}}}\n")
 
 
-def _collect_component_deps(items: list) -> list:
-    """Collect unique sub-component names from items list, in order."""
-    seen = set()
-    deps = []
-    for tag, name, _payload in items:
-        if tag == "component" and name not in seen:
-            seen.add(name)
-            deps.append(name)
-    return deps
-
-
-def _write_group_struct(fh, cname: str, gname: str, grp: dict,
+def _write_group_struct(fh, cname: str, gname: str, grp: Scope,
                         ns: str, include_root: str,
                         field_type_map: Dict[str, str],
-                        all_components_map: dict,
                         name_to_num: dict,
                         indent: str = "    "):
     """Write the nested struct body for a repeating group entry."""
-    items = list(_iter_component_items(grp, all_components_map))
+    items = grp.items
 
     field_items = []
     component_items = []
@@ -212,7 +98,7 @@ def _write_group_struct(fh, cname: str, gname: str, grp: dict,
             fix_type = field_type_map.get(name, "STRING")
             cpp_type = resolve_cpp_type(name, fix_type)
             field_items.append((name, fix_type, cpp_type))
-            if payload.get("required", "N") == "Y":
+            if payload.required:
                 required_names.append(name)
             bit_positions[name] = bit_index
             fh.write(f"{indent}static constexpr std::size_t P_{name:<28} = {bit_index};\n")
@@ -243,7 +129,7 @@ def _write_group_struct(fh, cname: str, gname: str, grp: dict,
     max_encode = _compute_fields_max_encode(field_items, name_to_num)
     fh.write(f"{indent}static constexpr std::size_t MAX_ENCODE_SIZE = {max_encode};\n\n")
 
-    # Member declarations in raw_children order
+    # Member declarations in the order of the dictionary
     for tag, name, payload in items:
         if tag == "field":
             fix_type = field_type_map.get(name, "STRING")
@@ -313,14 +199,13 @@ def _write_group_struct(fh, cname: str, gname: str, grp: dict,
 def _write_component_header(
     out_path: Path,
     cname: str,
-    comp: dict,
+    comp: Scope,
     ns: str,
     include_root: str,
     field_type_map: Dict[str, str],
-    all_components_map: dict,
     name_to_num: dict,
 ):
-    items = list(_iter_component_items(comp, all_components_map))
+    items = comp.items
     has_groups = any(t == "group" for t, _, _ in items)
 
     with open_generated_file(out_path, encoding="utf-8") as fh:
@@ -347,7 +232,7 @@ def _write_component_header(
         if has_groups:
             for tag, name, payload in items:
                 if tag == "group":
-                    for gtag, gname, _gpayload in _iter_component_items(payload, all_components_map):
+                    for gtag, gname, _gpayload in payload.items:
                         if gtag == "component":
                             comp_deps.add(gname)
         else:
@@ -374,7 +259,7 @@ def _write_component_header(
             for gname, grp in group_items:
                 fh.write(f"    struct {gname} {{\n")
                 _write_group_struct(fh, cname, gname, grp, ns, include_root,
-                                    field_type_map, all_components_map, name_to_num,
+                                    field_type_map, name_to_num,
                                     indent="        ")
                 fh.write("    };\n\n")
 
@@ -456,7 +341,7 @@ def _write_component_header(
                     field_items.append((name, fix_type, cpp_type))
                     bit_positions[name] = bit_index
                     fh.write(f"    static constexpr std::size_t P_{name:<28} = {bit_index};\n")
-                    if payload.get("required", "N") == "Y":
+                    if payload.required:
                         required_names.append(name)
                     bit_index += 1
                 elif tag == "component":
@@ -485,7 +370,7 @@ def _write_component_header(
             max_encode = _compute_fields_max_encode(field_items, name_to_num)
             fh.write(f"    static constexpr std::size_t MAX_ENCODE_SIZE = {max_encode};\n\n")
 
-            # Member declarations in raw_children order
+            # Member declarations in the order of the dictionary
             for tag, name, payload in items:
                 if tag == "field":
                     fix_type = field_type_map.get(name, "STRING")
@@ -525,7 +410,7 @@ def _write_component_header(
             else:
                 fh.write("    static constexpr std::size_t compute_buffer_size() noexcept { return MAX_ENCODE_SIZE; }\n\n")
 
-            # Accessors in raw_children order (interleaved components and fields)
+            # Accessors in the order of the dictionary (interleaved components and fields)
             fh.write("    // accessors\n")
             for tag, name, _payload in items:
                 if tag == "component":
@@ -561,19 +446,20 @@ def _write_component_header(
         fh.write(f"}} // namespace {ns}::components\n")
 
 
-def generate(components_dir: Path, spec: dict):
+def generate(components_dir: Path, dictionary: Dictionary):
     """
     Generate components/*.h for each component defined in the FIX spec.
     """
-    ns, include_root, field_type_map, name_to_num, all_components_map = _build_context(spec)
+    ns = dictionary.namespace
+    include_root = dictionary.version
+    field_type_map = dictionary.field_types()
+    name_to_num = dictionary.field_numbers()
     components_dir.mkdir(parents=True, exist_ok=True)
 
-    for comp in spec.get("components", []):
-        cname = normalize_name(comp.get("name") or "")
-        if not cname:
-            continue
+    for comp in dictionary.components:
+        cname = comp.name
         out_path = components_dir / f"{cname}.h"
         _write_component_header(
             out_path, cname, comp,
-            ns, include_root, field_type_map, all_components_map, name_to_num,
+            ns, include_root, field_type_map, name_to_num,
         )

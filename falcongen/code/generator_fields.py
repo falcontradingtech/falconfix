@@ -16,9 +16,6 @@ from pathlib import Path
 from code.common import (
     open_generated_file,
     write_autogen_header,
-    namespace_from_spec,
-    normalize_version_string,
-    normalize_name,
     classify_fix_type,
     resolve_cpp_type,
     PRIMITIVE_INT,
@@ -26,6 +23,7 @@ from code.common import (
     TEMPORAL_TYPES,
     STRING_LIKE_TYPES,
 )
+from code.dictionary import Dictionary
 
 # ------------------------------------------------------------
 # null alignment
@@ -95,13 +93,10 @@ def _null_value_for_type(category: str) -> str:
 # ============================================================
 # ENTRYPOINT PRINCIPAL
 # ============================================================
-def generate(core_dir: Path, spec: dict):
-    fields = spec.get("fields") or []
-    ns = namespace_from_spec(spec)
-    version = spec.get("fix_version") or spec.get("version")
-    if not version:
-        raise ValueError("spec is missing FIX version (expected 'fix_version' or 'version')")
-    include_root = normalize_version_string(version)
+def generate(core_dir: Path, dictionary: Dictionary):
+    fields = dictionary.fields
+    ns = dictionary.namespace
+    include_root = dictionary.version
 
     # ========================================================
     # 1. field_id.h
@@ -118,8 +113,8 @@ def generate(core_dir: Path, spec: dict):
         fh.write("using Tag = int32_t;\n\n")
 
         for f in fields:
-            name = normalize_name(f["name"])
-            tag = f["number"]
+            name = f.name
+            tag = f.number
             fh.write(f"constexpr Tag {name:<39} = {tag};\n")
 
         fh.write("\n} // namespace field_id\n")
@@ -144,8 +139,8 @@ def generate(core_dir: Path, spec: dict):
         fh.write("// Automatic aliases for each FIX field\n\n")
 
         for f in fields:
-            name = normalize_name(f["name"])
-            fix_type = f["type"]
+            name = f.name
+            fix_type = f.type
             cpp = resolve_cpp_type(name, fix_type).upper()
             fh.write(f"using {name:<36} = {ns}::types::{cpp};\n")
 
@@ -255,8 +250,8 @@ def generate(core_dir: Path, spec: dict):
         field_lines = []
 
         for f in fields:
-            fname = normalize_name(f["name"])
-            ftype = f["type"]
+            fname = f.name
+            ftype = f.type
 
             cpp_type = resolve_cpp_type(fname, ftype)   # ex: STRING<32>, CURRENCY<3>, INT, PRICE...
             base = cpp_type.split("<", 1)[0]            # STRING, CURRENCY, INT, PRICE...

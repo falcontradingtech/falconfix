@@ -16,13 +16,11 @@ Generate utility headers required by generated messages:
 from pathlib import Path
 
 from code.common import (
-    normalize_name,
-    normalize_version_string,
-    namespace_from_spec,
     open_generated_file,
     write_autogen_header,
     write_generated_line_header,
 )
+from code.dictionary import Dictionary
 
 
 def _tag_le_u32(tag_num: int) -> int:
@@ -161,48 +159,37 @@ def _write_serializer_header(path: Path, ns: str, include_root: str):
         fh.write(f"}} // namespace {ns}::serialize\n")
 
 
-def _write_tag_constants(path: Path, ns: str, spec: dict):
-    fields = spec.get("fields", [])
+def _write_tag_constants(path: Path, ns: str, dictionary: Dictionary):
     with open_generated_file(path, encoding="utf-8") as fh:
         write_autogen_header(fh, "Pre-encoded FIX tag constants")
         fh.write("#pragma once\n\n")
         fh.write("#include <cstdint>\n\n")
         fh.write(f"namespace {ns}::tag_const {{\n\n")
-        for f in fields:
-            name = normalize_name(f.get("name", ""))
-            number = f.get("number")
-            if not name or number is None:
-                continue
-            le = _tag_le_u32(int(number))
-            fh.write(f"inline constexpr uint32_t {name:<36} = 0x{le:08x}u; // {number}=\n")
+        for f in dictionary.fields:
+            le = _tag_le_u32(f.number)
+            fh.write(f"inline constexpr uint32_t {f.name:<36} = 0x{le:08x}u; // {f.number}=\n")
         fh.write(f"\n}} // namespace {ns}::tag_const\n")
 
 
-def _write_all_messages(path: Path, include_root: str, spec: dict):
+def _write_all_messages(path: Path, include_root: str, dictionary: Dictionary):
     with open_generated_file(path, encoding="utf-8") as fh:
         write_generated_line_header(fh)
         fh.write("#pragma once\n\n")
-        for msg in spec.get("messages", []):
-            mname = normalize_name(msg.get("name", ""))
-            if not mname:
-                continue
-            fh.write(f"#include <{include_root}/messages/{mname}.h>\n")
+        for msg in dictionary.messages:
+            fh.write(f"#include <{include_root}/messages/{msg.name}.h>\n")
 
 
-def generate(codec_dir: Path, utils_dir: Path, spec: dict):
+def generate(codec_dir: Path, utils_dir: Path, dictionary: Dictionary):
     """
     Keep signature compatibility with previous pipeline.
     codec_dir is currently unused; required outputs are under utils_dir.
     """
     _ = codec_dir
-    ns = namespace_from_spec(spec)
-    version = spec.get("fix_version") or spec.get("version")
-    if not version:
-        raise ValueError("spec is missing FIX version (expected 'fix_version' or 'version')")
-    include_root = normalize_version_string(version)
+    ns = dictionary.namespace
+    include_root = dictionary.version
 
     utils_dir.mkdir(parents=True, exist_ok=True)
     _write_parser_header(utils_dir / "parser.h", ns)
     _write_serializer_header(utils_dir / "serializer.h", ns, include_root)
-    _write_tag_constants(utils_dir / "tag_constants.h", ns, spec)
-    _write_all_messages(utils_dir / "all_messages.h", include_root, spec)
+    _write_tag_constants(utils_dir / "tag_constants.h", ns, dictionary)
+    _write_all_messages(utils_dir / "all_messages.h", include_root, dictionary)

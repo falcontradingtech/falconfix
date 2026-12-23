@@ -10,7 +10,6 @@ Generates core/types.h using ONLY global definitions vindas de:
   - common_strings: PRIMITIVE_INT, PRIMITIVE_FLOAT,
                     TEMPORAL_TYPES, STRING_LIKE_TYPES
   - common_code: write_autogen_header
-  - common_paths:   namespace_from_spec
 """
 
 from pathlib import Path
@@ -19,21 +18,21 @@ from code.common import (
     open_generated_file,
     write_autogen_header,
     align,
-    namespace_from_spec,
     PRIMITIVE_INT,
     PRIMITIVE_FLOAT,
     TEMPORAL_TYPES,
     STRING_LIKE_TYPES,
 )
+from code.dictionary import Dictionary
 
 # ------------------------------------------------------------
 # Principal Generator 
 # ------------------------------------------------------------
 
-def generate(core_dir: Path, spec: dict):
+def generate(core_dir: Path, dictionary: Dictionary):
 
     out_path = core_dir / "types.h"
-    ns = namespace_from_spec(spec)
+    ns = dictionary.namespace
 
     INT_TYPES      = sorted(PRIMITIVE_INT)
     FLOAT_TYPES    = sorted(PRIMITIVE_FLOAT)

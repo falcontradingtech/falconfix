@@ -10,7 +10,6 @@ Message/header/trailer generator.
 
 Design goals:
 - XML-driven generation (no fallback copy path)
-- Stable item iterator shared with other generators
 """
 
 from pathlib import Path
@@ -19,124 +18,11 @@ from typing import Dict
 from code.common import (
     open_generated_file,
     write_autogen_header,
-    namespace_from_spec,
-    normalize_version_string,
-    normalize_name,
     resolve_cpp_type,
     is_string_like,
     max_value_encode_bytes,
 )
-
-
-def _iter_message_items(obj: dict, all_components_map: dict):
-    """
-    Iterate fields/groups/components preserving XML declaration order.
-    """
-    groups_by = {normalize_name(g["name"]): g for g in obj.get("groups", [])}
-    fields_by = {normalize_name(f["name"]): f for f in obj.get("fields", [])}
-
-    raw_comps = obj.get("components", [])
-    comps_by = {}
-    for comp in raw_comps:
-        if isinstance(comp, dict):
-            cname = normalize_name(comp["name"])
-            comps_by[cname] = comp
-        else:
-            cname = normalize_name(comp)
-            resolved = all_components_map.get(cname)
-            if resolved is not None:
-                comps_by[cname] = resolved
-
-    raw = obj.get("raw_children") or []
-
-    if raw:
-        for entry in raw:
-            tag = (entry.get("tag") or "").lower()
-            name = normalize_name(entry.get("name") or "")
-            if not name:
-                continue
-
-            if tag == "field":
-                payload = fields_by.get(name)
-                if payload:
-                    yield "field", name, payload
-
-            elif tag == "group":
-                payload = groups_by.get(name)
-                if payload:
-                    yield "group", name, payload
-
-            elif tag == "component":
-                payload = comps_by.get(name)
-                if payload is None:
-                    payload = all_components_map.get(name)
-                if payload is not None:
-                    yield "component", name, payload
-        return
-
-    for field in obj.get("fields", []):
-        yield "field", normalize_name(field["name"]), field
-
-    for group in obj.get("groups", []):
-        yield "group", normalize_name(group["name"]), group
-
-    for comp in obj.get("components", []):
-        if isinstance(comp, dict):
-            yield "component", normalize_name(comp["name"]), comp
-        else:
-            cname = normalize_name(comp)
-            payload = all_components_map.get(cname) or {
-                "name": cname,
-                "fields": [],
-                "groups": [],
-                "components": [],
-                "raw_children": [],
-            }
-            yield "component", cname, payload
-
-
-def _collect_component_deps(obj: dict, all_components_map: dict) -> set[str]:
-    deps: set[str] = set()
-
-    for tag, name, payload in _iter_message_items(obj, all_components_map):
-        if tag == "component":
-            deps.add(name)
-            if isinstance(payload, dict):
-                deps.update(_collect_component_deps(payload, all_components_map))
-        elif tag == "group" and isinstance(payload, dict):
-            deps.update(_collect_component_deps(payload, all_components_map))
-
-    return deps
-
-
-def _build_context(spec: dict):
-    ns = namespace_from_spec(spec)
-    version = spec.get("fix_version") or spec.get("version")
-    if not version:
-        raise ValueError("spec is missing FIX version (expected 'fix_version' or 'version')")
-    include_root = normalize_version_string(version)
-
-    fields_catalog = spec.get("fields", [])
-    field_type_map = {
-        normalize_name(f["name"]): (f.get("type") or "STRING").upper()
-        for f in fields_catalog
-    }
-    name_to_num = {
-        normalize_name(f["name"]): f.get("number")
-        for f in fields_catalog
-        if f.get("name")
-    }
-    all_components_map = {
-        normalize_name(c["name"] if isinstance(c, dict) else c): c
-        for c in spec.get("components", [])
-    }
-    return ns, include_root, field_type_map, name_to_num, all_components_map
-
-
-def _required_mask_expr(required_names: list[str]) -> str:
-    if not required_names:
-        return "0ULL"
-    return " |\n        ".join([f"P_{name}" for name in required_names])
+from code.dictionary import Dictionary, Scope
 
 
 def _presence_nwords(bit_count: int) -> int:
@@ -184,13 +70,12 @@ def _write_has_any_set(fh, indent: str, nwords: int, component_items: list[str],
 def _write_group_struct_decl(
     fh,
     group_name: str,
-    group_payload: dict,
+    group_payload: Scope,
     field_type_map: Dict[str, str],
-    all_components_map: dict,
     name_to_num: dict,
     indent: str = "    ",
 ):
-    items = list(_iter_message_items(group_payload, all_components_map))
+    items = group_payload.items
     field_items = []
     component_items = []
     subgroup_items = []
@@ -208,7 +93,7 @@ def _write_group_struct_decl(
             fix_type = field_type_map.get(name, "STRING")
             cpp_type = resolve_cpp_type(name, fix_type)
             field_items.append((name, fix_type, cpp_type))
-            if payload.get("required", "N") == "Y":
+            if payload.required:
                 required_names.append(name)
             bit_index += 1
             ordered_items.append((tag, name))
@@ -252,7 +137,6 @@ def _write_group_struct_decl(
             sub_name,
             sub_payload,
             field_type_map,
-            all_components_map,
             name_to_num,
             indent=indent + "    ",
         )
@@ -347,11 +231,10 @@ def _write_group_struct_decl(
 def _write_message_header(
     out_path: Path,
     mname: str,
-    msg: dict,
+    msg: Scope,
     ns: str,
     include_root: str,
     field_type_map: Dict[str, str],
-    all_components_map: dict,
     name_to_num: dict,
     is_header_or_trailer: bool,
 ):
@@ -365,7 +248,7 @@ def _write_message_header(
             fh.write("#include <string_view>\n")
             fh.write("#include <utils/fast_buffer.h>\n")
             fh.write("#include <utils/error_codes.h>\n")
-        if any(tag == "group" for tag, _n, _p in _iter_message_items(msg, all_components_map)):
+        if msg.has_groups():
             fh.write("#include <utility>\n")
             fh.write("#include <vector>\n")
         fh.write(f"#include <{include_root}/core/types.h>\n")
@@ -377,7 +260,7 @@ def _write_message_header(
             fh.write(f"#include <{include_root}/messages/Header.h>\n")
             fh.write(f"#include <{include_root}/messages/Trailer.h>\n")
 
-        component_deps = _collect_component_deps(msg, all_components_map)
+        component_deps = {item.name for item in msg.walk() if item.kind == "component"}
         if component_deps:
             fh.write("\n")
             for dep in sorted(component_deps):
@@ -394,14 +277,14 @@ def _write_message_header(
         bit_index = 0
         bit_positions = {}
 
-        for tag, name, payload in _iter_message_items(msg, all_components_map):
+        for tag, name, payload in msg.items:
             if tag == "field":
                 bit_positions[name] = bit_index
                 fh.write(f"    static constexpr std::size_t P_{name:<28} = {bit_index};\n")
                 fix_type = field_type_map.get(name, "STRING")
                 cpp_type = resolve_cpp_type(name, fix_type)
                 field_items.append((name, fix_type, cpp_type))
-                if payload.get("required", "N") == "Y":
+                if payload.required:
                     required_names.append(name)
                 bit_index += 1
                 ordered_items.append((tag, name))
@@ -420,7 +303,6 @@ def _write_message_header(
                     name,
                     payload,
                     field_type_map,
-                    all_components_map,
                     name_to_num,
                     indent="    ",
                 )
@@ -474,9 +356,9 @@ def _write_message_header(
         fh.write("public:\n")
 
         if not is_header_or_trailer:
-            msgtype = msg.get("msgtype", "")
-            is_admin = (msg.get("msgcat", "app") == "admin")
-            if msg.get("name") == "BusinessMessageReject":
+            msgtype = msg.msgtype
+            is_admin = (msg.msgcat == "admin")
+            if msg.name == "BusinessMessageReject":
                 is_admin = True
             fh.write(f"    using Protocol = {ns}::Protocol;\n")
             fh.write("    static constexpr falconfix::ProtocolVersion PROTOCOL = Protocol::VERSION;\n")
@@ -581,16 +463,19 @@ def _write_message_header(
         fh.write(f"}} // namespace {ns}::messages\n")
 
 
-def generate(messages_dir: Path, spec: dict):
+def generate(messages_dir: Path, dictionary: Dictionary):
     """
     Generate message headers.
     """
     messages_dir.mkdir(parents=True, exist_ok=True)
 
-    ns, include_root, field_type_map, name_to_num, all_components_map = _build_context(spec)
+    ns = dictionary.namespace
+    include_root = dictionary.version
+    field_type_map = dictionary.field_types()
+    name_to_num = dictionary.field_numbers()
 
-    header = spec.get("header")
-    trailer = spec.get("trailer")
+    header = dictionary.header
+    trailer = dictionary.trailer
 
     if header:
         _write_message_header(
@@ -600,7 +485,6 @@ def generate(messages_dir: Path, spec: dict):
             ns,
             include_root,
             field_type_map,
-            all_components_map,
             name_to_num,
             is_header_or_trailer=True,
         )
@@ -614,16 +498,13 @@ def generate(messages_dir: Path, spec: dict):
             ns,
             include_root,
             field_type_map,
-            all_components_map,
             name_to_num,
             is_header_or_trailer=True,
         )
         print("[ok] Generated Trailer.h")
 
-    for msg in spec.get("messages", []):
-        mname = normalize_name(msg.get("name") or "")
-        if not mname:
-            continue
+    for msg in dictionary.messages:
+        mname = msg.name
 
         _write_message_header(
             messages_dir / f"{mname}.h",
@@ -632,7 +513,6 @@ def generate(messages_dir: Path, spec: dict):
             ns,
             include_root,
             field_type_map,
-            all_components_map,
             name_to_num,
             is_header_or_trailer=False,
         )

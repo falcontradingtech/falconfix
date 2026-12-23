@@ -6,70 +6,36 @@
 
 
 """
-FalconFIX — Offline C++ code generator for FIX protocol XML specs.
-New simplified version using refactored modules:
-    code/common/fix_types.py
-    code/common/paths.py
-    code/common/formatters.py
-    code/common/writers.py
-    code/common/strings.py
+FalconFIX: offline C++ code generator for FIX protocol XML dictionaries.
 """
 
 import argparse
 import sys
-import shutil
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
-
-def _assert_unique_normalized_names(items, label, normalize_fn):
-    seen = {}
-    for raw in items:
-        norm = normalize_fn(raw)
-        if norm in seen:
-            prev = seen[norm]
-            raise ValueError(
-                f"Name collision in {label}: '{raw}' and '{prev}' normalize to '{norm}'"
-            )
-        seen[norm] = raw
-
-
-def _validate_scope(scope: dict, scope_label: str, normalize_fn):
-    fields = [x.get("name", "") for x in scope.get("fields", []) if x.get("name")]
-    components = [x for x in scope.get("components", []) if isinstance(x, str) and x]
-    groups = [x.get("name", "") for x in scope.get("groups", []) if x.get("name")]
-
-    _assert_unique_normalized_names(fields, f"{scope_label} fields", normalize_fn)
-    _assert_unique_normalized_names(components, f"{scope_label} components", normalize_fn)
-    _assert_unique_normalized_names(groups, f"{scope_label} groups", normalize_fn)
-
-    for g in scope.get("groups", []):
-        gname = g.get("name", "<unnamed-group>")
-        _validate_scope(g, f"{scope_label} group '{gname}'", normalize_fn)
-
-
-def _validate_spec_collisions(spec: dict, normalize_fn):
-    field_names = [x.get("name", "") for x in spec.get("fields", []) if x.get("name")]
-    message_names = [x.get("name", "") for x in spec.get("messages", []) if x.get("name")]
-    component_names = [x.get("name", "") for x in spec.get("components", []) if x.get("name")]
-
-    _assert_unique_normalized_names(field_names, "spec fields", normalize_fn)
-    _assert_unique_normalized_names(message_names, "spec messages", normalize_fn)
-    _assert_unique_normalized_names(component_names, "spec components", normalize_fn)
-
-    header = spec.get("header")
-    if header:
-        _validate_scope(header, "header", normalize_fn)
-
-    trailer = spec.get("trailer")
-    if trailer:
-        _validate_scope(trailer, "trailer", normalize_fn)
-
-    for msg in spec.get("messages", []):
-        _validate_scope(msg, f"message '{msg.get('name', '<unnamed-message>')}'", normalize_fn)
-
-    for comp in spec.get("components", []):
-        _validate_scope(comp, f"component '{comp.get('name', '<unnamed-component>')}'", normalize_fn)
+from code import generator_codec
+from code import generator_components
+from code import generator_components_cpp
+from code import generator_engine
+from code import generator_enums
+from code import generator_fields
+from code import generator_messages
+from code import generator_messages_cpp
+from code import generator_string_sizes
+from code import generator_types
+from code.common import (
+    emit_common_macros,
+    emit_datetime_header,
+    ensure_base_include_structure,
+    get_components_path,
+    get_core_path,
+    get_engine_path,
+    get_messages_path,
+    get_utils_path,
+    load_string_size_map,
+    normalize_generated_indentation,
+)
+from code.dictionary import load
 
 
 # ============================================================
@@ -156,15 +122,6 @@ def parse_args():
 # ============================================================
 
 def run_code(args):
-    root_dir = Path(".")
-    template_dir = root_dir / Path("templates")
-    config_dir = root_dir / Path("config")
-    template_string_size = config_dir / "string_sizes.yaml"
-
-    xml_candidates = sorted(template_dir.glob("*.xml"))
-    xml_candidate = Path(args.xml_file) if args.xml_file else (xml_candidates[0] if xml_candidates else None)
-
-
     if not args.xml_file:
         sys.exit("[error] missing --xml-file")
 
@@ -172,142 +129,42 @@ def run_code(args):
     if not xml_path.exists():
         sys.exit(f"[error] XML not found: {xml_path}")
 
-    filtered_xml_path = None
+    dictionary = load(xml_path, version=args.fix_version)
     if args.message_filter:
-        message_filters = [part.strip() for part in args.message_filter.split(",") if part.strip()]
-        if not message_filters:
+        names = [part.strip() for part in args.message_filter.split(",") if part.strip()]
+        if not names:
             sys.exit("[error] --message-filter was provided but no message names were parsed")
-        from code.xml_filter import filter_fix_xml
-        filtered_xml_path = filter_fix_xml(xml_path, message_filters)
-        xml_path = filtered_xml_path
-        print(f"[run] message filter active: {', '.join(message_filters)}")
+        dictionary = generator_engine.select_messages(dictionary, names)
+        print(f"[run] message filter active: {', '.join(names)}")
 
-    try:
-        # ------------------------------------------------------------
-        # Central (refactored) imports
-        # ------------------------------------------------------------
-        from code.common import (
-        # strings functions
-            parse_fix_version_from_xml,
-            namespace_from_version,
-            normalize_version_string,
-            normalize_name,
-            load_string_size_map,
-        # paths functions
-            ensure_base_include_structure,
-            get_base_path,
-            get_core_path,
-            get_engine_path,
-            get_utils_path,
-            get_components_path,
-            get_messages_path,
-        # writers functions
-            emit_common_macros,
-            emit_datetime_header,
-            normalize_generated_indentation,
-        )
+    string_sizes = Path("config") / "string_sizes.yaml"
+    generator_string_sizes.generate_if_missing(dictionary, string_sizes)
+    if args.generate_string_size_template:
+        return
+    load_string_size_map(string_sizes)
 
-    # ------------------------------------------------------------
-    # Templates mode
-    # ------------------------------------------------------------
-    #print(f"[ok] {config_dir}, {template_dir}, {template_file_default}")
+    base = Path(args.output_dir)
+    ensure_base_include_structure(base, dictionary.version)
+    core_dir = get_core_path()
+    utils_dir = get_utils_path()
+    cpp_dir = base / "cpp" / dictionary.version
 
-        if args.generate_string_size_template:
-            from code import generator_string_sizes
-            template_file = template_dir
-            if xml_candidate is None:
-                sys.exit("[error] no XML template found under ./templates")
-            generator_string_sizes.generate_or_validate_string_sizes(args.xml_file or xml_candidate,template_string_size)
-            return
+    emit_common_macros(utils_dir, dictionary.namespace)
+    emit_datetime_header(utils_dir, dictionary.namespace, dictionary.version)
 
-    # ------------------------------------------------------------
-    # Parse FIX version (via common_strings)
-    # ------------------------------------------------------------
-        fix_version = parse_fix_version_from_xml(xml_path, override=args.fix_version)
-        ns = namespace_from_version(fix_version)
-        include_root = normalize_version_string(fix_version)
+    generator_types.generate(core_dir, dictionary)
+    generator_enums.generate(core_dir, dictionary)
+    generator_fields.generate(core_dir, dictionary)
+    generator_codec.generate(core_dir, utils_dir, dictionary)
+    generator_components.generate(get_components_path(), dictionary)
+    generator_components_cpp.generate(cpp_dir / "components", dictionary)
+    generator_messages.generate(get_messages_path(), dictionary)
+    generator_messages_cpp.generate(cpp_dir / "messages", dictionary)
+    generator_engine.generate(get_engine_path(), dictionary)
 
-    # ------------------------------------------------------------
-    # Criar estrutura de pastas padronizada
-    # ------------------------------------------------------------
-        base = Path(args.output_dir)
-        ensure_base_include_structure(base,fix_version)
-        base_include = get_base_path()
+    normalize_generated_indentation(base)
 
-    # Nova estrutura: cpp/FIX4.4/messages/ e cpp/FIX4.4/components/ para .cpp files
-        cpp_msg_dir = base / "cpp" / fix_version / "messages"
-        cpp_msg_dir.mkdir(parents=True, exist_ok=True)
-        cpp_comp_dir = base / "cpp" / fix_version / "components"
-        cpp_comp_dir.mkdir(parents=True, exist_ok=True)
-
-        core_dir      = get_core_path()
-        utils_dir     = get_utils_path()
-        components_dir= get_components_path()
-        messages_dir  = get_messages_path()
-        engine_dir    = get_engine_path()
-
-
-    # ------------------------------------------------------------
-    # Parse XML spec
-    # ------------------------------------------------------------
-        from code.xml_parser import parse as parse_xml
-        spec = parse_xml(xml_path)
-        _validate_spec_collisions(spec, normalize_name)
-
-    # ------------------------------------------------------------
-    # Main generators
-    # ------------------------------------------------------------
-        from code import generator_string_sizes
-        from code import generator_types
-        from code import generator_enums
-        from code import generator_fields
-        from code import generator_codec
-        from code import generator_components
-        from code import generator_components_cpp
-        from code import generator_messages
-        from code import generator_messages_cpp
-        from code import generator_engine
-
-    # generate string_sizes.yaml if missing
-        generator_string_sizes.generate_or_validate_string_sizes(xml_path, template_string_size)
-
-    # load global string sizes
-        load_string_size_map(template_string_size)
-
-    # ------------------------------------------------------------
-    # START GENERATION
-    # ------------------------------------------------------------
-        emit_common_macros(utils_dir, ns)
-        emit_datetime_header(utils_dir, ns, include_root)
-
-        generator_types.generate(core_dir, spec)
-        generator_enums.generate(core_dir, spec)
-        generator_fields.generate(core_dir, spec)
-        generator_codec.generate(core_dir, utils_dir, spec)
-        generator_components.generate(components_dir, spec)
-        generator_components_cpp.generate(cpp_comp_dir, spec)
-        generator_messages.generate(messages_dir, spec)
-        generator_messages_cpp.generate(cpp_msg_dir, spec)
-        generator_engine.generate(engine_dir, spec)
-
-    # In the .cpp-only pipeline, we no longer generate .inl files.
-        for p in base.rglob("*.inl"):
-            p.unlink(missing_ok=True)
-
-    # Cleans legacy inline directories if they exist from previous runs.
-        for stale_dir in ("parse", "reset", "serialize"):
-            shutil.rmtree(base_include / stale_dir, ignore_errors=True)
-
-    # Error codes are now API-owned under src/include/utils/error_codes.h
-    # Keep generated core folder clean from stale legacy header.
-        (core_dir / "error_codes.h").unlink(missing_ok=True)
-
-        normalize_generated_indentation(base)
-
-        print(f"[ok] FalconFIX generated at: {base}")
-    finally:
-        if filtered_xml_path is not None:
-            filtered_xml_path.unlink(missing_ok=True)
+    print(f"[ok] FalconFIX generated at: {base}")
 
 
 # ============================================================

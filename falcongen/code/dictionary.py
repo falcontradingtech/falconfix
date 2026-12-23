@@ -1,0 +1,209 @@
+# -*- coding: utf-8 -*-
+
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
+
+"""
+dictionary.py - The FIX dictionary: the XML is read here, once, into the model every generator uses.
+
+The header, the trailer, a message, a component and a repeating group are all a Scope: a name and its items, in the
+order of the XML. An item is a field, a group or a component, and a component item leads to the scope of that
+component. Names are already C++ identifiers and types are upper case.
+"""
+
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Iterator, NamedTuple, Optional, Union
+
+from code.common import namespace_from_version, normalize_name, normalize_version_string
+
+
+@dataclass
+class FieldValue:
+    """One of the values the dictionary lists for a field."""
+    enum: str
+    description: str
+
+
+@dataclass
+class Field:
+    """A field of the <fields> section."""
+    number: int
+    name: str
+    type: str
+    values: list[FieldValue]
+
+
+@dataclass
+class FieldUse:
+    """A field inside a scope."""
+    required: bool
+
+
+class Item(NamedTuple):
+    """An entry of a scope. The target is a FieldUse, or the Scope of the group or component."""
+    kind: str  # "field", "group" or "component"
+    name: str
+    target: Union[FieldUse, "Scope"]
+
+
+@dataclass
+class Scope:
+    name: str
+    items: list[Item] = field(default_factory=list)
+
+    def has_groups(self) -> bool:
+        return any(item.kind == "group" for item in self.items)
+
+    def field_names(self) -> set[str]:
+        """The fields directly in this scope."""
+        return {item.name for item in self.items if item.kind == "field"}
+
+    def first_tag(self) -> Optional[Item]:
+        """The field or group that starts this scope on the wire, looking into the components."""
+        for item in self.items:
+            if item.kind != "component":
+                return item
+            nested = item.target.first_tag()
+            if nested:
+                return nested
+        return None
+
+    def tag_names(self) -> set[str]:
+        """The fields and group counters of this scope and its components, without what is inside the groups."""
+        names = set()
+        for item in self.items:
+            if item.kind == "component":
+                names |= item.target.tag_names()
+            else:
+                names.add(item.name)
+        return names
+
+    def walk(self) -> Iterator[Item]:
+        """Every item, into the groups and the components."""
+        for item in self.items:
+            yield item
+            if item.kind != "field":
+                yield from item.target.walk()
+
+
+@dataclass
+class Message(Scope):
+    msgtype: str = ""
+    msgcat: str = "app"
+
+
+@dataclass
+class Dictionary:
+    version: str  # "FIX4.4", the name of the folders and of the includes
+    fields: list[Field]
+    header: Optional[Scope]
+    trailer: Optional[Scope]
+    messages: list[Message]
+    components: list[Scope]
+
+    @property
+    def namespace(self) -> str:
+        return namespace_from_version(self.version)
+
+    def field_types(self) -> dict[str, str]:
+        return {entry.name: entry.type for entry in self.fields}
+
+    def field_numbers(self) -> dict[str, int]:
+        return {entry.name: entry.number for entry in self.fields}
+
+    def only(self, names: list[str]) -> "Dictionary":
+        """The dictionary cut down to some messages, in this order, and what they depend on."""
+        messages = {message.name: message for message in self.messages}
+        missing = [name for name in names if name not in messages]
+        if missing:
+            raise ValueError(f"messages not found in the dictionary: {', '.join(missing)}")
+
+        selected = [messages[name] for name in names]
+        used = [item for scope in (self.header, self.trailer, *selected) if scope for item in scope.walk()]
+        component_names = {item.name for item in used if item.kind == "component"}
+        tag_names = {item.name for item in used if item.kind != "component"}
+        return replace(
+            self,
+            fields=[entry for entry in self.fields if entry.name in tag_names],
+            messages=selected,
+            components=[scope for scope in self.components if scope.name in component_names],
+        )
+
+
+def load(xml_path: Path, version: Optional[str] = None) -> Dictionary:
+    """Reads the XML. The version comes from its root element, unless given."""
+    root = ET.parse(xml_path).getroot()
+    if not version:
+        major, minor = root.get("major"), root.get("minor")
+        if not major or not minor:
+            raise ValueError(f"{xml_path} has no FIX major and minor versions")
+        version = f"{major}.{minor}"
+
+    fields = {}
+    for elem in root.iterfind("./fields/field"):
+        number = int(elem.attrib["number"])
+        values = [FieldValue(v.get("enum", ""), v.get("description", "")) for v in elem.iterfind("value")]
+        fields[number] = Field(number, _name(elem), elem.get("type", "STRING").upper(), values)
+    _check_unique([entry.name for entry in fields.values()], "fields")
+    field_names = {entry.name for entry in fields.values()}
+
+    # The components exist before their items are read, because one may refer to another that comes later.
+    component_elems = root.findall("./components/component")
+    components = {_name(elem): Scope(_name(elem)) for elem in component_elems}
+    _check_unique([_name(elem) for elem in component_elems], "components")
+
+    def read(scope: Scope, elem: ET.Element) -> Scope:
+        seen = set()
+        for child in elem:
+            name = _name(child)
+            if (child.tag, name) in seen:
+                continue
+            seen.add((child.tag, name))
+            known = components if child.tag == "component" else field_names
+            if name not in known:
+                raise ValueError(f"{scope.name} has the {child.tag} {name}, which the dictionary does not define")
+            if child.tag == "field":
+                target = FieldUse(required=child.get("required") == "Y")
+            elif child.tag == "group":
+                target = read(Scope(name), child)
+            else:
+                target = components[name]
+            scope.items.append(Item(child.tag, name, target))
+        return scope
+
+    def read_part(name: str) -> Optional[Scope]:
+        elem = root.find(name.lower())
+        return None if elem is None else read(Scope(name), elem)
+
+    for elem in component_elems:
+        read(components[_name(elem)], elem)
+
+    messages = [
+        read(Message(_name(elem), msgtype=elem.get("msgtype", ""), msgcat=elem.get("msgcat", "app")), elem)
+        for elem in root.iterfind("./messages/message")
+    ]
+    _check_unique([message.name for message in messages], "messages")
+
+    return Dictionary(
+        version=normalize_version_string(version),
+        fields=list(fields.values()),
+        header=read_part("Header"),
+        trailer=read_part("Trailer"),
+        messages=messages,
+        components=list(components.values()),
+    )
+
+
+def _name(elem: ET.Element) -> str:
+    name = normalize_name(elem.get("name", ""))
+    if not name:
+        raise ValueError(f"the dictionary has a <{elem.tag}> without a name")
+    return name
+
+
+def _check_unique(names: list[str], label: str) -> None:
+    repeated = sorted({name for name in names if names.count(name) > 1})
+    if repeated:
+        raise ValueError(f"the dictionary repeats {label}: {', '.join(repeated)}")

@@ -10,16 +10,14 @@ Generates optimized FIX enums for HFT (no std::string),
 with support for CHAR, MULTIPLEVALUESTRING, BOOLEAN and STRING-like.
 
 New integration:
-- Uses common_strings.normalize_name
-- Uses common_paths.namespace_from_spec
 - Uses common_code.write_autogen_header
 - Writes directly to core/enums.h (without creating 'core/' again)
 """
 
 from pathlib import Path
-from datetime import datetime  # still useful if you want extra logging
 
-from code.common import normalize_name, namespace_from_spec, open_generated_file, write_autogen_header
+from code.common import open_generated_file, write_autogen_header
+from code.dictionary import Dictionary
 
 
 # ------------------------------------------------------------
@@ -74,11 +72,11 @@ def assert_unique_member_names(enum_name: str, values):
     first_seen = {}
 
     for idx, v in enumerate(values):
-        name = safe_enum_name(v.get("description"), idx)
+        name = safe_enum_name(v.description, idx)
         if name in first_seen:
             prev_idx, prev_desc, prev_enum = first_seen[name]
-            cur_desc = v.get("description", "")
-            cur_enum = v.get("enum", "")
+            cur_desc = v.description
+            cur_enum = v.enum
             raise ValueError(
                 "Enum member collision in "
                 f"{enum_name}: normalized member '{name}' is duplicated. "
@@ -86,7 +84,7 @@ def assert_unique_member_names(enum_name: str, values):
                 f"Second value idx={idx}, enum='{cur_enum}', description='{cur_desc}'."
             )
 
-        first_seen[name] = (idx, v.get("description", ""), v.get("enum", ""))
+        first_seen[name] = (idx, v.description, v.enum)
         result.append(name)
 
     return result
@@ -110,7 +108,7 @@ def _cxx_char_literal(ch: str) -> str:
 def _emit_msg_type_parser(fh, values, member_names):
     by_len = {}
     for idx, v in enumerate(values):
-        val = v.get("enum", "")
+        val = v.enum
         if not val:
             continue
         by_len.setdefault(len(val), []).append((val, member_names[idx]))
@@ -179,7 +177,7 @@ def _emit_string_enum(fh, enum_name: str, values):
 
     for idx, v in enumerate(values):
         desc = member_names[idx]
-        val = v.get("enum", "")
+        val = v.enum
         fh.write(f"        case {enum_name}::{desc:<32}: return \"{val}\";\n")
 
     if enum_name == "MsgType":
@@ -199,7 +197,7 @@ def _emit_string_enum(fh, enum_name: str, values):
 
     for idx, v in enumerate(values):
         desc = member_names[idx]
-        val = v.get("enum", "")
+        val = v.enum
         fh.write(f"    if (std::strcmp(s, \"{val}\") == 0) {{ out = {enum_name}::{desc}; return true; }}\n")
 
     fh.write("    return false;\n")
@@ -235,7 +233,7 @@ def _emit_bitmask_enum(fh, enum_name: str, values):
 
     for idx, v in enumerate(values):
         desc = member_names[idx]
-        val = v.get("enum", "")
+        val = v.enum
         if not val:
             continue
         fh.write(f"            case '{val[0]}': out |= bit({enum_name}Bit::{desc}); break;\n")
@@ -255,7 +253,7 @@ def _emit_bitmask_enum(fh, enum_name: str, values):
 
     for idx, v in enumerate(values):
         desc = member_names[idx]
-        val = v.get("enum", "")
+        val = v.enum
         if not val:
             continue
         fh.write(f"    if (has(m, {enum_name}Bit::{desc})) append(\"{val}\");\n")
@@ -278,7 +276,7 @@ def _emit_char_enum(fh, enum_name: str, values):
     for idx, v in enumerate(values):
         desc = member_names[idx]
 
-        enumv = v.get("enum", "")
+        enumv = v.enum
         if not enumv:
             enumv = "_"  # total safety
 
@@ -289,13 +287,13 @@ def _emit_char_enum(fh, enum_name: str, values):
 # ------------------------------------------------------------
 # ENTRYPOINT
 # ------------------------------------------------------------
-def generate(core_dir: Path, spec: dict):
+def generate(core_dir: Path, dictionary: Dictionary):
     """
     Generates include/.../core/enums.h
     - core_dir is already .../include/FIX44/core (falcon-gen handles this)
     """
-    fields = spec.get("fields") or []
-    ns = namespace_from_spec(spec)
+    fields = dictionary.fields
+    ns = dictionary.namespace
 
     out_path = core_dir / "enums.h"
 
@@ -332,16 +330,12 @@ def generate(core_dir: Path, spec: dict):
         used_enum_type_names = set()
 
         for fdef in fields:
-            values = fdef.get("values") or []
+            values = fdef.values
             if not values:
                 continue
 
-            raw_name = fdef.get("name") or ""
-            if not raw_name:
-                continue
-
-            fname = normalize_name(raw_name)
-            ftype = (fdef.get("type") or "STRING").upper()
+            fname = fdef.name
+            ftype = fdef.type
 
             # ensures unique identifier for enum type
             base = fname
@@ -356,7 +350,7 @@ def generate(core_dir: Path, spec: dict):
             # CHAR
             if ftype == "CHAR":
                 # rare case: CHAR with multi-char values → treat as string
-                if any(len((v.get("enum") or "")) != 1 for v in values):
+                if any(len(v.enum) != 1 for v in values):
                     _emit_string_enum(fh, fname, values)
                 else:
                     _emit_char_enum(fh, fname, values)

@@ -17,7 +17,7 @@ as parameters instead of using globals.
 from pathlib import Path
 from typing import Optional
 
-from .strings import normalize_version_string, namespace_from_version
+from .strings import normalize_version_string
 
 # ===== GLOBAL STATE (LEGACY - COMPATIBILITY LAYER) =====
 # This global is defined por ensure_base_include_structure()
@@ -145,30 +145,3 @@ def get_proto_path() -> Path:
 def get_utils_path() -> Path:
     """Returns path to utils module."""
     return get_base_path() / "utils"
-
-
-def namespace_from_spec(spec_version) -> str:
-    """
-    Converte de FIX version para namespace C++.
-
-    Accepts:
-        - String: "FIX4.4" -> "fix44"
-        - Dict: spec["version"] used
-        - FixSpec object: spec.version used
-
-    Example:
-        "FIX4.4" -> "fix44"
-        "FIX5.0" -> "fix50"
-        {"version": "4.4"} -> "fix44"
-        FixSpec(version="4.4") -> "fix44"
-    """
-    # If is a dict, extract key 'version'
-    if isinstance(spec_version, dict):
-        version = spec_version.get('version')
-    # If is an object with version attribute, extract version
-    elif hasattr(spec_version, 'version'):
-        version = spec_version.version
-    else:
-        version = spec_version
-
-    return namespace_from_version(version)

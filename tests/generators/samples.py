@@ -7,11 +7,10 @@
 samples.py
 ---------------------------------------------------------
 Generates message_samples.h with FIX RAW payloads in
-constexpr std::string_view form, reading the XML dictionary directly and preserving:
+constexpr std::string_view form, from the dictionary, preserving:
 
 - Actual XML declaration order
 - Recursive groups / subgroups
-- Inline components
 - Defaults and overrides from samples.yaml
 - only_required
 - group_repetitions
@@ -25,7 +24,6 @@ No types are inferred:
 from pathlib import Path
 import re
 import yaml
-import xml.etree.ElementTree as ET
 
 from code.common import (
     open_generated_file,
@@ -37,9 +35,7 @@ from code.common import (
     TEMPORAL_TYPES,
     STRING_LIKE_TYPES,
 )
-from code.xml_parser import parse as parse_xml
-from code.generator_messages import _iter_message_items
-from code.generator_components import _iter_component_items
+from code.dictionary import Dictionary, Scope
 
 # ---------------------------------------------------------
 # LOAD SAMPLES CONFIG
@@ -149,264 +145,6 @@ override_fields:
 
 
 # ---------------------------------------------------------
-# XML HELPERS / MAPS
-# ---------------------------------------------------------
-
-import xml.etree.ElementTree as ET
-def extract_fix_version_from_xml(root) -> str:
-    """
-    Reads <fix major="" minor="" servicepack=""> from XML file
-    and returns normalized version example: FIX4.4 or FIX5.0SP2
-    """
-
-    fix = root.find(".//fix")
-    if fix is None:
-        major = root.attrib.get("major")
-        minor = root.attrib.get("minor")
-        sp = root.attrib.get("servicepack")
-        if not major or not minor:
-            raise ValueError("missing FIX metadata in XML root attributes 'major'/'minor'")
-        version = f"FIX{major}.{minor}"
-        if sp and sp not in ("0", "0SP0", ""):
-            version += f"SP{sp}"
-        return version
-
-    major = fix.get("major")
-    minor = fix.get("minor")
-    sp    = fix.get("servicepack")
-
-    # Standard assembly
-    version = f"FIX{major}.{minor}"
-
-    # SP exists -> FIX.5.0SP2
-    if sp and sp not in ("0", "0SP0", ""):
-        version += f"SP{sp}"
-
-    return version
-
-
-def _normalize_name(name: str) -> str:
-    """Simple normalization of field names compatible with the rest of the project."""
-    return name.replace(" ", "").replace("-", "").lower()
-
-
-def _namespace_from_fix_version(fix_version: str) -> str:
-    """
-    Converts FIX versions to canonical namespace:
-      "FIX.4.4"      → fix44
-      "FIX.4.4SP0"   → fix44
-      "FIX.5.0SP2"   → fix50sp2
-    """
-    s = fix_version.strip().lower()
-
-    # remove prefix "fix"
-    if s.startswith("fix"):
-        s = s[3:]
-
-    # Remove punctuation and keep only alphanumeric characters.
-    clean = "".join(ch for ch in s if ch.isalnum())
-
-    # Some FIX XML variants append "sp0"; normalize it away.
-    clean = re.sub(r"sp0$", "", clean)
-
-    if not clean:
-        return "fix"
-
-    return "fix" + clean
-
-
-def _build_components_map_from_xml(root: ET.Element) -> dict[str, ET.Element]:
-    """
-    Mapa de componentes: nome -> elemento <component>.
-    """
-    comps: dict[str, ET.Element] = {}
-    comps_parent = root.find("./components")
-    if comps_parent is None:
-        return comps
-
-    for c in comps_parent.findall("./component"):
-        name = c.attrib.get("name")
-        if not name:
-            continue
-        comps[name] = c
-    return comps
-
-
-def _build_field_paths(root: ET.Element, field_num_map: dict[str, int]):
-    """
-    Retorna:
-      field_path_by_tag[num] = Component::Group::Field
-    respeitando exatamente os owners reais da spec FIX.
-    """
-
-    field_path_by_tag: dict[int, str] = {}
-    field_name_by_tag: dict[int, str] = {}
-
-    # 1) Mapa simples de nomes
-    fields_parent = root.find("./fields")
-    if fields_parent is not None:
-        for f in fields_parent:
-            num = int(f.attrib["number"])
-            field_name_by_tag[num] = f.attrib["name"]
-
-    # 2) Indexar components
-    components_parent = root.find("./components")
-    components = {}  # name -> element
-    if components_parent is not None:
-        for comp in components_parent.findall("component"):
-            components[comp.attrib["name"]] = comp
-
-    # 3) Caminho correto baseado em components reais
-    def walk_component(comp: ET.Element, prefix: str):
-        for child in comp:
-            tag = child.tag
-            name = child.attrib.get("name")
-
-            if tag == "field":
-                fname = name.lower()
-                num = field_num_map.get(fname)
-                if num:
-                    field_path_by_tag[num] = f"{prefix}{name}"
-
-            elif tag == "group":
-                walk_group(child, f"{prefix}{name}::")
-
-            elif tag == "component":
-                cname = child.attrib["name"]
-                if cname in components:
-                    walk_component(components[cname], f"{prefix}{cname}::")
-
-    def walk_group(group: ET.Element, prefix: str):
-        for child in group:
-            tag = child.tag
-            name = child.attrib.get("name")
-
-            if tag == "field":
-                fname = name.lower()
-                num = field_num_map.get(fname)
-                if num:
-                    field_path_by_tag[num] = f"{prefix}{name}"
-
-            elif tag == "group":
-                walk_group(child, f"{prefix}{name}::")
-
-            elif tag == "component":
-                cname = child.attrib["name"]
-                if cname in components:
-                    walk_component(components[cname], f"{prefix}{cname}::")
-
-    # 4) Para cada componente da spec, registrar tudo
-    for cname, comp in components.items():
-        walk_component(comp, f"{cname}::")
-
-    return field_name_by_tag, field_path_by_tag
-
-
-def _build_field_owner_map(root, components_map, field_num_map):
-    """
-    Build map: tag -> list of possible owners according to XML structure,
-    but does NOT assume this is the final owner inside a given message.
-    This is just the GLOBAL POSSIBLE OWNERS.
-    The final owner is resolved per message.
-    """
-    owner_map = {num: [] for num in field_num_map.values()}
-
-    def add_owner(tagnum, path):
-        if path not in owner_map[tagnum]:
-            owner_map[tagnum].append(path)
-
-    # Walk components
-    for cname, comp in components_map.items():
-        def walk(elem, path):
-            for child in elem:
-                name = child.attrib.get("name")
-                if not name:
-                    continue
-                fname = name.replace(" ", "").replace("-", "").lower()
-
-                if child.tag == "field":
-                    if fname in field_num_map:
-                        add_owner(field_num_map[fname], "::".join(path + [name]))
-
-                elif child.tag == "component":
-                    if name in components_map:
-                        walk(components_map[name], path + [name])
-
-                elif child.tag == "group":
-                    walk(child, path + [name])
-
-        walk(comp, [cname])
-
-    # Walk message-level fields (top-level)
-    msgs = root.find("./messages")
-    if msgs is not None:
-        for msg in msgs.findall("./message"):
-            mname = msg.attrib.get("name", "Unknown")
-            def walk_msg(elem, path):
-                for child in elem:
-                    name = child.attrib.get("name")
-                    if not name:
-                        continue
-                    fname = name.replace(" ", "").replace("-", "").lower()
-
-                    if child.tag == "field":
-                        if fname in field_num_map:
-                            add_owner(field_num_map[fname], "::".join(path + [name]))
-
-                    elif child.tag == "component":
-                        if name in components_map:
-                            walk_msg(components_map[name], path + [name])
-
-                    elif child.tag == "group":
-                        walk_msg(child, path + [name])
-
-            walk_msg(msg, [mname])
-
-    return owner_map
-
-
-def _build_message_specific_owner_map(
-        msg_elem: ET.Element,
-        components_map: dict[str, ET.Element],
-        field_num_map: dict[str, int]
-    ) -> dict[int, list[str]]:
-
-    owner_map: dict[int, list[str]] = {}
-
-    def collect(elem: ET.Element, path: list[str]):
-        # ---- Fields (tag simples) ----
-        for f in elem.findall("./field"):
-            fname = f.attrib.get("name")
-            if fname and fname in field_num_map:
-                tag = field_num_map[fname]
-                owner = "::".join(path + [fname])
-                owner_map.setdefault(tag, []).append(owner)
-
-        # ---- Groups (NumInGroup) ----
-        for g in elem.findall("./group"):
-            gname = g.attrib.get("name")
-            new_path = path + ([gname] if gname else [])
-
-            if gname and gname in field_num_map:
-                tag = field_num_map[gname]
-                owner = "::".join(new_path)
-                owner_map.setdefault(tag, []).append(owner)
-
-            collect(g, new_path)
-
-        # ---- Components ----
-        for c in elem.findall("./component"):
-            cname = c.attrib.get("name")
-            if cname and cname in components_map:
-                collect(components_map[cname], path + [cname])
-
-    msg_name = msg_elem.attrib.get("name", "Message")
-    collect(msg_elem, [msg_name])
-
-    return owner_map
-
-
-# ---------------------------------------------------------
 # DEFAULT VALUE
 # ---------------------------------------------------------
 
@@ -435,20 +173,19 @@ def _trim_float(v: str) -> str:
         return v
     return v.rstrip("0").rstrip(".")
 
-def _fake_value_for(field_name, fix_type, cfg, tagnum, maxlen=None):
+def _fake_value_for(field_name, fix_type, cfg, tagnum):
     # -----------------------------------------------
     # Special case: tags that need specific time formatting in FIX4.3
     # (MDEntryTime=273, TotalVolumeTradedTime=450)
     # -----------------------------------------------
     if tagnum in (273, 450):
-        return "00:00:00.000"[:maxlen] if maxlen else "00:00:00.000"
+        return "00:00:00.000"
 
     # -----------------------------------------------
     # 1) OVERRIDE DO USUARIO (vence tudo)
     # -----------------------------------------------
     if (ov := cfg["override_fields"].get(field_name)) is not None:
-        val = str(ov)
-        return val[:maxlen] if maxlen else val
+        return str(ov)
 
     # -----------------------------------------------
     # 2) DEFAULT DO YAML OU AUTO_DEFAULT
@@ -465,14 +202,13 @@ def _fake_value_for(field_name, fix_type, cfg, tagnum, maxlen=None):
     # 3) FLOAT -> normalize removing useless decimals
     # -----------------------------------------------
     if fix_type in PRIMITIVE_FLOAT:
-        s = _trim_float(s)
-        return s[:maxlen] if maxlen else s
+        return _trim_float(s)
 
     # -----------------------------------------------
     # 4) INT → sem decimal, sem sufixo nunca
     # -----------------------------------------------
     if fix_type in PRIMITIVE_INT:
-        return s[:maxlen] if maxlen else s
+        return s
 
     # -----------------------------------------------
     # 5) BOOLEAN / CHAR → sempre 1 char
@@ -484,7 +220,7 @@ def _fake_value_for(field_name, fix_type, cfg, tagnum, maxlen=None):
     # 6) TEMPORAL -- keeps exact
     # -----------------------------------------------
     if fix_type in TEMPORAL_TYPES:
-        return s[:maxlen] if maxlen else s
+        return s
 
     # -----------------------------------------------
     # 7) STRING-LIKE -- only case with suffix
@@ -492,27 +228,14 @@ def _fake_value_for(field_name, fix_type, cfg, tagnum, maxlen=None):
     if fix_type in STRING_LIKE_TYPES:
         # se default != "VAL" respeitamos, sem sufixo
         if s != "VAL":
-            return s[:maxlen] if maxlen else s
-        v = f"VAL_{tagnum}"
-        return v[:maxlen] if maxlen else v
+            return s
+        return f"VAL_{tagnum}"
 
     # -----------------------------------------------
     # 8) Tipos desconhecidos — fail-safe FIX-like
     # -----------------------------------------------
     return "0"
 
-
-# ---------------------------------------------------------
-# EMIT COMPONENT (XML)
-# ---------------------------------------------------------
-
-# ---------------------------------------------------------
-# EMIT GROUP (XML)
-# ---------------------------------------------------------
-
-# ---------------------------------------------------------
-# CONSTRUIR FIX RAW PARA UMA MENSAGEM (XML)
-# ---------------------------------------------------------
 
 # ---------------------------------------------------------
 # CALCULAR BODYLENGTH (9=) E CHECKSUM (10=)
@@ -547,339 +270,58 @@ def _fixup_lengths(fix_raw: str, delim: str):
 
 
 # ---------------------------------------------------------
-# CONVERTER FIX RAW → C++ LITERAL
+# SAMPLE OF A MESSAGE
 # ---------------------------------------------------------
 
-def _cpp_literal_from_fix_string(
-        fix_str: str,
-        numingroup_tags: set[int],
-        owner_map: dict[int, str],
-        cfg: dict) -> str:
+class _Sampler:
+    """Writes the tags of a scope, with the values of samples.yaml."""
 
-    print_comments = cfg.get("print_owner_comments", False)
+    def __init__(self, dictionary: Dictionary, cfg: dict):
+        self.cfg = cfg
+        self.header = dictionary.header
+        self.types = dictionary.field_types()
+        self.numbers = dictionary.field_numbers()
 
-    out = []
-    segments = fix_str.split("\x01")
+    def message(self, message) -> str:
+        delim = self.cfg["_delim"]
+        parts = [f"8={self.cfg['fix_version']}{delim}", f"9=000000{delim}", f"35={message.msgtype}{delim}"]
+        for kind, name, target in self.header.items if self.header else []:
+            if kind == "field" and target.required and self.numbers[name] not in (8, 9, 35):
+                value = self.cfg["header_defaults"].get(name)
+                parts.append(self._tag(name, self._value(name) if value is None else value))
+        parts += self._items(message.items)
+        return _fixup_lengths("".join(parts), delim)
 
-    for seg in segments:
-        if "=" not in seg:
-            continue
+    def _tag(self, name: str, value) -> str:
+        return f"{self.numbers[name]}={value}{self.cfg['_delim']}"
 
-        tag = int(seg.split("=", 1)[0])
-        owner = owner_map.get(tag)
+    def _value(self, name: str) -> str:
+        return _fake_value_for(name, self.types[name], self.cfg, self.numbers[name])
 
-        if isinstance(owner, list):
-            owner = owner[-1]      # fallback: takes only the last
-        comment = f"  // {owner}" if (print_comments and owner) else ""
-
-        out.append(f'        "{seg}\\x01"{comment}')
-
-    return "\n".join(out)
-
-
-def _build_field_maps_from_spec(spec: dict):
-    field_type_map: dict[str, str] = {}
-    field_num_map: dict[str, int] = {}
-    field_info_map: dict[str, dict] = {}
-
-    for f in spec.get("fields", []):
-        name = f.get("name")
-        number = f.get("number")
-        if not name or number is None:
-            continue
-        fname = _normalize_name(name)
-        field_type_map[fname] = f.get("type", "STRING")
-        field_num_map[fname] = int(number)
-        field_info_map[fname] = {
-            "length": f.get("length"),
-            "maxlength": f.get("maxlength"),
-        }
-
-    return field_type_map, field_num_map, field_info_map
-
-
-def _emit_field_sample(
-    field_name: str,
-    required: str,
-    cfg: dict,
-    field_type_map: dict[str, str],
-    field_num_map: dict[str, int],
-    field_info_map: dict[str, dict],
-    only_req: bool,
-    delim: str,
-) -> list[str]:
-    if only_req and required != "Y":
-        return []
-
-    fname = _normalize_name(field_name)
-    tag_num = field_num_map[fname]
-    fix_type = field_type_map.get(fname, "STRING")
-    finfo = field_info_map.get(fname, {})
-    maxlen = finfo.get("length") or finfo.get("maxlength")
-    value = _fake_value_for(field_name, fix_type, cfg, tag_num, maxlen)
-    return [f"{tag_num}={value}{delim}"]
-
-
-def _emit_component_spec(
-    comp_payload: dict,
-    cfg: dict,
-    field_type_map: dict[str, str],
-    field_num_map: dict[str, int],
-    field_info_map: dict[str, dict],
-    all_components_map: dict[str, dict],
-    only_req: bool,
-    delim: str,
-) -> list[str]:
-    out: list[str] = []
-    items = list(_iter_component_items(comp_payload, all_components_map))
-    has_groups = any(tag == "group" for tag, _name, _payload in items)
-
-    if has_groups:
-        for tag, _name, payload in items:
-            if tag == "group":
-                out.extend(
-                    _emit_group_spec(
-                        payload,
-                        cfg,
-                        field_type_map,
-                        field_num_map,
-                        field_info_map,
-                        all_components_map,
-                        only_req,
-                        delim,
-                    )
-                )
+    def _items(self, items: list) -> list[str]:
+        # The components are left out: the samples never had them, and the tests expect these samples.
+        out = []
+        for kind, name, target in items:
+            if kind == "field" and (target.required or not self.cfg["only_required"]):
+                out.append(self._tag(name, self._value(name)))
+            elif kind == "group":
+                out += self._group(name, target)
         return out
 
-    for tag, name, payload in items:
-        if tag == "field":
-            out.extend(
-                _emit_field_sample(
-                    payload["name"],
-                    payload.get("required", "N"),
-                    cfg,
-                    field_type_map,
-                    field_num_map,
-                    field_info_map,
-                    only_req,
-                    delim,
-                )
-            )
-        elif tag == "component":
-            out.extend(
-                _emit_component_spec(
-                    payload,
-                    cfg,
-                    field_type_map,
-                    field_num_map,
-                    field_info_map,
-                    all_components_map,
-                    only_req,
-                    delim,
-                )
-            )
-
-    return out
+    def _group(self, name: str, scope: Scope) -> list[str]:
+        # The nested groups come after the fields, as the classes write them.
+        entry = self._items(sorted(scope.items, key=lambda item: item.kind == "group"))
+        count = int(self.cfg["group_repetitions"])
+        return [self._tag(name, count)] + entry * count if entry and count else []
 
 
-def _emit_group_spec(
-    group_payload: dict,
-    cfg: dict,
-    field_type_map: dict[str, str],
-    field_num_map: dict[str, int],
-    field_info_map: dict[str, dict],
-    all_components_map: dict[str, dict],
-    only_req: bool,
-    delim: str,
-) -> list[str]:
-    reps = int(cfg["group_repetitions"])
-    group_name = group_payload["name"]
-    count_tag = field_num_map[_normalize_name(group_name)]
-    repetitions: list[list[str]] = []
-
-    items = list(_iter_message_items(group_payload, all_components_map))
-    field_items = [(name, payload) for tag, name, payload in items if tag == "field"]
-    component_items = [(name, payload) for tag, name, payload in items if tag == "component"]
-    subgroup_items = [(name, payload) for tag, name, payload in items if tag == "group"]
-
-    for _ in range(reps):
-        rep_out: list[str] = []
-        for _name, payload in field_items:
-            rep_out.extend(
-                _emit_field_sample(
-                    payload["name"],
-                    payload.get("required", "N"),
-                    cfg,
-                    field_type_map,
-                    field_num_map,
-                    field_info_map,
-                    only_req,
-                    delim,
-                )
-            )
-        for _name, payload in component_items:
-            rep_out.extend(
-                _emit_component_spec(
-                    payload,
-                    cfg,
-                    field_type_map,
-                    field_num_map,
-                    field_info_map,
-                    all_components_map,
-                    only_req,
-                    delim,
-                )
-            )
-        for _name, payload in subgroup_items:
-            rep_out.extend(
-                _emit_group_spec(
-                    payload,
-                    cfg,
-                    field_type_map,
-                    field_num_map,
-                    field_info_map,
-                    all_components_map,
-                    only_req,
-                    delim,
-                )
-            )
-
-        if rep_out:
-            repetitions.append(rep_out)
-
-    if not repetitions:
-        return []
-
-    out = [f"{count_tag}={len(repetitions)}{delim}"]
-    for rep_out in repetitions:
-        out.extend(rep_out)
-    return out
+def _cpp_literal(sample: str) -> str:
+    return "\n".join(f'        "{tag}\\x01"' for tag in sample.split("\x01") if "=" in tag)
 
 
-def _build_fix_string_for_message_spec(
-    msg_payload: dict,
-    spec: dict,
-    cfg: dict,
-    field_type_map: dict[str, str],
-    field_num_map: dict[str, int],
-    field_info_map: dict[str, dict],
-    all_components_map: dict[str, dict],
-):
-    delim = cfg["_delim"]
-    only_req = cfg["only_required"]
-    parts: list[str] = []
-
-    parts.append(f"8={cfg['fix_version']}{delim}")
-    parts.append(f"9=000000{delim}")
-    parts.append(f"35={msg_payload.get('msgtype', '')}{delim}")
-
-    header = spec.get("header")
-    if header is not None:
-        for tag, _name, payload in _iter_component_items(header, all_components_map):
-            if tag != "field" or payload.get("required", "N") != "Y":
-                continue
-            field_name = payload["name"]
-            fname = _normalize_name(field_name)
-            tag_num = field_num_map[fname]
-            if tag_num in (8, 9, 35):
-                continue
-
-            fix_type = field_type_map.get(fname, "STRING")
-            finfo = field_info_map.get(fname, {})
-            maxlen = finfo.get("length") or finfo.get("maxlength")
-
-            if field_name in cfg["header_defaults"]:
-                value = str(cfg["header_defaults"][field_name])
-                if maxlen:
-                    value = value[:maxlen]
-            else:
-                value = _fake_value_for(field_name, fix_type, cfg, tag_num, maxlen)
-
-            parts.append(f"{tag_num}={value}{delim}")
-
-    for tag, _name, payload in _iter_message_items(msg_payload, all_components_map):
-        if tag == "field":
-            parts.extend(
-                _emit_field_sample(
-                    payload["name"],
-                    payload.get("required", "N"),
-                    cfg,
-                    field_type_map,
-                    field_num_map,
-                    field_info_map,
-                    only_req,
-                    delim,
-                )
-            )
-        elif tag == "component":
-            parts.extend(
-                _emit_component_spec(
-                    payload,
-                    cfg,
-                    field_type_map,
-                    field_num_map,
-                    field_info_map,
-                    all_components_map,
-                    only_req,
-                    delim,
-                )
-            )
-        elif tag == "group":
-            parts.extend(
-                _emit_group_spec(
-                    payload,
-                    cfg,
-                    field_type_map,
-                    field_num_map,
-                    field_info_map,
-                    all_components_map,
-                    only_req,
-                    delim,
-                )
-            )
-
-    return _fixup_lengths("".join(parts), delim) or ""
-
-
-# ---------------------------------------------------------
-# generates(STRING FIX)
-# ---------------------------------------------------------
-
-def generateFIX(samples_dir, config_file, xml_file):
-    # Parse do XML / spec
-    xml_file = Path(xml_file)
-    tree = ET.parse(xml_file)
-    root = tree.getroot()
-    spec = parse_xml(xml_file)
-
-    fix_version = extract_fix_version_from_xml(root)
-
-    # Mapas de fields e componentes
-    field_type_map, field_num_map, field_info_map = _build_field_maps_from_spec(spec)
-    components_map = {
-        _normalize_name(comp["name"]): comp
-        for comp in spec.get("components", [])
-        if comp.get("name")
-    }
-    xml_components_map = _build_components_map_from_xml(root)
-
-    # Build maps for field comments
-    field_name_by_tag, field_path_by_tag = _build_field_paths(root, field_num_map)
-    owner_map_global = _build_field_owner_map(root, xml_components_map, field_num_map)
-
-
-    # Which tags are NUMINGROUP (for group indentation no C++)
-    numingroup_tags: set[int] = {
-        num
-        for fname, num in field_num_map.items()
-        if field_type_map.get(fname, "").upper() == "NUMINGROUP"
-    }
-
-    # Carregar config (samples.yaml)
-    cfg = _load_samples_config(config_file, fix_version)
-
-    # Namespace derived from version
-    ns = _namespace_from_fix_version(cfg["fix_version"])
+def generate(samples_dir: Path, config_file: Path, dictionary: Dictionary) -> None:
+    cfg = _load_samples_config(config_file, dictionary.version)
+    ns = dictionary.namespace
 
     samples_dir.mkdir(parents=True, exist_ok=True)
     out_path = samples_dir / "fix_messages.h"
@@ -937,44 +379,14 @@ inline constexpr SampleMap map_samples{{
 """
 
 
-    lines: list[str] = [header]
-
-    for msg_payload in spec.get("messages", []):
-            mname = msg_payload.get("name", "Unknown")
-            fix_str = _build_fix_string_for_message_spec(
-                msg_payload,
-                spec,
-                cfg,
-                field_type_map,
-                field_num_map,
-                field_info_map,
-                components_map,
-            )
-
-            msg_elem = root.find(f"./messages/message[@name='{mname}']")
-            owner_map = _build_message_specific_owner_map(msg_elem, _build_components_map_from_xml(root), field_num_map) if msg_elem is not None else {}
-
-            body = _cpp_literal_from_fix_string(fix_str, numingroup_tags, owner_map, cfg)
-
-
-            # cada entrada do map: {"MsgName", "8=FIX..."}
-            lines.append(f'    SamplePair{{"{mname}",\n')
-            lines.append(body)
-            lines.append("\n    },\n")
-
-
-    lines.append(footer)
+    sampler = _Sampler(dictionary, cfg)
+    entries = [
+        f'    SamplePair{{"{message.name}",\n{_cpp_literal(sampler.message(message))}\n    }},\n'
+        for message in dictionary.messages
+    ]
 
     with open_generated_file(out_path, encoding="utf-8") as fh:
         write_generated_line_header(fh)
-        fh.write("".join(lines))
+        fh.write(header + "".join(entries) + footer)
 
     print(f"[ok] fix_messages.h written → {out_path}")
-
-
-# ---------------------------------------------------------
-# ENTRY POINT
-# ---------------------------------------------------------
-
-def generate(samples_dir: Path, config_file: Path, xml_file: Path):
-    generateFIX(samples_dir, config_file, xml_file)

@@ -15,40 +15,13 @@ from typing import Dict
 from code.common import (
     open_generated_file,
     write_autogen_header,
-    namespace_from_spec,
-    normalize_version_string,
-    normalize_name,
     classify_fix_type,
     is_string_like,
     TEMPORAL_TIMESTAMP_TYPES,
     TEMPORAL_DATE_TYPES,
     TEMPORAL_TIME_TYPES,
 )
-from code.generator_messages import _iter_message_items
-
-
-def _build_context(spec: dict):
-    ns = namespace_from_spec(spec)
-    version = spec.get("fix_version") or spec.get("version")
-    if not version:
-        raise ValueError("spec is missing FIX version (expected 'fix_version' or 'version')")
-    include_root = normalize_version_string(version)
-
-    fields_catalog = spec.get("fields", [])
-    field_type_map = {
-        normalize_name(f["name"]): (f.get("type") or "STRING").upper()
-        for f in fields_catalog
-    }
-    name_to_num = {
-        normalize_name(f["name"]): f.get("number")
-        for f in fields_catalog
-        if f.get("name")
-    }
-    all_components_map = {
-        normalize_name(c["name"] if isinstance(c, dict) else c): c
-        for c in spec.get("components", [])
-    }
-    return ns, include_root, field_type_map, name_to_num, all_components_map
+from code.dictionary import Dictionary, Scope
 
 
 def _field_init(name: str, fix_type: str) -> str:
@@ -107,63 +80,28 @@ def _emit_encode_field_line(name: str, fix_type: str, ns: str, name_to_num: dict
     return f"{write_macro} {value_expr} *p++ = {ns}::serialize::SOH;"
 
 
-def _first_component_trigger(comp: dict, all_components_map: dict) -> str | None:
-    for tag, name, payload in _iter_message_items(comp, all_components_map):
-        if tag in ("field", "group"):
-            return name
-        if tag == "component":
-            nested = _first_component_trigger(payload, all_components_map)
-            if nested:
-                return nested
-    return None
-
-
-def _first_component_trigger_item(comp: dict, all_components_map: dict) -> tuple[str, str] | None:
-    for tag, name, payload in _iter_message_items(comp, all_components_map):
-        if tag in ("field", "group"):
-            return tag, name
-        if tag == "component":
-            nested = _first_component_trigger_item(payload, all_components_map)
-            if nested:
-                return nested
-    return None
-
-
-def _collect_scope_field_names(scope: dict, all_components_map: dict) -> set[str]:
-    names: set[str] = set()
-    for tag, name, payload in _iter_message_items(scope, all_components_map):
-        if tag in ("field", "group"):
-            names.add(name)
-        elif tag == "component" and isinstance(payload, dict):
-            names.update(_collect_scope_field_names(payload, all_components_map))
-    return names
-
-
 def _emit_group_cpp_impl(
     fh,
     owner_scope: str,
     group_name: str,
-    group_payload: dict,
+    group_payload: Scope,
     ns: str,
     field_type_map: Dict[str, str],
     name_to_num: dict,
-    all_components_map: dict,
 ):
     scope = f"{owner_scope}::{group_name}"
-    items = list(_iter_message_items(group_payload, all_components_map))
+    items = group_payload.items
     field_items = [(name, field_type_map.get(name, "STRING")) for tag, name, _ in items if tag == "field"]
     component_items = [(name, payload) for tag, name, payload in items if tag == "component"]
     subgroup_items = [(name, payload) for tag, name, payload in items if tag == "group"]
     nwords = max(1, (len(field_items) + 63) // 64)
     component_decode_routes = []
-    delimiter = _first_component_trigger(group_payload, all_components_map)
+    delimiter = group_payload.first_tag().name
     for name, payload in component_items:
-        trigger_item = _first_component_trigger_item(payload, all_components_map)
+        trigger_item = payload.first_tag()
         if trigger_item is None:
             continue
-        trigger_tag, trigger_name = trigger_item
-        if trigger_tag not in ("field", "group"):
-            continue
+        trigger_tag, trigger_name, _target = trigger_item
         component_decode_routes.append((name, trigger_name))
 
     for sub_name, sub_payload in subgroup_items:
@@ -175,7 +113,6 @@ def _emit_group_cpp_impl(
             ns,
             field_type_map,
             name_to_num,
-            all_components_map,
         )
 
     fh.write(f"void {scope}::reset() noexcept {{\n")
@@ -323,11 +260,10 @@ def _emit_group_cpp_impl(
 def _write_generic_message_cpp(
     out_path: Path,
     mname: str,
-    msg: dict,
+    msg: Scope,
     ns: str,
     include_root: str,
     field_type_map: Dict[str, str],
-    all_components_map: dict,
     name_to_num: dict,
     is_header_or_trailer: bool,
 ):
@@ -343,7 +279,7 @@ def _write_generic_message_cpp(
         fh.write("#include <utils/string_utils.h>\n\n")
         fh.write(f"namespace {ns}::messages {{\n\n")
 
-        items = list(_iter_message_items(msg, all_components_map))
+        items = msg.items
         field_items = [(name, field_type_map.get(name, "STRING")) for tag, name, _p in items if tag == "field"]
         encode_field_items = field_items
         if is_header_or_trailer and mname == "Header":
@@ -376,7 +312,6 @@ def _write_generic_message_cpp(
                 ns,
                 field_type_map,
                 name_to_num,
-                all_components_map,
             )
 
         fh.write(f"void {mname}::reset() noexcept {{\n")
@@ -472,12 +407,10 @@ def _write_generic_message_cpp(
             fh.write("            }\n")
             fh.write("            continue;\n")
             for name in component_items:
-                trigger_item = _first_component_trigger_item(component_payload_map.get(name, {}), all_components_map)
+                trigger_item = component_payload_map[name].first_tag()
                 if trigger_item is None:
                     continue
-                trigger_tag, trigger_name = trigger_item
-                if trigger_tag not in ("field", "group"):
-                    continue
+                trigger_tag, trigger_name, _target = trigger_item
                 fh.write(f"        case field_id::{trigger_name}:\n")
                 fh.write("            p = tag_start;\n")
                 fh.write(f"            if (!m_{name}.decode(p, end)) {{\n")
@@ -524,7 +457,7 @@ def _write_generic_message_cpp(
         if is_header_or_trailer:
             fh.write("            return true;\n")
         else:
-            allowed_names = _collect_scope_field_names(msg, all_components_map)
+            allowed_names = msg.tag_names()
             unexpected_names = [
                 name for name in name_to_num
                 if name not in allowed_names and name not in {"BeginString", "BodyLength", "CheckSum", "Signature", "SignatureLength"}
@@ -562,7 +495,7 @@ def _write_generic_message_cpp(
             fh.write("    return p;\n")
             fh.write("}\n\n")
         else:
-            msgtype = msg.get("msgtype", "")
+            msgtype = msg.msgtype
             fh.write(f"FFStatus {mname}::toString(falconfix::FastBuffer &out, bool includeMilliseconds) const noexcept {{\n")
             fh.write(f"    static constexpr std::string_view HDR = \"8={include_root}\\x01\"\"9=000000\\x01\"\"35={msgtype}\\x01\";\n")
             fh.write("    static constexpr std::size_t HDR_BL_POS = 11;\n")
@@ -635,13 +568,16 @@ def _write_generic_message_cpp(
         fh.write(f"}} // namespace {ns}::messages\n")
 
 
-def generate(cpp_messages_dir: Path, spec: dict):
+def generate(cpp_messages_dir: Path, dictionary: Dictionary):
     cpp_messages_dir.mkdir(parents=True, exist_ok=True)
 
-    ns, include_root, field_type_map, name_to_num, all_components_map = _build_context(spec)
+    ns = dictionary.namespace
+    include_root = dictionary.version
+    field_type_map = dictionary.field_types()
+    name_to_num = dictionary.field_numbers()
 
-    header = spec.get("header")
-    trailer = spec.get("trailer")
+    header = dictionary.header
+    trailer = dictionary.trailer
 
     if header:
         _write_generic_message_cpp(
@@ -651,7 +587,6 @@ def generate(cpp_messages_dir: Path, spec: dict):
             ns,
             include_root,
             field_type_map,
-            all_components_map,
             name_to_num,
             is_header_or_trailer=True,
         )
@@ -664,16 +599,13 @@ def generate(cpp_messages_dir: Path, spec: dict):
             ns,
             include_root,
             field_type_map,
-            all_components_map,
             name_to_num,
             is_header_or_trailer=True,
         )
 
     count = 0
-    for msg in spec.get("messages", []):
-        mname = normalize_name(msg.get("name") or "")
-        if not mname:
-            continue
+    for msg in dictionary.messages:
+        mname = msg.name
 
         _write_generic_message_cpp(
             cpp_messages_dir / f"{mname}.cpp",
@@ -682,7 +614,6 @@ def generate(cpp_messages_dir: Path, spec: dict):
             ns,
             include_root,
             field_type_map,
-            all_components_map,
             name_to_num,
             is_header_or_trailer=False,
         )
