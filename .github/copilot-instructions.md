@@ -11,7 +11,7 @@ C++20 FIX engine. CMake ≥3.16, MSVC (Windows) / GCC-Clang (Linux), GTest. Pyth
 | `tests/<module>/` | GTest suites; `tests/support/` = helpers; `tests/main.cpp` = runner. `tests/engine/**` is generated | yes* |
 | `apps/{client_fix,server_fix}/` | Example client/server executables | yes |
 | `benchmark/<module>/` | Google Benchmark perf tests + `benchmark/support/` harness | yes |
-| `falcongen/` | Python generator (`falcon-gen.py`, `gen_serializer_tests.py`, `code/`, `config/*.yaml`) | yes |
+| `falcongen/` | Python generator (`falcon-gen.py`, `code/`, `config/*.yaml`); its tests come from `tests/generators/` | yes |
 | `cmake/` | Macros `add_lib_custom`, `add_test_custom`, `add_app_custom`, `add_benchmark_custom`, `AddGeneratedProtocols` | rarely |
 | `CMakeLists.txt`, `CMakePresets.json` | Root build config | rarely |
 | `build/` | Preset build output (vcpkg deps live here) | never (generated) |
@@ -19,7 +19,7 @@ C++20 FIX engine. CMake ≥3.16, MSVC (Windows) / GCC-Clang (Linux), GTest. Pyth
 Dependency direction: `app → runtime → session → connection → socket`; session uses `engine`; never the reverse. Before touching more than one module, load skill `architecture-map`; for generated protocol code, skill `engine-layout`.
 
 ## Hard rules
-- Never edit `src/engine/**` — change `falcongen/` and regenerate. `tests/engine/**` is generated too: prototype in `_tests.cpp`, then port to the generator (`falcongen/gen_serializer_tests.py`) and regenerate; see `.github/instructions/engine.instructions.md`.
+- Never edit `src/engine/**` — change `falcongen/` and regenerate. `tests/engine/**` is generated too: prototype in `_tests.cpp`, then port to the generator (`tests/generators/`) and regenerate; see `.github/instructions/engine.instructions.md`.
 - Never edit root `CMakeLists.txt` or `cmake/*.cmake` without explicit approval; new libs/tests use the existing macros.
 - No `new`/`delete`, no owning raw pointers, no global mutable state.
 - Session state changes go through transition methods only.

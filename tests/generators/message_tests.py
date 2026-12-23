@@ -3,22 +3,13 @@
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 
 """
-Generate per-message parser coverage tests into
-tests/engine/<FIX_VERSION>/messages/<Message>_tests.cpp.
+Per-message parser coverage tests: <tests>/<FIX_VERSION>/messages/<Message>_tests.cpp.
 
-Only the requested messages are (re)written so the build stays incremental.
-
-Usage:
-	python gen_message_tests.py FIX4.4:Heartbeat FIX4.3:Logon ...
-	python gen_message_tests.py --all
+Only the files that change are written, so the build stays incremental.
 """
 
 import re
-import sys
 from pathlib import Path
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
-VERSIONS = ["FIX4.2", "FIX4.3", "FIX4.4"]
 
 _UNEXPECTED_RE = re.compile(r"case field_id::(\w+): return FF_FIX_PARSE_ERR\(UNEXPECTED_FIELD")
 
@@ -355,46 +346,22 @@ def _render(version: str, message: str, unexpected: list[str], required_empty: b
 	return "\n".join(lines)
 
 
-def generate(version: str, message: str) -> Path:
-	src = REPO_ROOT / "src" / "engine" / "cpp" / version / "messages" / f"{message}.cpp"
-	cpp = src.read_text(encoding="utf-8")
-	unexpected = _UNEXPECTED_RE.findall(cpp)
-	out_dir = REPO_ROOT / "tests" / "engine" / version / "messages"
+def generate(engine_dir: Path, version_dir: Path, version: str) -> None:
+	out_dir = version_dir / "messages"
 	out_dir.mkdir(parents=True, exist_ok=True)
-	out = out_dir / f"{message}_tests.cpp"
-	hdr = REPO_ROOT / "src" / "engine" / "include" / version / "messages" / f"{message}.h"
-	matches = _REQUIRED_RE.findall(hdr.read_text(encoding="utf-8"))
-	required_empty = bool(matches) and matches[-1].strip() in ("0ULL", "0", "0ull")
-	content = _render(version, message, unexpected, required_empty, _group_delims(cpp, message), _components(cpp), _group_structs(cpp, message),
-					  _required_tags(hdr.read_text(encoding="utf-8")))
-	if not out.exists() or out.read_text(encoding="utf-8") != content:
-		out.write_text(content, encoding="utf-8")
-		print(f"[ok] {out}")
-	else:
-		print(f"[unchanged] {out}")
-	return out
-
-
-def generate_version(version: str) -> None:
-	for f in sorted((REPO_ROOT / "src" / "engine" / "cpp" / version / "messages").glob("*.cpp")):
-		if f.stem not in ("Header", "Trailer"):
-			generate(version, f.stem)
-
-
-def main(argv: list[str]) -> None:
-	targets = []
-	if argv == ["--all"]:
-		for v in VERSIONS:
-			for f in sorted((REPO_ROOT / "src" / "engine" / "cpp" / v / "messages").glob("*.cpp")):
-				if f.stem not in ("Header", "Trailer"):
-					targets.append((v, f.stem))
-	else:
-		for a in argv:
-			v, m = a.split(":", 1)
-			targets.append((v, m))
-	for v, m in targets:
-		generate(v, m)
-
-
-if __name__ == "__main__":
-	main(sys.argv[1:])
+	written = 0
+	for source in sorted((engine_dir / "cpp" / version / "messages").glob("*.cpp")):
+		message = source.stem
+		if message in ("Header", "Trailer"):
+			continue
+		cpp = source.read_text(encoding="utf-8")
+		header = (engine_dir / "include" / version / "messages" / f"{message}.h").read_text(encoding="utf-8")
+		matches = _REQUIRED_RE.findall(header)
+		required_empty = bool(matches) and matches[-1].strip() in ("0ULL", "0", "0ull")
+		content = _render(version, message, _UNEXPECTED_RE.findall(cpp), required_empty, _group_delims(cpp, message),
+						  _components(cpp), _group_structs(cpp, message), _required_tags(header))
+		out = out_dir / f"{message}_tests.cpp"
+		if not out.exists() or out.read_text(encoding="utf-8") != content:
+			out.write_text(content, encoding="utf-8")
+			written += 1
+	print(f"[ok] message tests {version}: {written} written in {out_dir}")

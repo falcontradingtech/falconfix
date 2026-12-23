@@ -1,8 +1,7 @@
-﻿#!/usr/bin/env python3
-﻿# SPDX-License-Identifier: MIT
-# Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 
 """
 create_project.py
@@ -12,7 +11,7 @@ Creates a new FalconFIX project from a FIX XML specification.
 This script:
 1. Creates a new project directory
 2. Copies the existing falconfix project structure (excluding generated code)
-3. Runs falcon-gen.py to generate engine and test sources
+3. Runs falcon-gen.py to generate the engine sources and tests/generators to generate their tests
 """
 
 import argparse
@@ -50,7 +49,6 @@ class ProjectCreator:
         fix_version: Optional[str] = None,
         message_filter: Optional[str] = None,
         string_size_template: bool = False,
-        samples_template: bool = False,
     ):
         """Initialize the project creator.
 
@@ -61,7 +59,6 @@ class ProjectCreator:
             fix_version: Optional FIX version override
             message_filter: Optional comma-separated list of messages to generate
             string_size_template: Whether to enable string size templates
-            samples_template: Whether to enable sample templates
         """
         self.project_name = project_name
         self.output_dir = Path(output_dir).resolve()
@@ -69,7 +66,6 @@ class ProjectCreator:
         self.fix_version = fix_version
         self.message_filter = message_filter
         self.string_size_template = string_size_template
-        self.samples_template = samples_template
 
         # Paths
         self.script_dir = Path(__file__).parent.resolve()
@@ -163,7 +159,7 @@ class ProjectCreator:
                 shutil.copy2(item, target)
 
     def run_falcon_gen(self) -> None:
-        """Run falcon-gen.py to generate engine and test sources."""
+        """Run falcon-gen.py to generate the engine sources."""
         self._log("Running falcon-gen.py...")
 
         # Build the command
@@ -179,9 +175,6 @@ class ProjectCreator:
 
         if self.string_size_template:
             cmd.append("--string-size-template")
-
-        if self.samples_template:
-            cmd.append("--samples-template")
 
         try:
             # Set UTF-8 encoding for Python output
@@ -212,6 +205,28 @@ class ProjectCreator:
         except Exception as e:
             self._error(f"Failed to run falcon-gen.py: {e}")
 
+    def run_test_generator(self) -> None:
+        """Run tests/generators/generate_tests.py over the relocated sources."""
+        self._log("Running generate_tests.py...")
+
+        cmd = [sys.executable, str(self.script_dir / "tests" / "generators" / "generate_tests.py")]
+        cmd.extend(["--xml-file", str(self.xml_file)])
+        cmd.extend(["--engine-dir", str(self.project_dir / "src" / "engine")])
+        cmd.extend(["--tests-dir", str(self.project_dir / "tests" / "engine")])
+
+        if self.fix_version:
+            cmd.extend(["--fix-version", self.fix_version])
+
+        if self.message_filter:
+            cmd.extend(["--message-filter", self.message_filter])
+
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+
+        result = subprocess.run(cmd, check=False, env=env)
+        if result.returncode != 0:
+            self._error(f"generate_tests.py failed with exit code {result.returncode}")
+
     def _is_fix_version_dir(self, dir_name: str) -> bool:
         """Check if a directory name matches a FIX version pattern (e.g., FIX4.4, FIX5.0).
 
@@ -230,14 +245,12 @@ class ProjectCreator:
         This method moves:
         - project_dir/include/FIX* -> project_dir/src/engine/include/FIX*
         - project_dir/cpp/FIX* -> project_dir/src/engine/cpp/FIX*
-        - project_dir/tests/FIX* -> project_dir/tests/engine/FIX*
         """
         self._log("Relocating generated directories to project layout...")
 
         try:
             include_src = self.project_dir / "include"
             cpp_src = self.project_dir / "cpp"
-            tests_src = self.project_dir / "tests"
 
             # Verify that at least the include or cpp directory exists
             if not include_src.exists() and not cpp_src.exists():
@@ -246,11 +259,9 @@ class ProjectCreator:
             # Create destination directories
             src_engine_include_dst = self.project_dir / "src" / "engine" / "include"
             src_engine_cpp_dst = self.project_dir / "src" / "engine" / "cpp"
-            tests_engine_dst = self.project_dir / "tests" / "engine"
 
             src_engine_include_dst.mkdir(parents=True, exist_ok=True)
             src_engine_cpp_dst.mkdir(parents=True, exist_ok=True)
-            tests_engine_dst.mkdir(parents=True, exist_ok=True)
 
             # Move include directories (e.g., include/FIX4.4 -> src/engine/include/FIX4.4)
             if include_src.exists():
@@ -285,16 +296,6 @@ class ProjectCreator:
                         cpp_src.rmdir()
                 except OSError:
                     pass
-
-            # Move test directories (e.g., tests/FIX4.4 -> tests/engine/FIX4.4)
-            if tests_src.exists():
-                for fix_dir in tests_src.iterdir():
-                    if fix_dir.is_dir() and self._is_fix_version_dir(fix_dir.name):
-                        destination = tests_engine_dst / fix_dir.name
-                        if destination.exists():
-                            shutil.rmtree(destination)
-                        shutil.move(str(fix_dir), str(destination))
-                        self._log(f"Moved tests/{fix_dir.name} -> tests/engine/{fix_dir.name}")
 
             self._log("Generated directories relocated successfully")
         except Exception as e:
@@ -498,6 +499,7 @@ COMMAND ${{CMAKE_COMMAND}} -E copy_if_different
         self.copy_base_project()
         self.run_falcon_gen()
         self.relocate_generated_directories()
+        self.run_test_generator()
         self.copy_root_files()
         self.create_fix_cmakes()
         self.validate_project_structure()
@@ -566,11 +568,6 @@ Examples:
         action="store_true",
         help="Enable string size templates",
     )
-    parser.add_argument(
-        "--samples-template",
-        action="store_true",
-        help="Enable sample templates",
-    )
 
     return parser.parse_args()
 
@@ -586,7 +583,6 @@ def main() -> int:
             fix_version=args.fix_version,
             message_filter=args.message_filter,
             string_size_template=args.string_size_template,
-            samples_template=args.samples_template,
         )
         creator.create()
         return 0

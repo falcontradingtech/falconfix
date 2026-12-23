@@ -112,22 +112,24 @@ rm -rf \
 	"${OUTPUT_DIR}/cpp/${FIX_VERSION}" \
 	"${OUTPUT_DIR}/tests/${FIX_VERSION}"
 
-GEN_ARGS=(--xml-file="$XML_FILE" --output-dir="$OUTPUT_DIR")
+GEN_ARGS=(--xml-file="$XML_FILE")
 if [[ -n "$MESSAGE_FILTER" ]]; then
 	GEN_ARGS+=(--message-filter="$MESSAGE_FILTER")
 fi
-python3 falcon-gen.py "${GEN_ARGS[@]}"
+python3 falcon-gen.py "${GEN_ARGS[@]}" --output-dir="$OUTPUT_DIR"
 write_protocol_cmake "${OUTPUT_DIR}/cpp/${FIX_VERSION}"
 
-# Tests for this FIX version only (messages, Header/Trailer, utils). They read the
-# generated sources under ../src/engine, so run them only when generating in place.
+# The tests of this version: next to the sources when they go to another folder,
+# in tests/engine when generating in place.
+TESTS_DIR="${OUTPUT_DIR}/tests"
 if [[ "$(cd "$OUTPUT_DIR" && pwd)" == "$(cd ../src/engine && pwd)" ]]; then
-	python3 gen_serializer_tests.py "${FIX_VERSION}"
+	TESTS_DIR="../tests/engine"
 fi
+python3 ../tests/generators/generate_tests.py "${GEN_ARGS[@]}" --engine-dir="$OUTPUT_DIR" --tests-dir="$TESTS_DIR"
 
 if [[ "$RUN_TESTS" -eq 1 ]]; then
 	echo "[tests] validating generated roundtrip artifacts for ${FIX_VERSION}"
-	ROUNDTRIP_FILE="${OUTPUT_DIR}/tests/${FIX_VERSION}/roundtrip.cpp"
+	ROUNDTRIP_FILE="${TESTS_DIR}/${FIX_VERSION}/roundtrip.cpp"
 	if [[ ! -f "$ROUNDTRIP_FILE" ]]; then
 		echo "[error] Missing generated tests file: $ROUNDTRIP_FILE" >&2
 		exit 2

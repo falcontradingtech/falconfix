@@ -4,7 +4,7 @@ This guide explains how to use the FalconGen tools to generate code, prepare con
 
 ## 1. Generating Output and Code
 
-FalconGen is designed to generate C++ code, test files, and protocol definitions from XML and YAML sources. The main entry point is the Python script:
+FalconGen generates the C++ code from the XML and YAML sources; `tests/generators/` generates its tests. The main entry point is the Python script:
 
 ```
 falcongen/falcon-gen.py
@@ -21,7 +21,7 @@ python3 falcon-gen.py
 This will process the protocol XML and YAML files and generate output in:
 - `falcongen/output/cpp/` (C++ source code)
 - `falcongen/output/include/` (C++ headers)
-- `falcongen/output/tests/` (test files)
+- `falcongen/output/tests/` (test files, when run through `run.sh`)
 
 ## 2. Preparing Configuration Files
 
@@ -33,7 +33,7 @@ falcongen/config/
 
 
 The most important files are:
-- `falcongen/config/samples.yaml` (can be generated via command or auto-generated if missing)
+- `tests/generators/samples.yaml` (auto-generated if missing)
 - `falcongen/config/string_sizes.yaml` (can be generated via command)
 
 ### Generating string_sizes.yaml
@@ -45,20 +45,14 @@ python3 falcon-gen.py --string-size-template --xml-file=templates/FIX44.xml
 
 This will create or update `falcongen/config/string_sizes.yaml`.
 
-### Generating samples.yaml
-To generate a template for samples.yaml based on your protocol XML, run:
-
-```
-python3 falcon-gen.py --samples-template --xml-file=templates/FIX44.xml
-```
-
-This will create or update `falcongen/config/samples.yaml`. You can also edit it manually to customize sample messages for tests and benchmarks. If missing, it will be auto-generated during code generation.
+### Editing samples.yaml
+`tests/generators/samples.yaml` sets the values of the sample messages used by the tests. If missing, it is created when the tests are generated.
 
 > Tip: If you change any YAML or XML in `falcongen/config/`, always re-run the code generation step before building.
 
 #### About the configuration files
 
-- **falcongen/config/samples.yaml** — This file defines the sample values and overrides that the generator will use to create example FIX messages for all message types defined in your protocol XML (e.g., templates/FIX44.xml). You can customize default values, required fields, and specific overrides for test and benchmark generation.
+- **tests/generators/samples.yaml** — This file defines the sample values and overrides that the generator will use to create example FIX messages for all message types defined in your protocol XML (e.g., templates/FIX44.xml). You can customize default values, required fields, and specific overrides for test and benchmark generation.
 
 - **falcongen/config/string_sizes.yaml** — This file lists the maximum sizes for all string-type fields in the protocol version defined by your XML template. It is used to ensure that generated code and tests respect the correct field length constraints for each string field in the FIX dictionary.
 

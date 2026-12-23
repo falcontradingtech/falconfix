@@ -3,18 +3,11 @@
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 
 """
-Generate tests/engine/<FIX_VERSION>/utils/enums_tests.cpp covering every
-to_cstr / parse_* / to_string_* helper in src/engine/include/<FIX_VERSION>/core/enums.h.
-
-Usage:
-	python gen_enum_tests.py FIX4.4 [FIX4.3 ...]
+Tests of every to_cstr, parse_* and to_string_* helper of core/enums.h: <tests>/<FIX_VERSION>/utils/enums_tests.cpp.
 """
 
 import re
-import sys
 from pathlib import Path
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
 
 _TO_CSTR_RE = re.compile(r"to_cstr\((\w+) v\) noexcept \{(.*?)\n\}", re.S)
 _CASE_RE = re.compile(r"case \w+::(\w+)\s*:")
@@ -110,18 +103,9 @@ def _render(version: str, header: str) -> str:
 	return "\n".join(lines)
 
 
-def generate(version: str) -> Path:
-	header = (REPO_ROOT / "src" / "engine" / "include" / version / "core" / "enums.h").read_text(encoding="utf-8")
-	out = REPO_ROOT / 'tests' / 'engine' / version / 'utils' / 'enums_tests.cpp'
-	content = _render(version, header)
-	if not out.exists() or out.read_text(encoding="utf-8") != content:
-		out.write_text(content, encoding="utf-8")
-		print(f"[ok] {out}")
-	else:
-		print(f"[unchanged] {out}")
-	return out
-
-
-if __name__ == "__main__":
-	for v in sys.argv[1:]:
-		generate(v)
+def generate(engine_dir: Path, version_dir: Path, version: str) -> None:
+	header = (engine_dir / "include" / version / "core" / "enums.h").read_text(encoding="utf-8")
+	out = version_dir / "utils" / "enums_tests.cpp"
+	out.parent.mkdir(parents=True, exist_ok=True)
+	out.write_text(_render(version, header), encoding="utf-8")
+	print(f"[ok] enum tests {version}")

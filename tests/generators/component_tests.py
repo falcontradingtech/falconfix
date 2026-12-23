@@ -4,7 +4,7 @@
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 
 """
-generator_components_tests.py
+component_tests.py
 -------------------------------------------------
 Generates comprehensive C++ unit tests for FIX components with 100% code coverage.
 Creates one test file per component in tests/engine/<FIX_VERSION>/components/<ComponentName>_tests.cpp
@@ -580,48 +580,6 @@ def _generate_datetime_tests_content(fix_version: str) -> str:
 		"",
 	]
 	return "\n".join(lines)
-
-
-def generate_serializer_tests(base_output: Path, fix_version: str = "FIX4.4") -> Path:
-	"""
-	Write tests/<fix_version>/utils/serializer_tests.cpp covering 100% of
-	serializer.h for the given FIX version's namespace.
-	"""
-	output_dir = base_output / "tests" / fix_version / "utils"
-	output_dir.mkdir(parents=True, exist_ok=True)
-
-	test_file = output_dir / "serializer_tests.cpp"
-	test_file.write_text(_generate_serializer_tests_content(fix_version), encoding="utf-8")
-	print(f"[ok] Generated tests/{fix_version}/utils/serializer_tests.cpp")
-	return test_file
-
-
-def generate_parser_tests(base_output: Path, fix_version: str = "FIX4.4") -> Path:
-	"""
-	Write tests/<fix_version>/utils/parser_tests.cpp covering 100% of
-	parser.h for the given FIX version's namespace.
-	"""
-	output_dir = base_output / "tests" / fix_version / "utils"
-	output_dir.mkdir(parents=True, exist_ok=True)
-
-	test_file = output_dir / "parser_tests.cpp"
-	test_file.write_text(_generate_parser_tests_content(fix_version), encoding="utf-8")
-	print(f"[ok] Generated tests/{fix_version}/utils/parser_tests.cpp")
-	return test_file
-
-
-def generate_datetime_tests(base_output: Path, fix_version: str = "FIX4.4") -> Path:
-	"""
-	Write tests/<fix_version>/utils/datetime_tests.cpp covering datetime.h for
-	the given FIX version's namespace.
-	"""
-	output_dir = base_output / "tests" / fix_version / "utils"
-	output_dir.mkdir(parents=True, exist_ok=True)
-
-	test_file = output_dir / "datetime_tests.cpp"
-	test_file.write_text(_generate_datetime_tests_content(fix_version), encoding="utf-8")
-	print(f"[ok] Generated tests/{fix_version}/utils/datetime_tests.cpp")
-	return test_file
 
 
 def _default_libs() -> list[str]:
@@ -1637,66 +1595,17 @@ def generate_all_component_tests(
 	return stats
 
 
-def generate(base_output: Path, fix_version: str) -> list[Path]:
-	"""
-	Pipeline-compatible entry point, mirroring generator_tests.generate().
+def generate(engine_dir: Path, version_dir: Path, fix_version: str) -> None:
+	"""Write the components/ and utils/ tests of a version and their CMakeLists.txt."""
+	stats = generate_all_component_tests(engine_dir / "include" / fix_version, version_dir / "components", fix_version)
+	for error in stats['errors']:
+		print(f"[warn] {error}")
 
-	Reads components from: base_output / "include" / fix_version / "components"
-	Writes tests to:       base_output / "tests" / fix_version / "components"
-	"""
-	include_dir = base_output / "include" / fix_version
-	output_dir = base_output / "tests" / fix_version / "components"
+	utils_dir = version_dir / "utils"
+	utils_dir.mkdir(parents=True, exist_ok=True)
+	(utils_dir / "serializer_tests.cpp").write_text(_generate_serializer_tests_content(fix_version), encoding="utf-8")
+	(utils_dir / "parser_tests.cpp").write_text(_generate_parser_tests_content(fix_version), encoding="utf-8")
+	(utils_dir / "datetime_tests.cpp").write_text(_generate_datetime_tests_content(fix_version), encoding="utf-8")
 
-	stats = generate_all_component_tests(include_dir, output_dir, fix_version)
-
-	if stats['errors']:
-		for error in stats['errors']:
-			print(f"[warn] {error}")
-
-	print(f"[ok] component tests written → {output_dir} ({stats['generated']} components)")
-
-	generated_files = [Path(f) for f in stats['files']]
-
-	# serializer.h tests: one static file per FIX version, under tests/<version>/utils/.
-	serializer_test_file = generate_serializer_tests(base_output, fix_version)
-	generated_files.append(serializer_test_file.relative_to(base_output))
-
-	# parser.h tests: one file per FIX version, under tests/<version>/utils/.
-	parser_test_file = generate_parser_tests(base_output, fix_version)
-	generated_files.append(parser_test_file.relative_to(base_output))
-
-	# datetime.h tests: one file per FIX version, under tests/<version>/utils/.
-	datetime_test_file = generate_datetime_tests(base_output, fix_version)
-	generated_files.append(datetime_test_file.relative_to(base_output))
-
-	# Ensure tests/<version>/CMakeLists.txt (and components/, utils/ subdirs)
-	# have their own add_test_custom(...) calls, wired via add_subdirectory(...).
-	ensure_engine_version_cmakelists(base_output / "tests" / fix_version, fix_version)
-
-	return generated_files
-
-
-if __name__ == "__main__":
-	import sys
-
-	# Example usage
-	if len(sys.argv) > 1:
-		include_path = Path(sys.argv[1])
-		output_path = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("./output/tests/FIX4.4/components")
-		version = sys.argv[3] if len(sys.argv) > 3 else "FIX4.4"
-	else:
-		include_path = Path("../output/include/FIX4.4")
-		output_path = Path("../output/tests/FIX4.4/components")
-		version = "FIX4.4"
-
-	stats = generate_all_component_tests(include_path, output_path, version)
-
-	print(f"\n[summary]")
-	print(f"  Total:     {stats['total']}")
-	print(f"  Generated: {stats['generated']}")
-	print(f"  Skipped:   {stats['skipped']}")
-
-	if stats['errors']:
-		print(f"\n[errors]")
-		for error in stats['errors']:
-			print(f"  - {error}")
+	ensure_engine_version_cmakelists(version_dir, fix_version)
+	print(f"[ok] component tests {fix_version}: {stats['generated']} generated")

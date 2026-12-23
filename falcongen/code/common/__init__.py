@@ -63,6 +63,9 @@ from .formatters import (
     utc_now_iso,
 )
 
+# ===== INDENTATION =====
+from .indentation import normalize_generated_indentation
+
 # ===== WRITERS =====
 from .writers import (
     open_generated_file,
@@ -127,6 +130,7 @@ __all__ = [
     "indent_lines",
     "align",
     "utc_now_iso",
+    "normalize_generated_indentation",
     # Writers
     "open_generated_file",
     "write_autogen_header",

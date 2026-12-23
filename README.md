@@ -139,8 +139,7 @@ python create_project.py ProductionApp ./projects \
   --xml-file spec/FIX44.xml \
   --fix-version FIX44 \
   --message-filter "Logon,Logout,NewOrderSingle,ExecutionReport" \
-  --string-size-template \
-  --samples-template
+  --string-size-template
 ```
 
 ### Parameters
@@ -153,7 +152,6 @@ python create_project.py ProductionApp ./projects \
 | `--fix-version` | No | FIX version (e.g., FIX44, FIX42) - auto-detected if omitted |
 | `--message-filter` | No | Comma-separated list of message types to generate (e.g., "NewOrderSingle,ExecutionReport") |
 | `--string-size-template` | No | Enable string size templates for optimization |
-| `--samples-template` | No | Generate sample message handlers |
 
 ### What Gets Generated
 
