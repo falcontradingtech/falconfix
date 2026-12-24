@@ -516,6 +516,22 @@ TEST_P(SessionFaultTests, TheScheduleEndsTheSessionWithTheHeartbeatDisabledToo) 
 	}
 }
 
+TEST_P(SessionFaultTests, AnAcceptorRefusesALogonOutsideTheSchedule) {
+	schedule.enabled = true;
+	schedule.useWeekdays = true;
+	schedule.weekdaysMask = 0; // open on no day of the week
+	schedule.startSeconds = 0;
+	schedule.endSeconds = 86400;
+	createSession();
+	EXPECT_FALSE(feed(inbound("A", 1, {{98, "0"}, {108, "30"}, {141, "Y"}}) + inbound("0", 2)).ok());
+	EXPECT_TRUE(connection.disconnected);
+	EXPECT_TRUE(connection.writes.empty()) << "nothing is answered";
+	EXPECT_EQ(app.logons, 0);
+	EXPECT_EQ(app.inbound, 0);
+	EXPECT_EQ(session->nextSenderSeqNumForTest(), 1);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 1);
+}
+
 TEST_P(SessionFaultTests, AnIntervalThatIsTooLongIsRefused) {
 	EXPECT_FALSE(feed(inbound("A", 1, {{98, "0"}, {108, "2147483648"}})).ok());
 	EXPECT_NE(connection.writes.back().find("58=invalid HeartBtInt"), std::string::npos);

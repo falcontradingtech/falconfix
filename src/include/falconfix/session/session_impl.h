@@ -319,10 +319,19 @@ FFStatus Session<Dialect>::refuseLowSeqNum(const TCPFrameView &frame) noexcept {
 }
 
 // Until the peer's Logon arrives, only it is read, or the answer to what was already sent: a Logout or a Reject.
+// An acceptor takes it only within its schedule.
 template<typename Dialect>
 FFStatus Session<Dialect>::checkBeforeLogon(const TCPFrameView &frame) noexcept {
-    if (m_state.receivedLogon || frame.msgType == Dialect::Logon::MSGTYPE) {
+    if (m_state.receivedLogon) {
         return FF_OK();
+    }
+    if (frame.msgType == Dialect::Logon::MSGTYPE) {
+        if (m_state.sentLogon || isWithinSchedule()) {
+            return FF_OK();
+        }
+        m_log->event(m_sidText, "logon refused: outside the session schedule");
+        giveUp();
+        return FF_FIX_SESSION_ERR(LOGON_FAILED, 0);
     }
     if ((m_state.sentLogon || m_state.sentLogout) &&
         (frame.msgType == Dialect::Logout::MSGTYPE || frame.msgType == Dialect::Reject::MSGTYPE)) {
