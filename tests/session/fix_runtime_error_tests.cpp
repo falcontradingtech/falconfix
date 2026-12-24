@@ -186,8 +186,8 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 
 	NoopApp app;
 
-	// A BeginString that is not the one of a version has no registered protocol, so ProtocolFactory::
-	// createSession returns nullptr and start() reports SESSION_CREATE_FAILED.
+	// The program has no dictionary of this version, so ProtocolFactory::createSession returns nullptr and start()
+	// reports SESSION_CREATE_FAILED.
 	std::ostringstream cfg;
 	cfg << "[DEFAULT]\n";
 	cfg << "ConnectionType=acceptor\n";
@@ -198,7 +198,7 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 	cfg << "LogType=file\n";
 	cfg << "FileLogPath=" << dir.string() << "\n\n";
 	cfg << "[SESSION]\n";
-	cfg << "BeginString=FIX4.4\n";
+	cfg << "BeginString=FIX.4.0\n";
 	cfg << "SenderCompID=SERVER\n";
 	cfg << "TargetCompID=CLIENT\n";
 
@@ -220,7 +220,7 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 		std::ifstream in(file.path());
 		events.append(std::istreambuf_iterator<char>(in), {});
 	}
-	EXPECT_NE(events.find("no FIX version for BeginString=FIX4.4"), std::string::npos) << events;
+	EXPECT_NE(events.find("no FIX version for BeginString=FIX.4.0"), std::string::npos) << events;
 	std::filesystem::remove_all(dir);
 }
 

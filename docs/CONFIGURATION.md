@@ -16,11 +16,13 @@ SocketConnectPort=5001
 
 - `#` and `;` start a comment, anywhere in the line: no value can have one of them.
 - The names of the settings are case-sensitive. Yes and no are `Y` and `N` (also `true`, `false`, `1`, `0`).
-- **A name with a typo is ignored, and a number, a time or a word that cannot be read becomes the default** (a time becomes
-  midnight), without a warning. A required one that is missing gives no error either, but for the `BeginString`, which
-  makes `start()` fail: the session just does not connect. When it does not, look at the names first.
-- These do stop, with an exception that has the reason: a line that is not `name=value`, a section that is not one of the
-  two, a day of the week or a time zone that does not exist, a `CompID` that is too long, and a wrong rotation of the log.
+- **A mistake stops the program before it connects**, with an exception that says the session and the reason: a name that
+  does not exist, a value that cannot be read, or a required setting that is missing.
+
+```
+[SESSION] number 1, ME to BROKER: there is no setting resetonlogon: it is ResetOnLogon
+[SESSION] number 1, ME to BROKER: StartTime=9:00 is not a time, HH:MM:SS, up to 24:00:00
+```
 
 ## The session
 
@@ -59,7 +61,7 @@ every 100 ms. Without the `Ms`, they win when both are there.
 | `UseSSL` | `N` | `Y`: the connection is TLS |
 | `SSLCertFile`, `SSLKeyFile` | required to listen | The certificate and the private key of the acceptor, in PEM |
 | `SSLVerifyPeer` | `Y` | The initiator checks the certificate of the server, and that it is of the host it asked for |
-| `SSLCAFile` | | The certificates the initiator trusts, in PEM. Without it, with `SSLVerifyPeer=Y`, no server is accepted: the ones of the system are not read |
+| `SSLCAFile` | required to connect with `SSLVerifyPeer=Y` | The certificates the initiator trusts, in PEM: the ones of the system are not read |
 | `SSLServerName` | `SocketConnectHost` | The name the certificate must have, when it is not the one of the host |
 
 `SSLVerifyPeer=N` encrypts, but talks to anyone who answers: use it only in tests.

@@ -81,7 +81,6 @@ Copy `client.cpp` and `client.ini` and write a `CMakeLists.txt` as in the
   for each one received.
 - **A message received** comes as a `FIXMessageRef`: `message.is<T>()` tells whether it is a `T`, and `message.as<T>()`
   gives it.
-- **The settings** come from the INI (`SessionSettings::fromFile`). A line that is not valid throws, with the reason;
-  [a wrong name or value](../../docs/CONFIGURATION.md) does not.
+- **The settings** come from the INI (`SessionSettings::fromFile`). A mistake in it throws, with the reason.
 - **The engine** (`FIXRuntime`) opens the sessions with `start()`, sends with `sendToTarget(message, session)` and logs
   out with `stop()`.

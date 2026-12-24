@@ -228,6 +228,7 @@ TEST_F(SessionSettingsTests, ParsesSSLServerName)
         "SocketConnectPort=35001\n"
         "UseSSL=Y\n"
         "SSLServerName=fix.broker.local\n"
+        "SSLCAFile=/tmp/ca.pem\n"
         "HeartBtInt=5\n"
         "StoreType=memory\n"
         "LogType=none\n\n"

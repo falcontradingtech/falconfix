@@ -4,195 +4,152 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
+#include <charconv>
+#include <iterator>
 #include <stdexcept>
 
 namespace falconfix {
 
 namespace {
 
-inline std::string getOr(const SessionConfig::Params &p,
-                         std::string_view key,
-                         std::string fallback = {}) {
-    auto it = p.find(key);
-    if (it == p.end()) return fallback;
-    return it->second;
+// Every setting there is. A name that is not here is an error, and so a new one has to be added.
+constexpr std::string_view setting_names[] = {
+    "BeginString", "SenderCompID", "TargetCompID", "ConnectionType",
+    "SocketConnectHost", "SocketConnectPort", "SocketAcceptHost", "SocketAcceptPort",
+    "HeartBtInt", "ReconnectInterval", "ReconnectIntervalMs", "LogonTimeout", "LogonTimeoutMs", "LogoutTimeout",
+    "LogoutTimeoutMs", "DisableHeartbeat", "IgnoreTestRequest", "EnableResendRequest",
+    "ResetOnLogon", "ResetOnLogout", "ResetOnDisconnect", "ResetSeqNumsDaily",
+    "SocketTcpNoDelay", "SocketSendBufferSize", "SocketRecvBufferSize", "SocketConnectTimeoutMs",
+    "SocketMaxWriteChunkSize",
+    "UseSSL", "SocketUseSSL", "SSLCertFile", "SSLKeyFile", "SSLCAFile", "SSLCaFile", "SSLServerName", "SSLVerifyPeer",
+    "ValidateRequiredFields", "ValidateSendingTime", "MaxLatencyMs", "MillisecondsInTimeStamp",
+    "StoreType", "FileStorePath", "PersistMessages",
+    "LogType", "LogLevel", "LogFlushLevel", "ScreenLogPattern", "ScreenLogHumanReadableFIX", "FileLogPattern",
+    "FileLogPath", "FileLogRotateDaily", "FileLogRotationMaxSizeBytes", "FileLogKeepFiles",
+    "NonStopSession", "UseLocalTime", "TimeZone", "StartDay", "EndDay", "Weekdays", "StartTime", "EndTime"};
+
+[[noreturn]] void refuse(std::string_view key, std::string_view value, const std::string &expected) {
+    throw std::runtime_error(std::string(key) + "=" + std::string(value) + " is not " + expected);
 }
 
-inline std::string getOrAlias(const SessionConfig::Params &p,
-                              std::string_view canonicalKey,
-                              std::string_view aliasKey,
-                              std::string fallback = {}) {
-    auto it = p.find(canonicalKey);
-    if (it != p.end()) {
-        return it->second;
-    }
-
-    it = p.find(aliasKey);
-    if (it != p.end()) {
-        return it->second;
-    }
-
-    return fallback;
-}
-
-inline int32_t getIntOr(const SessionConfig::Params &p,
-                        std::string_view key,
-                        int32_t fallback) {
-    auto it = p.find(key);
-    if (it == p.end()) return fallback;
-
-    int32_t out = fallback;
-    const char *b = it->second.data();
-    const char *e = b + it->second.size();
-
-    const auto rc = std::from_chars(b, e, out);
-    if (rc.ec != std::errc{} || rc.ptr != e) return fallback;
-
-    return out;
-}
-
-// Zero when it is absent; an invalid number is an error, and not a setting that is ignored in silence.
-inline int64_t getCount(const SessionConfig::Params &p, std::string_view key, int64_t max) {
+const std::string *find(const SessionConfig::Params &p, std::string_view key) noexcept {
     const auto it = p.find(key);
-    if (it == p.end()) return 0;
-
-    int64_t out = 0;
-    const char *end = it->second.data() + it->second.size();
-    const auto rc = std::from_chars(it->second.data(), end, out);
-    if (rc.ec != std::errc{} || rc.ptr != end || out < 0 || out > max) {
-        throw std::runtime_error(std::string(key) + " is not a number from 0 to " + std::to_string(max));
-    }
-    return out;
+    return it == p.end() ? nullptr : &it->second;
 }
 
-inline int32_t getIntOrAlias(const SessionConfig::Params &p,
-                             std::string_view canonicalKey,
-                             std::string_view aliasKey,
-                             int32_t fallback) {
-    auto it = p.find(canonicalKey);
-    if (it != p.end()) {
-        int32_t out = fallback;
-        const char *b = it->second.data();
-        const char *e = b + it->second.size();
-        const auto rc = std::from_chars(b, e, out);
-        return (rc.ec == std::errc{} && rc.ptr == e) ? out : fallback;
-    }
-
-    it = p.find(aliasKey);
-    if (it != p.end()) {
-        int32_t out = fallback;
-        const char *b = it->second.data();
-        const char *e = b + it->second.size();
-        const auto rc = std::from_chars(b, e, out);
-        return (rc.ec == std::errc{} && rc.ptr == e) ? out : fallback;
-    }
-
-    return fallback;
+std::string getOr(const SessionConfig::Params &p, std::string_view key, std::string fallback = {}) {
+    const std::string *text = find(p, key);
+    return text ? *text : fallback;
 }
 
-inline bool iequals(std::string_view a, std::string_view b) noexcept {
-    if (a.size() != b.size()) return false;
-
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        const auto ca = static_cast<char>(std::toupper(static_cast<unsigned char>(a[i])));
-        const auto cb = static_cast<char>(std::toupper(static_cast<unsigned char>(b[i])));
-        if (ca != cb) return false;
+int64_t getNumberOr(const SessionConfig::Params &p, std::string_view key, int64_t min, int64_t max, int64_t fallback) {
+    const std::string *text = find(p, key);
+    if (!text) {
+        return fallback;
     }
 
-    return true;
+    int64_t number = 0;
+    const char *end = text->data() + text->size();
+    const auto rc = std::from_chars(text->data(), end, number);
+    if (rc.ec != std::errc{} || rc.ptr != end || number < min || number > max) {
+        refuse(key, *text, "a number from " + std::to_string(min) + " to " + std::to_string(max));
+    }
+    return number;
 }
 
-inline bool getBoolOr(const SessionConfig::Params &p,
-                      std::string_view key,
-                      bool fallback) {
-    auto it = p.find(key);
-    if (it == p.end()) return fallback;
-
-    const std::string_view v = it->second;
-
-    if (iequals(v, "Y") || iequals(v, "YES") || iequals(v, "TRUE") || v == "1") return true;
-    if (iequals(v, "N") || iequals(v, "NO") || iequals(v, "FALSE") || v == "0") return false;
-
-    return fallback;
+int32_t getIntOr(const SessionConfig::Params &p, std::string_view key, int32_t min, int32_t fallback) {
+    return static_cast<int32_t>(getNumberOr(p, key, min, INT32_MAX, fallback));
 }
 
-inline bool getBoolOrAlias(const SessionConfig::Params &p,
-                           std::string_view canonicalKey,
-                           std::string_view aliasKey,
-                           bool fallback) {
-    auto it = p.find(canonicalKey);
-    if (it == p.end()) {
-        it = p.find(aliasKey);
-        if (it == p.end()) {
-            return fallback;
+int32_t getPort(const SessionConfig::Params &p, std::string_view key) {
+    return static_cast<int32_t>(getNumberOr(p, key, 1, UINT16_MAX, 0));
+}
+
+// A time in seconds, in the setting <key>, or in milliseconds, in <key>Ms.
+uint64_t getMillisecondsOr(const SessionConfig::Params &p, std::string_view key, int32_t min, int32_t fallbackMs) {
+    const int64_t milliseconds = getIntOr(p, std::string(key) + "Ms", min, fallbackMs);
+    const int64_t seconds = getNumberOr(p, key, min, INT32_MAX / 1000, 0);
+    return static_cast<uint64_t>(find(p, key) ? seconds * 1000 : milliseconds);
+}
+
+bool iequals(std::string_view a, std::string_view b) noexcept {
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](unsigned char x, unsigned char y) {
+        return std::toupper(x) == std::toupper(y);
+    });
+}
+
+bool getBoolOr(const SessionConfig::Params &p, std::string_view key, bool fallback) {
+    const std::string *text = find(p, key);
+    if (!text) {
+        return fallback;
+    }
+
+    if (iequals(*text, "Y") || iequals(*text, "YES") || iequals(*text, "TRUE") || *text == "1") {
+        return true;
+    }
+    if (iequals(*text, "N") || iequals(*text, "NO") || iequals(*text, "FALSE") || *text == "0") {
+        return false;
+    }
+    refuse(key, *text, "Y or N");
+}
+
+template<typename T>
+struct Word {
+    std::string_view text;
+    T value;
+};
+
+// One of a few words, in any case.
+template<typename T, std::size_t N>
+T getWordOr(const SessionConfig::Params &p, std::string_view key, const Word<T> (&words)[N], T fallback) {
+    const std::string *text = find(p, key);
+    if (!text) {
+        return fallback;
+    }
+
+    std::string expected = "one of:";
+    for (const auto &word : words) {
+        if (iequals(*text, word.text)) {
+            return word.value;
+        }
+        expected.append(" ").append(word.text);
+    }
+    refuse(key, *text, expected);
+}
+
+constexpr Word<ConnectionType> connection_types[] = {
+    {"initiator", ConnectionType::Initiator}, {"acceptor", ConnectionType::Acceptor}};
+
+constexpr Word<StoreType> store_types[] = {
+    {"memory", StoreType::Memory}, {"file", StoreType::File}, {"none", StoreType::None}};
+
+constexpr Word<LogType> log_types[] = {{"screen", LogType::Screen}, {"file", LogType::File}, {"none", LogType::None}};
+
+constexpr Word<LogLevel> log_levels[] = {
+    {"trace", LogLevel::Trace}, {"debug", LogLevel::Debug}, {"info", LogLevel::Info}, {"warn", LogLevel::Warn},
+    {"warning", LogLevel::Warn}, {"error", LogLevel::Error}, {"critical", LogLevel::Critical}, {"off", LogLevel::Off}};
+
+// HH:MM:SS, in seconds since midnight.
+int64_t getTimeOr(const SessionConfig::Params &p, std::string_view key, int64_t fallback) {
+    const std::string *text = find(p, key);
+    if (!text) {
+        return fallback;
+    }
+
+    bool valid = text->size() == 8;
+    for (std::size_t i = 0; valid && i < text->size(); ++i) {
+        const char c = (*text)[i];
+        valid = i % 3 == 2 ? c == ':' : c >= '0' && c <= '9';
+    }
+    if (valid) {
+        const auto part = [text](std::size_t at) { return ((*text)[at] - '0') * 10 + ((*text)[at + 1] - '0'); };
+        const int64_t seconds = part(0) * 3600 + part(3) * 60 + part(6);
+        if (part(3) < 60 && part(6) < 60 && seconds <= 86400) {
+            return seconds;
         }
     }
-
-    const std::string_view v = it->second;
-
-    if (iequals(v, "Y") || iequals(v, "YES") || iequals(v, "TRUE") || v == "1") return true;
-    if (iequals(v, "N") || iequals(v, "NO") || iequals(v, "FALSE") || v == "0") return false;
-
-    return fallback;
-}
-
-inline ConnectionType parseConnectionType(std::string_view v) noexcept {
-    if (iequals(v, "initiator")) return ConnectionType::Initiator;
-    if (iequals(v, "acceptor")) return ConnectionType::Acceptor;
-    return ConnectionType::Initiator;
-}
-
-inline StoreType parseStoreType(std::string_view v) noexcept {
-    if (iequals(v, "memory")) return StoreType::Memory;
-    if (iequals(v, "file")) return StoreType::File;
-    if (iequals(v, "none")) return StoreType::None;
-    return StoreType::None;
-}
-
-inline LogType parseLogType(std::string_view v) noexcept {
-    if (iequals(v, "screen")) return LogType::Screen;
-    if (iequals(v, "file")) return LogType::File;
-    if (iequals(v, "none")) return LogType::None;
-    return LogType::None;
-}
-
-inline LogLevel parseLogLevel(std::string_view v) noexcept {
-    if (iequals(v, "trace")) return LogLevel::Trace;
-    if (iequals(v, "debug")) return LogLevel::Debug;
-    if (iequals(v, "info")) return LogLevel::Info;
-    if (iequals(v, "warn") || iequals(v, "warning")) return LogLevel::Warn;
-    if (iequals(v, "error")) return LogLevel::Error;
-    if (iequals(v, "critical")) return LogLevel::Critical;
-    if (iequals(v, "off")) return LogLevel::Off;
-    return LogLevel::Info;
-}
-
-inline int64_t parseTimeHMS(std::string_view s) noexcept {
-    if (s.size() != 8 ||
-        s[2] != ':' ||
-        s[5] != ':') [[unlikely]] {
-        return 0;
-    }
-
-    const int32_t hh =
-        (s[0] - '0') * 10 +
-        (s[1] - '0');
-
-    const int32_t mm =
-        (s[3] - '0') * 10 +
-        (s[4] - '0');
-
-    const int32_t ss =
-        (s[6] - '0') * 10 +
-        (s[7] - '0');
-
-    if (hh < 0 || hh > 24 ||
-        mm < 0 || mm > 59 ||
-        ss < 0 || ss > 59) [[unlikely]] {
-        return 0;
-    }
-
-    return (hh * 3600) + (mm * 60) + ss;
+    refuse(key, *text, "a time, HH:MM:SS, up to 24:00:00");
 }
 
 int parseWeekdayToken(std::string_view token) {
@@ -212,7 +169,7 @@ int parseWeekdayToken(std::string_view token) {
     if (lowered == "fr" || lowered == "fri" || lowered == "friday") return 5;
     if (lowered == "sa" || lowered == "sat" || lowered == "saturday") return 6;
 
-    throw std::runtime_error("invalid Weekdays token: " + std::string(token));
+    throw std::runtime_error("\"" + std::string(token) + "\" is not a day of the week");
 }
 
 std::string trimAscii(std::string_view text) {
@@ -233,7 +190,7 @@ uint8_t parseWeekdaysMask(std::string_view weekdays) {
     uint8_t mask = 0;
     std::size_t start = 0;
 
-    while (start < weekdays.size()) {
+    while (start <= weekdays.size()) {
         const std::size_t comma = weekdays.find(',', start);
         const auto token = weekdays.substr(
             start,
@@ -292,7 +249,7 @@ parseSocketConnectEndpoints(const SessionConfig::Params &parameters) {
     std::vector<Endpoint> endpoints;
 
     const auto primaryHost = getOr(parameters, "SocketConnectHost");
-    const auto primaryPort = getIntOr(parameters, "SocketConnectPort", 0);
+    const auto primaryPort = getPort(parameters, "SocketConnectPort");
     if (!primaryHost.empty() || primaryPort > 0) {
         endpoints.push_back({primaryHost, primaryPort});
     }
@@ -302,7 +259,7 @@ parseSocketConnectEndpoints(const SessionConfig::Params &parameters) {
         const auto portKey = "SocketConnectPort" + std::to_string(index);
 
         const auto host = getOr(parameters, hostKey);
-        const auto port = getIntOr(parameters, portKey, 0);
+        const auto port = getPort(parameters, portKey);
 
         if (host.empty() || port <= 0) {
             throw std::runtime_error("SocketConnectHost<n> and SocketConnectPort<n> must be provided together");
@@ -340,10 +297,10 @@ SessionConfig::Connection
 SessionConfig::Connection::fromParams(const Params &parameters) {
     Connection c;
 
-    c.connectionType = parseConnectionType(getOr(parameters, "ConnectionType", "initiator"));
+    c.connectionType = getWordOr(parameters, "ConnectionType", connection_types, ConnectionType::Initiator);
 
     c.socketConnectHost = getOr(parameters, "SocketConnectHost");
-    c.socketConnectPort = getIntOr(parameters, "SocketConnectPort", 0);
+    c.socketConnectPort = getPort(parameters, "SocketConnectPort");
     c.socketConnectEndpoints = parseSocketConnectEndpoints(parameters);
     if (!c.socketConnectEndpoints.empty()) {
         c.socketConnectHost = c.socketConnectEndpoints.front().host;
@@ -351,24 +308,12 @@ SessionConfig::Connection::fromParams(const Params &parameters) {
     }
 
     c.socketAcceptHost = getOr(parameters, "SocketAcceptHost");
-    c.socketAcceptPort = getIntOr(parameters, "SocketAcceptPort", 0);
+    c.socketAcceptPort = getPort(parameters, "SocketAcceptPort");
 
-    c.heartBtIntMs = static_cast<uint64_t>(getIntOr(parameters, "HeartBtInt", 30)) * 1000ULL;
-    const bool hasReconnectSeconds = parameters.find("ReconnectInterval") != parameters.end();
-    const bool hasReconnectMs = parameters.find("ReconnectIntervalMs") != parameters.end();
-    c.reconnectIntervalMs = hasReconnectSeconds
-        ? static_cast<uint64_t>(getIntOr(parameters, "ReconnectInterval", 30)) * 1000ULL
-        : static_cast<uint64_t>(getIntOrAlias(parameters, "ReconnectInterval", "ReconnectIntervalMs", 30000));
-
-    c.logonTimeoutMs = parameters.find("LogonTimeout") != parameters.end()
-        ? static_cast<uint64_t>(getIntOr(parameters, "LogonTimeout", 10)) * 1000ULL
-        : static_cast<uint64_t>(getIntOr(parameters, "LogonTimeoutMs", 10000));
-
-    const bool hasLogoutSeconds = parameters.find("LogoutTimeout") != parameters.end();
-    const bool hasLogoutMs = parameters.find("LogoutTimeoutMs") != parameters.end();
-    c.logoutTimeoutMs = hasLogoutSeconds
-        ? static_cast<uint64_t>(getIntOr(parameters, "LogoutTimeout", 5)) * 1000ULL
-        : static_cast<uint64_t>(getIntOrAlias(parameters, "LogoutTimeout", "LogoutTimeoutMs", 5000));
+    c.heartBtIntMs = static_cast<uint64_t>(getIntOr(parameters, "HeartBtInt", 1, 30)) * 1000ULL;
+    c.reconnectIntervalMs = getMillisecondsOr(parameters, "ReconnectInterval", 0, 30000);
+    c.logonTimeoutMs = getMillisecondsOr(parameters, "LogonTimeout", 1, 10000);
+    c.logoutTimeoutMs = getMillisecondsOr(parameters, "LogoutTimeout", 1, 5000);
 
     c.disableHeartbeat = getBoolOr(parameters, "DisableHeartbeat", false);
     c.ignoreTestRequest = getBoolOr(parameters, "IgnoreTestRequest", false);
@@ -378,24 +323,21 @@ SessionConfig::Connection::fromParams(const Params &parameters) {
     c.resetOnLogout = getBoolOr(parameters, "ResetOnLogout", false);
     c.resetOnDisconnect = getBoolOr(parameters, "ResetOnDisconnect", false);
     c.tcpNoDelay = getBoolOr(parameters, "SocketTcpNoDelay", true);
-    c.socketSendBufferSize = getIntOr(parameters, "SocketSendBufferSize", 0);
-    c.socketRecvBufferSize = getIntOr(parameters, "SocketRecvBufferSize", 0);
-    c.socketConnectTimeoutMs = getIntOr(parameters, "SocketConnectTimeoutMs", 0);
-    c.socketMaxWriteChunkSize = static_cast<std::size_t>(getIntOr(parameters, "SocketMaxWriteChunkSize", 64 * 1024));
+    c.socketSendBufferSize = getIntOr(parameters, "SocketSendBufferSize", 0, 0);
+    c.socketRecvBufferSize = getIntOr(parameters, "SocketRecvBufferSize", 0, 0);
+    c.socketConnectTimeoutMs = getIntOr(parameters, "SocketConnectTimeoutMs", 0, 0);
+    c.socketMaxWriteChunkSize = static_cast<std::size_t>(getIntOr(parameters, "SocketMaxWriteChunkSize", 1, 64 * 1024));
 
-    (void)hasReconnectMs;
-    (void)hasLogoutMs;
-
-    c.useSSL = getBoolOrAlias(parameters, "UseSSL", "SocketUseSSL", false);
+    c.useSSL = getBoolOr(parameters, "UseSSL", getBoolOr(parameters, "SocketUseSSL", false));
     c.sslCertFile = getOr(parameters, "SSLCertFile");
     c.sslKeyFile = getOr(parameters, "SSLKeyFile");
-    c.sslCaFile = getOrAlias(parameters, "SSLCAFile", "SSLCaFile");
+    c.sslCaFile = getOr(parameters, "SSLCAFile", getOr(parameters, "SSLCaFile"));
     c.sslServerName = getOr(parameters, "SSLServerName");
     c.sslVerifyPeer = getBoolOr(parameters, "SSLVerifyPeer", true);
 
     c.validateRequiredFields = getBoolOr(parameters, "ValidateRequiredFields", true);
     c.validateSendingTime = getBoolOr(parameters, "ValidateSendingTime", false);
-    c.maxLatencyMs = getIntOr(parameters, "MaxLatencyMs", 120000);
+    c.maxLatencyMs = static_cast<uint64_t>(getIntOr(parameters, "MaxLatencyMs", 0, 120000));
     c.millisecondsInTimeStamp = getBoolOr(parameters, "MillisecondsInTimeStamp", true);
 
     return c;
@@ -404,7 +346,7 @@ SessionConfig::Connection::fromParams(const Params &parameters) {
 SessionConfig::Storage
 SessionConfig::Storage::fromParams(const Params &parameters) {
     Storage s;
-    s.storeType = parseStoreType(getOr(parameters, "StoreType", "none"));
+    s.storeType = getWordOr(parameters, "StoreType", store_types, StoreType::None);
     s.path = getOr(parameters, "FileStorePath");
     s.persistMessages = getBoolOr(parameters, "PersistMessages", true);
 
@@ -415,10 +357,10 @@ SessionConfig::Logging
 SessionConfig::Logging::fromParams(const Params &parameters) {
     Logging l;
 
-    l.logType = parseLogType(getOr(parameters, "LogType", "none"));
+    l.logType = getWordOr(parameters, "LogType", log_types, LogType::None);
 
-    l.level = parseLogLevel(getOr(parameters, "LogLevel", "info"));
-    l.flushLevel = parseLogLevel(getOr(parameters, "LogFlushLevel", "info"));
+    l.level = getWordOr(parameters, "LogLevel", log_levels, LogLevel::Info);
+    l.flushLevel = getWordOr(parameters, "LogFlushLevel", log_levels, LogLevel::Info);
 
     l.screen.pattern = getOr(
         parameters,
@@ -441,8 +383,8 @@ SessionConfig::Logging::fromParams(const Params &parameters) {
     l.file.path = getOr(parameters, "FileLogPath");
 
     l.file.rotateDaily = getBoolOr(parameters, "FileLogRotateDaily", false);
-    l.file.rotationMaxSizeBytes = getCount(parameters, "FileLogRotationMaxSizeBytes", INT64_MAX);
-    l.file.keepFiles = static_cast<int32_t>(getCount(parameters, "FileLogKeepFiles", 10000));
+    l.file.rotationMaxSizeBytes = getNumberOr(parameters, "FileLogRotationMaxSizeBytes", 0, INT64_MAX, 0);
+    l.file.keepFiles = static_cast<int32_t>(getNumberOr(parameters, "FileLogKeepFiles", 0, 10000, 0));
     if (l.file.rotateDaily && l.file.rotationMaxSizeBytes > 0) {
         throw std::runtime_error("FileLogRotateDaily is not compatible with FileLogRotationMaxSizeBytes");
     }
@@ -475,12 +417,12 @@ SessionConfig::SessionSchedule::fromParams(const Params &parameters) {
         throw std::runtime_error("StartDay and EndDay must be provided together");
     }
 
-    if (const auto weekdays = getOr(parameters, "Weekdays"); !weekdays.empty()) {
+    if (const std::string *weekdays = find(parameters, "Weekdays")) {
         if (hasStartDay || hasEndDay) {
             throw std::runtime_error("Weekdays is not compatible with StartDay/EndDay");
         }
         s.useWeekdays = true;
-        s.weekdaysMask = parseWeekdaysMask(weekdays);
+        s.weekdaysMask = parseWeekdaysMask(*weekdays);
     }
 
     if (hasStartDay && hasEndDay) {
@@ -489,8 +431,8 @@ SessionConfig::SessionSchedule::fromParams(const Params &parameters) {
         s.endDay = static_cast<uint8_t>(parseWeekdayToken(getOr(parameters, "EndDay")));
     }
 
-    s.startSeconds = parseTimeHMS(getOr(parameters, "StartTime", "00:00:00"));
-    s.endSeconds = parseTimeHMS(getOr(parameters, "EndTime", "24:00:00"));
+    s.startSeconds = getTimeOr(parameters, "StartTime", 0);
+    s.endSeconds = getTimeOr(parameters, "EndTime", 86400);
     s.resetSeqNumsDaily = getBoolOr(parameters, "ResetSeqNumsDaily", false);
 
     const bool everyDay = !s.useWeekdays && !s.useWeeklyWindow;
@@ -539,9 +481,64 @@ std::string_view SessionSettings::protocolVersionName(ProtocolVersion version) n
     }
 }
 
+namespace {
+
+// SocketConnectHost1, SocketConnectPort1 and so on: parseSocketConnectEndpoints checks them.
+bool isAlternateEndpoint(std::string_view key) noexcept {
+    if (!key.starts_with("SocketConnectHost") && !key.starts_with("SocketConnectPort")) {
+        return false;
+    }
+    key.remove_prefix(std::string_view("SocketConnectHost").size());
+    return !key.empty() && key.size() < 4 && key.front() != '0' &&
+        std::all_of(key.begin(), key.end(), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+void checkNames(const SessionConfig::Params &parameters) {
+    for (const auto &[key, _] : parameters) {
+        if (std::find(std::begin(setting_names), std::end(setting_names), key) != std::end(setting_names) ||
+            isAlternateEndpoint(key)) {
+            continue;
+        }
+        const auto close = std::find_if(std::begin(setting_names), std::end(setting_names),
+            [&key](std::string_view name) { return iequals(name, key); });
+        throw std::runtime_error("there is no setting " + key +
+            (close == std::end(setting_names) ? "" : ": it is " + std::string(*close)));
+    }
+}
+
+// What the session cannot do without.
+void checkRequired(const SessionConfig &session) {
+    for (const char *key : {"BeginString", "SenderCompID", "TargetCompID"}) {
+        if (getOr(session.parameters, key).empty()) {
+            throw std::runtime_error(std::string(key) + " is required");
+        }
+    }
+    if (!session.protocol.valid()) {
+        refuse("BeginString", session.sessionID.beginString().view(), "a version of FIX, such as FIX.4.4");
+    }
+
+    const auto &connection = session.connection;
+    const bool initiator = connection.connectionType == ConnectionType::Initiator;
+    if (!connection.valid()) {
+        throw std::runtime_error(initiator ? "an initiator needs SocketConnectHost and SocketConnectPort"
+                                           : "an acceptor needs SocketAcceptPort");
+    }
+    if (connection.useSSL && !initiator && (connection.sslCertFile.empty() || connection.sslKeyFile.empty())) {
+        throw std::runtime_error("an acceptor with UseSSL=Y needs SSLCertFile and SSLKeyFile");
+    }
+    if (connection.useSSL && initiator && connection.sslVerifyPeer && connection.sslCaFile.empty()) {
+        throw std::runtime_error("UseSSL=Y needs SSLCAFile, the certificates to trust, or SSLVerifyPeer=N");
+    }
+}
+
+} // namespace
+
 SessionSettings SessionSettings::fromConfig(const FIXConfig &cfg) {
     SessionSettings settings;
 
+    if (cfg.sectionCount() == 0) {
+        throw std::runtime_error("there is no [SESSION]");
+    }
     settings.m_sessions.reserve(cfg.sectionCount());
 
     for (std::size_t i = 0; i < cfg.sectionCount(); ++i) {
@@ -555,12 +552,21 @@ SessionSettings SessionSettings::fromConfig(const FIXConfig &cfg) {
             sc.parameters[k] = v;
         }
 
-        sc.sessionID = buildSessionID(sc.parameters);
-        sc.connection = SessionConfig::Connection::fromParams(sc.parameters);
-        sc.storage = SessionConfig::Storage::fromParams(sc.parameters);
-        sc.logging = SessionConfig::Logging::fromParams(sc.parameters);
-        sc.protocol = SessionConfig::Protocol::fromParams(sc.parameters);
-        sc.schedule = SessionConfig::SessionSchedule::fromParams(sc.parameters);
+        try {
+            checkNames(sc.parameters);
+            sc.sessionID = buildSessionID(sc.parameters);
+            sc.connection = SessionConfig::Connection::fromParams(sc.parameters);
+            sc.storage = SessionConfig::Storage::fromParams(sc.parameters);
+            sc.logging = SessionConfig::Logging::fromParams(sc.parameters);
+            sc.protocol = SessionConfig::Protocol::fromParams(sc.parameters);
+            sc.schedule = SessionConfig::SessionSchedule::fromParams(sc.parameters);
+            checkRequired(sc);
+        }
+        catch (const std::exception &error) {
+            throw std::runtime_error("[SESSION] number " + std::to_string(i + 1) + ", " +
+                getOr(sc.parameters, "SenderCompID", "?") + " to " + getOr(sc.parameters, "TargetCompID", "?") + ": " +
+                error.what());
+        }
 
         settings.m_sessions.emplace_back(std::move(sc));
     }
