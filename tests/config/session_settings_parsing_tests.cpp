@@ -192,6 +192,7 @@ TEST(SessionSettingsParsingTests, ParsesWeekdaysMask) {
 		"StoreType=none\n"));
 
 	EXPECT_TRUE(cfg.schedule.useWeekdays);
+	EXPECT_TRUE(cfg.schedule.enabled); // the days alone are a schedule, of the whole day
 	const uint8_t expected = static_cast<uint8_t>((1u << 1) | (1u << 3) | (1u << 5));
 	EXPECT_EQ(cfg.schedule.weekdaysMask, expected);
 }
@@ -203,6 +204,7 @@ TEST(SessionSettingsParsingTests, ParsesWeeklyWindowFromStartDayEndDay) {
 		"StoreType=none\n"));
 
 	EXPECT_TRUE(cfg.schedule.useWeeklyWindow);
+	EXPECT_TRUE(cfg.schedule.enabled);
 	EXPECT_EQ(cfg.schedule.startDay, 1);
 	EXPECT_EQ(cfg.schedule.endDay, 5);
 }

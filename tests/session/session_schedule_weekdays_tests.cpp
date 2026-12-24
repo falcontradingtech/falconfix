@@ -14,6 +14,11 @@ falconfix::SessionConfig::SessionSchedule makeWeekdaySchedule() {
     return schedule;
 }
 
+// The settings of a schedule with these keys and no StartTime nor EndTime.
+falconfix::SessionConfig::SessionSchedule wholeDays(const falconfix::SessionConfig::Params &params) {
+    return falconfix::SessionConfig::SessionSchedule::fromParams(params);
+}
+
 } // namespace
 
 TEST(SessionScheduleWeekdaysTests, AllowsConfiguredWeekdayInsideDaytimeWindow) {
@@ -25,6 +30,28 @@ TEST(SessionScheduleWeekdaysTests, AllowsConfiguredWeekdayInsideDaytimeWindow) {
     EXPECT_TRUE(falconfix::session_schedule::isWithinScheduleNow(schedule, 1768212000));  // 2026-01-12 10:00 UTC Monday
     EXPECT_FALSE(falconfix::session_schedule::isWithinScheduleNow(schedule, 1768206600)); // 2026-01-12 08:30 UTC Monday
     EXPECT_FALSE(falconfix::session_schedule::isWithinScheduleNow(schedule, 1768298400)); // 2026-01-13 10:00 UTC Tuesday
+}
+
+TEST(SessionScheduleWeekdaysTests, WeekdaysWithoutTimesAreWholeDays) {
+    const auto schedule = wholeDays({{"Weekdays", "Mon"}});
+
+    EXPECT_TRUE(falconfix::session_schedule::isWithinScheduleNow(schedule, 1768176000));  // 2026-01-12 00:00:00 UTC Monday
+    EXPECT_TRUE(falconfix::session_schedule::isWithinScheduleNow(schedule, 1768262399));  // 2026-01-12 23:59:59 UTC Monday
+    EXPECT_FALSE(falconfix::session_schedule::isWithinScheduleNow(schedule, 1768262400)); // 2026-01-13 00:00:00 UTC Tuesday
+    EXPECT_FALSE(falconfix::session_schedule::isWithinScheduleNow(schedule, 1768175999)); // 2026-01-11 23:59:59 UTC Sunday
+}
+
+TEST(SessionScheduleWeekdaysTests, WeeklyWindowWithoutTimesGoesToTheEndOfItsLastDay) {
+    const auto schedule = wholeDays({{"StartDay", "Mon"}, {"EndDay", "Fri"}});
+
+    EXPECT_TRUE(falconfix::session_schedule::isWithinScheduleNow(schedule, 1768176000));  // 2026-01-12 00:00:00 UTC Monday
+    EXPECT_TRUE(falconfix::session_schedule::isWithinScheduleNow(schedule, 1768607999));  // 2026-01-16 23:59:59 UTC Friday
+    EXPECT_FALSE(falconfix::session_schedule::isWithinScheduleNow(schedule, 1768651200)); // 2026-01-17 12:00:00 UTC Saturday
+}
+
+TEST(SessionScheduleWeekdaysTests, WithoutDaysNorTimesTheSessionIsAlwaysOpen) {
+    EXPECT_FALSE(wholeDays({}).enabled);
+    EXPECT_FALSE(wholeDays({{"Weekdays", "Mon"}, {"NonStopSession", "Y"}}).enabled);
 }
 
 TEST(SessionScheduleWeekdaysTests, OvernightWindowCarriesStartWeekdayAcrossMidnight) {

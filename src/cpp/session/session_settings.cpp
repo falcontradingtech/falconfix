@@ -504,7 +504,9 @@ SessionConfig::SessionSchedule::fromParams(const Params &parameters) {
     s.endSeconds = parseTimeHMS(getOr(parameters, "EndTime", "24:00:00"));
     s.resetSeqNumsDaily = getBoolOr(parameters, "ResetSeqNumsDaily", false);
 
-    s.enabled = !s.nonStopSession && (s.startSeconds != 0 || s.endSeconds != 86400);
+    const bool everyDay = !s.useWeekdays && !s.useWeeklyWindow;
+    const bool wholeDay = s.startSeconds == 0 && s.endSeconds == 86400;
+    s.enabled = !s.nonStopSession && !(everyDay && wholeDay);
     return s;
 }
 
