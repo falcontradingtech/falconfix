@@ -5,6 +5,9 @@
 [![CI macOS](https://github.com/falcontradingtech/falconfix/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/falcontradingtech/falconfix/actions/workflows/ci-macos.yml)
 [![Coverage Linux](https://codecov.io/github/falcontradingtech/falconfix/branch/main/graph/badge.svg?flag=linux)](https://app.codecov.io/github/falcontradingtech/falconfix)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/eeb6f887bd6b448ba074b84ad06eb765)](https://app.codacy.com/gh/falcontradingtech/falconfix/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-blue)](https://en.wikipedia.org/wiki/C%2B%2B20)
+[![CMake 3.21+](https://img.shields.io/badge/CMake-3.21%2B-blue)](https://cmake.org/)
+[![FIX 4.2/4.4](https://img.shields.io/badge/FIX-4.2%2C4.4-green)](https://www.fixtrading.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A FIX engine in C++20, for clients and servers, on Linux, Windows and macOS. You write the orders and what to do with
