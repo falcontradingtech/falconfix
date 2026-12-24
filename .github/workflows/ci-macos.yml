@@ -21,8 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         part: [ tests, package ]
-    name: ${{ matrix.part }}
-    runs-on: macos-latest
+        machine: [ macos-latest, macos-26-intel ] # Apple silicon and Intel
+    name: ${{ matrix.part }} (${{ matrix.machine }})
+    runs-on: ${{ matrix.machine }}
 
     steps:
     - name: Checkout code
