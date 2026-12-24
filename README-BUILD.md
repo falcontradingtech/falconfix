@@ -30,7 +30,7 @@ $env:VCPKG_ROOT = "C:\path\to\vcpkg"            # Windows
 ```
 cmake --preset linux-release
 cmake --build --preset linux-release
-ctest --preset linux-release
+ctest --preset linux-release -j 8
 ```
 
 Configuring is needed only once: the build runs CMake again when something changes. To build one target, or run some of
@@ -74,7 +74,13 @@ python packaging/check_package.py <folder>
 cpack --config build/linux-package/CPackConfig.cmake
 ```
 
-`check_package.py` builds the examples against the installed package and runs them.
+`check_package.py` builds the examples against the installed package and runs them. `cpack` packs the same files into a
+`.tar.gz`, or a `.zip` on Windows. A project finds the package with `find_package(falconfix)` and
+`-DCMAKE_PREFIX_PATH=<folder>`: it has the library, the headers, the generator, the XMLs and the examples.
+
+It is built with the compiler of your system, for programs built with the same one. On Windows it is the Release library:
+to build your program in Debug too, install the Debug one in the same folder, built with
+`cmake --preset windows-package -B build/windows-package-debug -DCMAKE_BUILD_TYPE=Debug`.
 
 ## Benchmarks
 
@@ -90,46 +96,27 @@ cmake --build --preset linux-release --target codec_bench socket_boost_bench sto
 `codec_bench` uses the samples of the generated tests, so it needs `FALCONFIX_BUILD_TESTS`, which is on by default.
 Measure with the machine idle and, where the system allows it, with the CPU frequency fixed.
 
-## `compile_commands.json`
+## Coverage
 
-The presets write it to `build/<preset>/compile_commands.json`.
-
-## Notes
-
-- If `vcpkg.json` changes and vcpkg reports that the manifest has no baseline, refresh it with `"$VCPKG_ROOT/vcpkg" x-update-baseline --add-initial-baseline` before configuring again.
-- Benchmark comparison code expects the release preset output under `build/linux-release`, so keep that preset available.
-- If vcpkg reports that the baseline commit is missing locally, update your local clone with `git -C "$VCPKG_ROOT" fetch --all --tags --prune`.
-
-## About Ignored Files and Directories
-
-Build artifacts, temporary files, editor settings, local dependencies, and generated `compile_commands.json` files are intentionally ignored. Each developer should generate these locally after cloning the repository so the repo stays portable and free from machine-specific paths.
-
-## Code Coverage
-
-Code coverage reports are generated in CI/CD pipelines and uploaded to [Codecov](https://app.codecov.io/gh/falcontradingtech/falconfix/).
-
-### Local Coverage Report (Linux)
-
-To generate a local coverage report on Linux:
+The coverage of each push and pull request is on [Codecov](https://app.codecov.io/gh/falcontradingtech/falconfix/). To
+measure it on your machine, on Linux, with `lcov`:
 
 ```bash
-export VCPKG_ROOT="$HOME/path/to/vcpkg"
-
 cmake --preset linux-release -DFALCONFIX_CODE_COVERAGE=ON
 cmake --build --preset linux-release
 ctest --preset linux-release
-
-# Generate coverage report
-lcov --directory build/linux-release --capture --output-file coverage.info
-lcov --remove coverage.info '*/vcpkg/*' '*/build/*' '*/usr/include/*' --output-file coverage.info
+lcov --directory build/linux-release --capture --output-file coverage.info --ignore-errors negative,mismatch,inconsistent
+lcov --remove coverage.info '*/vcpkg/*' '*/build/*' '*/usr/include/*' --output-file coverage.info --ignore-errors unused,inconsistent
 lcov --list coverage.info
 ```
 
-### Coverage on Windows
+`--ignore-errors` as above needs `lcov` 2. On Windows, run the tests of the `windows-release` preset under
+[OpenCppCoverage](https://github.com/OpenCppCoverage/OpenCppCoverage), as `.github/workflows/ci-windows.yml` does. Go back
+with `-DFALCONFIX_CODE_COVERAGE=OFF`: a build with coverage is slower and cannot be installed.
 
-On Windows, use [OpenCppCoverage](https://opencppcoverage.codeplex.com/) on the tests of the `windows-release` preset. The CI/CD workflow handles coverage automatically.
+## When something fails
 
-### Viewing Coverage Reports
-
-Coverage reports are automatically uploaded to [Codecov](https://app.codecov.io/gh/falcontradingtech/falconfix/) on every push to `main` and pull request.
-
+- **vcpkg does not find the commit of the baseline**: your clone is old. Update it with
+  `git -C "$VCPKG_ROOT" fetch --all --tags --prune`.
+- **An editor that needs `compile_commands.json`**: it is in `build/<preset>/`.
+- **To start from zero**: `cmake --preset linux-release --fresh` (CMake 3.24), or delete the folder of the preset.

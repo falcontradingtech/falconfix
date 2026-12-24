@@ -1,5 +1,5 @@
 ---
-applyTo: "src/include/falconfix/store/**,src/cpp/store/**,src/include/falconfix/config/**,src/cpp/config/**,src/include/falconfix/logger/**,src/cpp/logger/**"
+applyTo: "src/include/falconfix/store/**,src/include/falconfix/config/**,src/cpp/config/**,src/include/falconfix/logger/**,src/cpp/logger/**"
 ---
 # Store / config / logger rules
 - `MessageStore` interface: `storeOutgoing/storeIncoming/getOutgoing`, `next|set|incr{Sender,Target}SeqNum`, `reset`. New backends derive from `MessageStoreBase`, register in `MessageStoreFactory`, add `StoreType` enum value. All `noexcept`, return `FFStatus`. The session stores a message and takes its number before writing it to the socket; when the write fails it gives the number back with `setNextSenderSeqNum`, which forgets what was stored from that number on.

@@ -34,7 +34,7 @@ install(FILES
 
 install(DIRECTORY falcongen DESTINATION "${package_share}"
     PATTERN "__pycache__" EXCLUDE PATTERN "output" EXCLUDE PATTERN "templates" EXCLUDE PATTERN "compare.py" EXCLUDE)
-install(DIRECTORY falcongen/templates examples DESTINATION "${package_share}"
+install(DIRECTORY falcongen/templates examples docs DESTINATION "${package_share}"
     PATTERN "__pycache__" EXCLUDE PATTERN "store" EXCLUDE)
 install(FILES LICENSE README.md DESTINATION "${package_share}")
 

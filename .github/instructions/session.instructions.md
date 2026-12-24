@@ -1,5 +1,5 @@
 ---
-applyTo: "src/include/falconfix/session/**,src/cpp/session/**,src/include/falconfix/runtime/**,src/cpp/runtime/**,src/include/falconfix/app/**"
+applyTo: "src/include/falconfix/session/**,src/cpp/session/**,src/include/falconfix/runtime/**,src/include/falconfix/app/**"
 ---
 # Session / runtime rules
 - `SessionBase` is the abstract contract; the concrete session is one for every version, written by hand: `falconfix::Session<Dialect>` (`src/include/falconfix/session/session.h`, definitions in `session_impl.h`). The generator emits only the `Dialect` of each version (its session messages, dispatch and clock, `build/<preset>/generated/fix4x/include/falconfix/fix4x/engine/session.h`). What differs between versions is a column of `kSessionRules` (`session_rules.h`), never a copy of the session. `RejectReason` holds the wire values of 373.

@@ -24,7 +24,8 @@ Or both at once, as the test does: `ctest --preset linux-release -R example.fix4
 
 The engine (`FIXRuntime`) creates both, from the INI: the code has no log and no store to create. They are chosen for all
 the sessions in `[DEFAULT]`, or for one in its `[SESSION]`.
-`client.ini` and `server.ini` have every option, commented.
+`client.ini` and `server.ini` have every option of the two, commented; the other settings of a session are in
+[`docs/CONFIGURATION.md`](../../docs/CONFIGURATION.md).
 
 | `LogType` | |
 |---|---|
@@ -80,6 +81,7 @@ Copy `client.cpp` and `client.ini` and write a `CMakeLists.txt` as in the
   for each one received.
 - **A message received** comes as a `FIXMessageRef`: `message.is<T>()` tells whether it is a `T`, and `message.as<T>()`
   gives it.
-- **The settings** come from the INI (`SessionSettings::fromFile`). A mistake in it throws, with the reason.
+- **The settings** come from the INI (`SessionSettings::fromFile`). A line that is not valid throws, with the reason;
+  [a wrong name or value](../../docs/CONFIGURATION.md) does not.
 - **The engine** (`FIXRuntime`) opens the sessions with `start()`, sends with `sendToTarget(message, session)` and logs
   out with `stop()`.

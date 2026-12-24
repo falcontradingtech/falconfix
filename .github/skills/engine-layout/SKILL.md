@@ -21,8 +21,8 @@ The build writes it, not git. Per dictionary, in `build/<preset>/generated/fix4x
 `FIXMessageRef` is a type-erased view (`void* ptr`, `msgType`, `protocol`, `possDup/possResend`):
 ```cpp
 FFStatus fromApp(FIXMessageRef m, const SessionID &id) noexcept override {
-	if (m.is<fix44::ExecutionReport>()) {
-		const auto &er = m.as<fix44::ExecutionReport>();
+	if (m.is<fix44::messages::ExecutionReport>()) {
+		const auto &er = m.as<fix44::messages::ExecutionReport>();
 		...
 	}
 	return FF_OK();

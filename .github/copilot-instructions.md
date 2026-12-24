@@ -1,6 +1,6 @@
 # FalconFIX — Copilot Instructions
 
-C++20 FIX engine. CMake ≥3.21, MSVC (Windows) / GCC-Clang (Linux), GTest. Python generator in `falcongen/`.
+C++20 FIX engine. CMake ≥3.21, MSVC (Windows) / GCC (Linux) / Clang (macOS), GTest. Python generator in `falcongen/`.
 
 ## Layout
 | Path | Purpose | Editable |
@@ -14,6 +14,7 @@ C++20 FIX engine. CMake ≥3.21, MSVC (Windows) / GCC-Clang (Linux), GTest. Pyth
 | `falcongen/` | Python generator (`falcon-gen.py`, `code/`); its tests come from `tests/generators/` | yes |
 | `cmake/` | Macros `add_test_custom`, `add_benchmark_custom`, `falconfix_add_dictionary`; `Dictionaries.cmake` lists the FIX dictionaries; `FalconfixPackage.cmake` is the installed package | rarely |
 | `CMakeLists.txt`, `CMakePresets.json` | Root build config | rarely |
+| `docs/CONFIGURATION.md` | The settings of the INI: update it with every setting added, removed or changed | yes |
 | `build/` | Preset build output (vcpkg deps live here) | never (generated) |
 
 Dependency direction: `app → runtime → session → connection → socket`; session uses `engine`; never the reverse. Before touching more than one module, load skill `architecture-map`; for generated protocol code, skill `engine-layout`.
@@ -40,13 +41,12 @@ ctest --preset windows-debug --output-on-failure
 ```
 
 ## Style essentials (details: `.github/instructions/cpp.instructions.md`)
-Namespace `falconfix` (sub: `falconfix::socket`, `falconfix::test`). Files `snake_case.h/.cpp`; classes `PascalCase`; methods/functions `camelCase`; members `m_camelCase`; constants `UPPER_CASE`. `#pragma once`. Format with `.clang-format` (Allman braces, 4 spaces, 100 cols).
+Namespace `falconfix` (sub: `falconfix::socket`, `falconfix::test`). Files `snake_case.h/.cpp`; classes `PascalCase`; methods/functions `camelCase`; members `m_camelCase`; constants `UPPER_CASE`. `#pragma once`. 4 spaces, lines within 120 columns, `else` and `catch` below the `}`. Never run `clang-format` on a whole file: only on the lines you change.
 
 ## Agent behavior
 - **No invention:** if a symbol, macro, preset, path, or FIX field isn't in these docs or confirmed by search/opening the file, do not guess — search or ask. A wrong symbol that fails to compile costs more than a lookup.
 - **Command execution:** obey the user's most recent explicit instruction. If the user says they will run commands, do not run any — make the edits, give exact commands, wait for results. If the user authorizes execution, run them. Latest instruction overrides earlier ones; never change this policy on your own.
 - **Reference examples** (copy the pattern, don't reinvent): header `src/include/falconfix/connection/tcp_initiator_connection.h`; error codes/macros `src/include/falconfix/utils/error_codes.h` (or skill `error-codes`); `FIXApplication` impl + message handling `tests/app/app_test.cpp`; test suite `tests/session/session_logon_tests.cpp`.
 - **Skills on demand:** `architecture-map` (cross-module), `engine-layout` (generated FIX code), `build-test`, `falcongen-regenerate`, `add-module-test`, `error-codes`.
-- **Stall guard:**
 - Prefer file/search tools over terminal commands; use the terminal only when no other tool can do the job, one short command at a time, and run long tasks (builds, ctest) in the background and poll.
 - Do the work; don't restate these rules. Commit messages: what + why.

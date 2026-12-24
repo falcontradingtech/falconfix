@@ -1,6 +1,7 @@
 # FalconGen Usage Guide
 
-This guide explains how to use the FalconGen tools to generate code, set the size of the text fields, and build/run benchmarks and roundtrip tests.
+FalconGen writes the C++ of the messages of a FIX dictionary. Here is how to look at what it writes, to set the size of
+the text fields, and to test and measure the result.
 
 ## 1. Generating the Code
 
@@ -77,7 +78,3 @@ build/linux-release/benchmark/codec/codec_bench
 
 ctest --test-dir build/linux-release -R RoundTrip_FIX4_4
 ```
-
-## Notes
-- Make sure you have all prerequisites installed (Python 3, CMake, Ninja, C++ compiler, etc).
-- For advanced usage or troubleshooting, check the comments in each script or the main project README.
