@@ -157,7 +157,6 @@ TEST(SessionSettingsParsingTests, ParsesSslCertAndKeyFilesAndTuningOptions) {
 		"SocketMaxWriteChunkSize=1234\n"
 		"DisableHeartbeat=Y\n"
 		"IgnoreTestRequest=Y\n"
-		"SendRedundantResendRequests=Y\n"
 		"ResetOnLogon=Y\n"
 		"ResetOnLogout=Y\n"
 		"ResetOnDisconnect=Y\n"
@@ -177,7 +176,6 @@ TEST(SessionSettingsParsingTests, ParsesSslCertAndKeyFilesAndTuningOptions) {
 	EXPECT_EQ(cfg.connection.socketMaxWriteChunkSize, 1234U);
 	EXPECT_TRUE(cfg.connection.disableHeartbeat);
 	EXPECT_TRUE(cfg.connection.ignoreTestRequest);
-	EXPECT_TRUE(cfg.connection.sendRedundantResendRequests);
 	EXPECT_TRUE(cfg.connection.resetOnLogon);
 	EXPECT_TRUE(cfg.connection.resetOnLogout);
 	EXPECT_TRUE(cfg.connection.resetOnDisconnect);

@@ -141,7 +141,6 @@ public:
         out << "DisableHeartbeat=" << yn(c.disableHeartbeat) << "\n";
         out << "IgnoreTestRequest=" << yn(c.ignoreTestRequest) << "\n";
         out << "EnableResendRequest=" << yn(c.enableResendRequest) << "\n";
-        out << "SendRedundantResendRequests=" << yn(c.sendRedundantResendRequests) << "\n";
 
         out << "ResetOnLogon=" << yn(c.resetOnLogon) << "\n";
         out << "ResetOnLogout=" << yn(c.resetOnLogout) << "\n";

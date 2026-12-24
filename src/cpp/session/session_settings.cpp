@@ -319,16 +319,6 @@ parseSocketConnectEndpoints(const SessionConfig::Params &parameters) {
 
 
 
-SessionConfig::Dictionary
-SessionConfig::Dictionary::fromParams(const Params &parameters) {
-    Dictionary d;
-    d.dataDictionary = getOr(parameters, "DataDictionary");
-    d.transportDataDictionary = getOr(parameters, "TransportDataDictionary");
-    d.appDataDictionary = getOr(parameters, "AppDataDictionary");
-    d.defaultApplVerID = getOr(parameters, "DefaultApplVerID");
-    return d;
-}
-
 bool SessionConfig::Connection::valid() const noexcept {
     if (connectionType == ConnectionType::Initiator) {
         if (!socketConnectEndpoints.empty()) {
@@ -383,7 +373,6 @@ SessionConfig::Connection::fromParams(const Params &parameters) {
     c.disableHeartbeat = getBoolOr(parameters, "DisableHeartbeat", false);
     c.ignoreTestRequest = getBoolOr(parameters, "IgnoreTestRequest", false);
     c.enableResendRequest = getBoolOr(parameters, "EnableResendRequest", true);
-    c.sendRedundantResendRequests = getBoolOr(parameters, "SendRedundantResendRequests", false);
 
     c.resetOnLogon = getBoolOr(parameters, "ResetOnLogon", false);
     c.resetOnLogout = getBoolOr(parameters, "ResetOnLogout", false);
@@ -567,7 +556,6 @@ SessionSettings SessionSettings::fromConfig(const FIXConfig &cfg) {
         }
 
         sc.sessionID = buildSessionID(sc.parameters);
-        sc.dictionary = SessionConfig::Dictionary::fromParams(sc.parameters);
         sc.connection = SessionConfig::Connection::fromParams(sc.parameters);
         sc.storage = SessionConfig::Storage::fromParams(sc.parameters);
         sc.logging = SessionConfig::Logging::fromParams(sc.parameters);

@@ -22,15 +22,6 @@ struct SessionConfig {
         TransparentStringEqual
     >;
 
-    struct Dictionary {
-        std::string dataDictionary;
-        std::string transportDataDictionary;
-        std::string appDataDictionary;
-        std::string defaultApplVerID;
-
-        static Dictionary fromParams(const Params &parameters);
-    };
-
     struct Connection {
         struct Endpoint {
             std::string host;
@@ -58,7 +49,6 @@ struct SessionConfig {
         bool disableHeartbeat{false};
         bool ignoreTestRequest{false};
         bool enableResendRequest{true};
-        bool sendRedundantResendRequests{false};
 
         bool resetOnLogon{false};
         bool resetOnLogout{false};
@@ -147,7 +137,6 @@ struct SessionConfig {
     };
 
     SessionID sessionID;
-    Dictionary dictionary;
     Connection connection;
     Storage storage;
     Logging logging;
