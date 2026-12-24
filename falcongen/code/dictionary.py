@@ -11,7 +11,8 @@ order of the XML. An item is a field, a group or a component, and a component it
 component. Names are already C++ identifiers and types are upper case.
 """
 
-import xml.etree.ElementTree as ET
+# The XML is a file of who builds, like the source code: defusedxml would be one more package for everyone to install.
+import xml.etree.ElementTree as ET  # nosec B405  # nosemgrep
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterator, NamedTuple, Optional, Union
@@ -178,7 +179,7 @@ class Dictionary:
 
 def load(xml_path: Path, version: Optional[str] = None) -> Dictionary:
     """Reads the XML. The version comes from its root element, unless given."""
-    root = ET.parse(xml_path).getroot()
+    root = ET.parse(xml_path).getroot()  # nosec B314  # nosemgrep
     if not version:
         major, minor = root.get("major"), root.get("minor")
         if not major or not minor:

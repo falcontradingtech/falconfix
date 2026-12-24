@@ -46,7 +46,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
         base = Path(folder)
         with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
-            tar.extractall(base / "commit")
+            tar.extractall(base / "commit", filter="data")
         generate(base / "commit", base / "before")
         generate(ROOT, base / "after")
         command = ["git", "diff", "--no-index", *(["--stat"] if args.stat else []), "before", "after"]

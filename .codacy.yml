@@ -3,6 +3,9 @@ exclude_paths:
   - "tests/**"
   - "examples/**"
   - "benchmark/**"
+  # Tools of who develops falconfix: they run git and cmake, and are not in the package.
+  - "falcongen/compare.py"
+  - "packaging/check_package.py"
 
 exclude_paths_go:
   - "tests/**"

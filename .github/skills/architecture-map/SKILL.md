@@ -43,7 +43,7 @@ Outbound: `runtime.sendToTarget<Msg>` / session builds via `outbound_prepare`, `
 | store | `store/` | `MessageStore` (storeOutgoing/storeIncoming/getOutgoing, next*/set*/incr*SeqNum, reset), `Memory|File|NullMessageStore`, `MessageStoreFactory` | persistence for resend |
 | logger | `logger/` | `EngineLog` (`SpdlogEngineLog`, `NullEngineLog`), `MessageLog`, `LogFactory` | logs |
 | config | `config/` | `FIXConfig::parse/parseFile` (INI: `[DEFAULT]` + `[SESSION]` sections), `FIXConfig::ParseError` (throws) | settings source |
-| utils | `utils/` | `errors::Status`=`FFStatus`, `FastBuffer`, `FixedString`, `TickClock`, `IFile/File` | primitives |
+| utils | `utils/` | `errors::Status`=`FFStatus`, `FastBuffer`, `FixedString`, `TickClock` | primitives |
 
 ## SessionStatus
 `Disconnected → Connecting → Connected → LogonSent → LoggedOn → LogoutSent|LogoutReceived → Closing → Disconnected`. Flags in `SessionState`: sentLogon/receivedLogon/sentLogout/receivedLogout/awaitingResend/awaitingTestResponse, lastSentMs/lastReceivedMs. Change status only inside the engine session impl.

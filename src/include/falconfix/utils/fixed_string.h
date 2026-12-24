@@ -197,9 +197,7 @@ struct FixedString {
     }
 
     constexpr FixedString &append(const char *s) noexcept {
-        if (!s) return *this;
-        std::size_t len = std::strlen(s);
-        return append(s, len);
+        return s ? append(std::string_view(s)) : *this;
     }
 
     constexpr FixedString &append(const char *s, std::size_t count) noexcept {

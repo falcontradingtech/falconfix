@@ -38,7 +38,7 @@ const std::string *find(const SessionConfig::Params &p, std::string_view key) no
     return it == p.end() ? nullptr : &it->second;
 }
 
-std::string getOr(const SessionConfig::Params &p, std::string_view key, std::string fallback = {}) {
+std::string getOr(const SessionConfig::Params &p, std::string_view key, const std::string &fallback = {}) {
     const std::string *text = find(p, key);
     return text ? *text : fallback;
 }

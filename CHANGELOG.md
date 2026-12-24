@@ -12,7 +12,8 @@ If you used the code of the repository before it, almost everything around your 
   `falconfix_add_dictionary`. It needs Python 3.9.
 - **FalconFIX is a library**, with `FetchContent` or `find_package`. `create_project.py` and the build scripts are gone:
   start from one of the [examples](examples/README.md).
-- **The headers** are in `<falconfix/...>`, and the ones of a version in `<falconfix/fix44/...>`.
+- **The headers** are in `<falconfix/...>`, and the ones of a version in `<falconfix/fix44/...>`. `utils/file.h`,
+  `utils/ifile.h` and `utils/expected.h`, which nothing used, are gone.
 - **The dictionaries** of FIX 4.2 and 4.4 come from the official files of the FIX Trading Community. The other versions
   are not included. FIX 4.3 works with an XML of yours.
 - **The INI is checked.** An unknown name, a value that cannot be read or a missing required setting stops the program

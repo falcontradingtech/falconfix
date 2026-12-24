@@ -5,16 +5,14 @@
 // The definitions of session.h. Only the generated engine/session.cpp of each version includes this file, to
 // instantiate its session once.
 
-#include <array>
-#include <cinttypes>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <utility>
 #include <vector>
 
 #include <falconfix/session/session.h>
 #include <falconfix/session/session_tags.h>
+#include <falconfix/utils/fixed_string.h>
 #include <falconfix/utils/string_utils.h>
 
 namespace falconfix {
@@ -303,9 +301,9 @@ FFStatus Session<Dialect>::handleMalformedFrame(const TCPFrameView &frame, const
 // right. The peer is told why and the connection ends; whoever runs the session decides which side is to be reset.
 template<typename Dialect>
 FFStatus Session<Dialect>::refuseLowSeqNum(const TCPFrameView &frame) noexcept {
-    std::array<char, 96> text{};
-    (void)std::snprintf(text.data(), text.size(), "MsgSeqNum too low, expecting %" PRId64 " but received %" PRId64,
-                        m_store->nextTargetSeqNum(), frame.msgSeqNum);
+    FixedString<96> text;
+    text.append("MsgSeqNum too low, expecting ").append(int64_t{m_store->nextTargetSeqNum()});
+    text.append(" but received ").append(int64_t{frame.msgSeqNum});
     m_log->event(m_sidText, text.data());
 
     const FFStatus error = FF_FIX_SESSION_ERR(SEQ_NUM_TOO_LOW, session_tags::MsgSeqNum);
