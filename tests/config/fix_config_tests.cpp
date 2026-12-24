@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <falconfix/config/fix_config.h>
+#include <support/test_runtime_support.h>
 #include <fstream>
 #include <sstream>
 #include <filesystem>
@@ -11,8 +12,7 @@ class FIXConfigTests : public ::testing::Test
 {
 protected:
 	std::string createTempFile(const std::string &content) {
-		static int counter = 0;
-		std::string filename = "test_config_" + std::to_string(++counter) + ".ini";
+		const std::string filename = falconfix::test::uniqueTempPath("config").string();
 		std::ofstream file(filename);
 		file << content;
 		file.close();

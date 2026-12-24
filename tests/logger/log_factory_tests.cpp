@@ -14,6 +14,7 @@
 #include <falconfix/config/fix_config.h>
 #include <falconfix/logger/log_factory.h>
 #include <falconfix/session/session_config.h>
+#include <support/test_runtime_support.h>
 
 namespace falconfix {
 
@@ -75,9 +76,7 @@ TEST_F(LogFactorySessionLogTest, ReturnsNullLogWhenLogTypeIsNone) {
 }
 
 TEST_F(LogFactorySessionLogTest, FileLogWritesIncomingOutgoingAndEventToFiles) {
-	const auto dir = std::filesystem::temp_directory_path() /
-					 ("falconfix-logtest-" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()) + "-file");
-	std::filesystem::remove_all(dir);
+	const auto dir = falconfix::test::uniqueTempPath("log_file");
 
 	auto config = makeConfig("FILE_S", "FILE_T", LogType::File);
 	config.logging.file.path = dir.string();
@@ -126,8 +125,7 @@ static void writeEvents(const SessionConfig &config, std::initializer_list<const
 }
 
 TEST_F(LogFactorySessionLogTest, FileLogGoesOnInTheSameFile) {
-	const auto dir = std::filesystem::temp_directory_path() / "falconfix-logtest-append";
-	std::filesystem::remove_all(dir);
+	const auto dir = falconfix::test::uniqueTempPath("log_append");
 	auto config = makeConfig("APP_S", "APP_T", LogType::File);
 	config.logging.file.path = dir.string();
 
@@ -141,8 +139,7 @@ TEST_F(LogFactorySessionLogTest, FileLogGoesOnInTheSameFile) {
 }
 
 TEST_F(LogFactorySessionLogTest, FileLogRotatesBySizeAndKeepsTheOldFiles) {
-	const auto dir = std::filesystem::temp_directory_path() / "falconfix-logtest-size";
-	std::filesystem::remove_all(dir);
+	const auto dir = falconfix::test::uniqueTempPath("log_size");
 	auto config = makeConfig("ROT_S", "ROT_T", LogType::File);
 	config.logging.file.path = dir.string();
 	config.logging.file.pattern = "%v";
@@ -160,8 +157,7 @@ TEST_F(LogFactorySessionLogTest, FileLogRotatesBySizeAndKeepsTheOldFiles) {
 }
 
 TEST_F(LogFactorySessionLogTest, FileLogRotatesDaily) {
-	const auto dir = std::filesystem::temp_directory_path() / "falconfix-logtest-daily";
-	std::filesystem::remove_all(dir);
+	const auto dir = falconfix::test::uniqueTempPath("log_daily");
 	auto config = makeConfig("DAY_S", "DAY_T", LogType::File);
 	config.logging.file.path = dir.string();
 	config.logging.file.rotateDaily = true;
@@ -241,8 +237,7 @@ TEST_F(LogFactorySessionLogTest, ScreenLogWithoutHumanReadableFIXKeepsRawMessage
 }
 
 TEST_F(LogFactorySessionLogTest, SanitizesSessionIdWithSpecialCharacters) {
-	const auto dir = std::filesystem::temp_directory_path() / "falconfix-logtest-sanitize";
-	std::filesystem::remove_all(dir);
+	const auto dir = falconfix::test::uniqueTempPath("log_sanitize");
 
 	auto config = makeConfig("SEND/01", "TGT:02", LogType::File);
 	config.sessionID = SessionID("FIX.4.2", "SEND/01", "TGT:02");
@@ -286,8 +281,7 @@ TEST_F(LogFactorySessionLogTest, EngineLogIsNullWithoutASessionThatLogs) {
 }
 
 TEST_F(LogFactorySessionLogTest, EngineLogUsesTheFirstSessionThatLogs) {
-	const auto dir = std::filesystem::temp_directory_path() / "falconfix-logtest-engine";
-	std::filesystem::remove_all(dir);
+	const auto dir = falconfix::test::uniqueTempPath("log_engine");
 	const auto settings = SessionSettings::fromConfig(FIXConfig::parse(
 		"[DEFAULT]\nConnectionType=acceptor\nSocketAcceptPort=5001\nBeginString=FIX.4.4\nSenderCompID=S\n"
 		"[SESSION]\nTargetCompID=QUIET\nLogType=none\n"

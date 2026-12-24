@@ -174,8 +174,7 @@ TEST(FIXRuntimeTests, DisconnectForTestClosesKnownSessionAndRejectsUnknown) {
 TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 	spdlog::drop_all();
 
-	const auto dir = std::filesystem::path(::testing::TempDir()) / "falconfix-unknown-begin-string";
-	std::filesystem::remove_all(dir);
+	const auto dir = falconfix::test::uniqueTempPath("unknown_begin_string");
 	const bool loggingDisabled = falconfix::LogFactory::isLoggingDisabled();
 	falconfix::LogFactory::setLoggingDisabled(false);
 
@@ -228,8 +227,7 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 TEST(FIXRuntimeTests, AcceptorBindFailureIsReported) {
 	spdlog::drop_all();
 
-	const auto dir = std::filesystem::path(::testing::TempDir()) / "falconfix-bind-failure";
-	std::filesystem::remove_all(dir);
+	const auto dir = falconfix::test::uniqueTempPath("bind_failure");
 	const bool loggingDisabled = falconfix::LogFactory::isLoggingDisabled();
 	falconfix::LogFactory::setLoggingDisabled(false);
 

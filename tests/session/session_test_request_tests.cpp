@@ -13,6 +13,7 @@
 #include <falconfix/runtime/fix_runtime.h>
 
 #include <support/app_test_support.h>
+#include <support/test_runtime_support.h>
 
 namespace {
 
@@ -59,7 +60,7 @@ static constexpr std::string_view serverCfg = R"ini(
 [DEFAULT]
 ConnectionType=acceptor
 SocketAcceptHost=127.0.0.1
-SocketAcceptPort=32012
+SocketAcceptPort={port}
 HeartBtInt=30
 StoreType=memory
 LogType=screen
@@ -75,7 +76,7 @@ static constexpr std::string_view clientCfg = R"ini(
 [DEFAULT]
 ConnectionType=initiator
 SocketConnectHost=127.0.0.1
-SocketConnectPort=32012
+SocketConnectPort={port}
 HeartBtInt=1
 DisableHeartbeat=Y
 StoreType=memory
@@ -98,8 +99,9 @@ TEST(FIXSessionTests, SendsTestRequestAfterInactivity) {
     TestApp serverApp;
     TestApp clientApp;
 
-    auto serverSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(serverCfg));
-    auto clientSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(clientCfg));
+    const int32_t port = falconfix::test::findFreeLoopbackPort();
+    auto serverSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(falconfix::test::withPort(serverCfg, port)));
+    auto clientSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(falconfix::test::withPort(clientCfg, port)));
 
     falconfix::FIXRuntime serverEngine(serverApp, std::move(serverSettings), socketEngine);
     falconfix::FIXRuntime clientEngine(clientApp, std::move(clientSettings), socketEngine);

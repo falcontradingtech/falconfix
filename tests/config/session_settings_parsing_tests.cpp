@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -11,6 +10,7 @@
 #include <falconfix/config/fix_config.h>
 #include <falconfix/session/session_settings.h>
 #include <falconfix/session/session_types.h>
+#include <support/test_runtime_support.h>
 
 namespace {
 
@@ -351,9 +351,7 @@ TEST(SessionSettingsParsingTests, LogonTimeoutIsReadInSecondsOrMilliseconds) {
 }
 
 TEST(SessionSettingsParsingTests, FromFileLoadsSettingsFromDisk) {
-	const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-	const auto path = std::filesystem::temp_directory_path() /
-		("falconfix_settings_" + std::to_string(stamp) + ".ini");
+	const auto path = falconfix::test::uniqueTempPath("settings");
 
 	{
 		std::ofstream out(path);

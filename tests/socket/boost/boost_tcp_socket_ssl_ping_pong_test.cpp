@@ -152,7 +152,7 @@ falconfix::socket::SocketOptions makeSSLSocketOptions() {
 } // namespace
 
 TEST(SocketSSLBoostTests, PingPongOverLoopback) {
-    constexpr uint16_t kPort = 32103;
+    const auto kPort = static_cast<uint16_t>(falconfix::test::findFreeLoopbackPort());
 
     falconfix::socket::BoostSocketContext engine;
     ASSERT_TRUE(engine.start(2));
@@ -205,7 +205,7 @@ TEST(SocketSSLBoostTests, PingPongOverLoopback) {
 }
 
 TEST(SocketSSLBoostTests, AsyncPingPongOverLoopback) {
-    constexpr uint16_t kPort = 32104;
+    const auto kPort = static_cast<uint16_t>(falconfix::test::findFreeLoopbackPort());
 
     falconfix::socket::BoostSocketContext engine;
     ASSERT_TRUE(engine.start(2));
@@ -316,7 +316,7 @@ TEST(SocketSSLBoostTests, WritesLeaveInTheOrderOfTheCalls) {
 }
 
 TEST(SocketSSLBoostTests, ClientSendsConfiguredServerNameInTLSHandshake) {
-    constexpr uint16_t kPort = 32108;
+    const auto kPort = static_cast<uint16_t>(falconfix::test::findFreeLoopbackPort());
 
     falconfix::socket::BoostSocketContext engine;
     ASSERT_TRUE(engine.start(2));
@@ -375,7 +375,7 @@ TEST(SocketSSLBoostTests, ClientSendsConfiguredServerNameInTLSHandshake) {
 }
 
 TEST(SocketSSLBoostTests, ServerListenFailsWithoutCredentials) {
-    constexpr uint16_t kPort = 32105;
+    const auto kPort = static_cast<uint16_t>(falconfix::test::findFreeLoopbackPort());
 
     falconfix::socket::BoostSocketContext engine;
     ASSERT_TRUE(engine.start(2));
@@ -407,7 +407,7 @@ TEST(SocketSSLBoostTests, ServerListenFailsWithoutCredentials) {
 }
 
 TEST(SocketSSLBoostTests, ClientFailsWhenCAFileIsInvalid) {
-    constexpr uint16_t kPort = 32106;
+    const auto kPort = static_cast<uint16_t>(falconfix::test::findFreeLoopbackPort());
 
     falconfix::socket::BoostSocketContext engine;
     ASSERT_TRUE(engine.start(2));

@@ -7,6 +7,7 @@
 #include <falconfix/socket/boost/boost_socket_context.h>
 
 #include <support/app_test_support.h>
+#include <support/test_runtime_support.h>
 
 #include <spdlog/spdlog.h>
 
@@ -55,7 +56,7 @@ static constexpr std::string_view serverCfg = R"ini(
 [DEFAULT]
 ConnectionType=acceptor
 SocketAcceptHost=127.0.0.1
-SocketAcceptPort=32011
+SocketAcceptPort={port}
 HeartBtInt=5
 StoreType=memory
 LogType=screen
@@ -70,7 +71,7 @@ static constexpr std::string_view clientCfg = R"ini(
 [DEFAULT]
 ConnectionType=initiator
 SocketConnectHost=127.0.0.1
-SocketConnectPort=32011
+SocketConnectPort={port}
 HeartBtInt=5
 StoreType=memory
 LogType=screen
@@ -92,14 +93,15 @@ TEST(FIXSessionTests, ClientServerLogonHandshake) {
     TestApp serverApp;
     TestApp clientApp;
 
+    const int32_t port = falconfix::test::findFreeLoopbackPort();
     auto serverSettings =
         falconfix::SessionSettings::fromConfig(
-            falconfix::FIXConfig::parse(serverCfg)
+            falconfix::FIXConfig::parse(falconfix::test::withPort(serverCfg, port))
         );
 
     auto clientSettings =
         falconfix::SessionSettings::fromConfig(
-            falconfix::FIXConfig::parse(clientCfg)
+            falconfix::FIXConfig::parse(falconfix::test::withPort(clientCfg, port))
         );
 
     falconfix::FIXRuntime serverEngine(serverApp, std::move(serverSettings), socketEngine);

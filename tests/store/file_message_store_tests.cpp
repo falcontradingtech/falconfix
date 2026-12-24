@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <chrono>
 #include <climits>
 #include <cstdint>
 #include <filesystem>
@@ -15,13 +14,12 @@
 #include <falconfix/store/file_message_store.h>
 #include <falconfix/store/memory_message_store.h>
 #include <falconfix/store/message_store_factory.h>
+#include <support/test_runtime_support.h>
 
 namespace {
 
 std::filesystem::path makeTempStorePath(const char *suffix) {
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-    auto path = std::filesystem::temp_directory_path() /
-        (std::string("falconfix_store_tests_") + suffix + "_" + std::to_string(stamp));
+    const auto path = falconfix::test::uniqueTempPath(std::string("store_tests_") + suffix);
     std::filesystem::create_directories(path);
     return path;
 }

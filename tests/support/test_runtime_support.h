@@ -5,13 +5,17 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
+#include <string>
+#include <string_view>
 #include <thread>
 
 #ifdef _WIN32
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <process.h>
 #pragma comment(lib, "Ws2_32.lib")
 
 #else
@@ -102,6 +106,29 @@ inline int32_t nextTestPort() noexcept {
     return findFreeLoopbackPort();
 }
 
+// An INI text with the port of this run in the place of each {port}.
+inline std::string withPort(std::string_view ini, int32_t port) {
+    constexpr std::string_view mark = "{port}";
+    std::string text(ini);
+    for (auto at = text.find(mark); at != std::string::npos; at = text.find(mark, at)) {
+        text.replace(at, mark.size(), std::to_string(port));
+    }
+    return text;
+}
+
+// A temporary path of this process only, still free: the tests run at the same time in several processes.
+inline std::filesystem::path uniqueTempPath(const std::string &name) {
+    static std::atomic<uint32_t> counter{0};
+#ifdef _WIN32
+    const auto pid = ::_getpid();
+#else
+    const auto pid = ::getpid();
+#endif
+    const auto path = std::filesystem::temp_directory_path() /
+        ("falconfix_" + name + "_" + std::to_string(pid) + "_" + std::to_string(++counter));
+    std::filesystem::remove_all(path);
+    return path;
+}
 
 inline int64_t hms(int64_t hour, int64_t minute, int64_t second = 0) noexcept {
     return hour * 3600 + minute * 60 + second;

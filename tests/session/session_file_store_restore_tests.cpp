@@ -24,9 +24,7 @@
 namespace {
 
 std::filesystem::path makeTempStorePath(const char *suffix) {
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-    auto path = std::filesystem::temp_directory_path() /
-        (std::string("falconfix_session_store_restore_") + suffix + "_" + std::to_string(stamp));
+    const auto path = falconfix::test::uniqueTempPath(std::string("session_store_restore_") + suffix);
     std::filesystem::create_directories(path);
     return path;
 }
