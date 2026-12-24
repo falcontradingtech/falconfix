@@ -281,8 +281,8 @@ class _Sampler:
     def message(self, message) -> str:
         delim = self.cfg["_delim"]
         parts = [f"8={self.begin_string}{delim}", f"9=000000{delim}", f"35={message.msgtype}{delim}"]
-        for kind, name, target in self.header.items if self.header else []:
-            if kind == "field" and target.required and self.numbers[name] not in (8, 9, 35):
+        for kind, name, _target, required in self.header.items if self.header else []:
+            if kind == "field" and required and self.numbers[name] not in (8, 9, 35):
                 value = self.cfg["header_defaults"].get(name)
                 parts.append(self._tag(name, self._value(name) if value is None else value))
         parts += self._items(message)
@@ -297,8 +297,8 @@ class _Sampler:
     def _items(self, scope: Scope) -> list[str]:
         out = []
         data_of = {length: data for data, length in scope.data_lengths().items()}
-        for kind, name, target in scope.items:
-            if kind == "field" and (target.required or not self.cfg["only_required"]):
+        for kind, name, target, required in scope.items:
+            if kind == "field" and (required or not self.cfg["only_required"]):
                 out.append(self._tag(name, len(str(self._value(data_of[name]))) if name in data_of else self._value(name)))
             elif kind == "group":
                 out += self._group(name, target)

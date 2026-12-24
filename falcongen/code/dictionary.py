@@ -47,7 +47,6 @@ class Field:
 @dataclass
 class FieldUse:
     """A field inside a scope."""
-    required: bool
     is_length: bool = False
     is_data: bool = False
 
@@ -57,6 +56,7 @@ class Item(NamedTuple):
     kind: str  # "field", "group" or "component"
     name: str
     target: Union[FieldUse, "Scope"]
+    required: bool = False
 
 
 @dataclass
@@ -79,6 +79,14 @@ class Scope:
             nested = item.target.first_tag()
             if nested:
                 return nested
+        return None
+
+    def required_tag(self) -> Optional[Item]:
+        """The first required field or group, looking into the required components."""
+        for item in self.items:
+            found = item if item.kind != "component" else item.target.required_tag()
+            if item.required and found:
+                return found
         return None
 
     def tag_names(self) -> list[str]:
@@ -201,14 +209,13 @@ def load(xml_path: Path, version: Optional[str] = None) -> Dictionary:
             if name not in known:
                 raise ValueError(f"{scope.name} has the {child.tag} {name}, which the dictionary does not define")
             if child.tag == "field":
-                target = FieldUse(required=child.get("required") == "Y",
-                                  is_length=types[name] == "LENGTH" or name.endswith(("Len", "Length")),
+                target = FieldUse(is_length=types[name] == "LENGTH" or name.endswith(("Len", "Length")),
                                   is_data=types[name] in DATA_TYPES)
             elif child.tag == "group":
                 target = read(Scope(name), child)
             else:
                 target = components[name]
-            scope.items.append(Item(child.tag, name, target))
+            scope.items.append(Item(child.tag, name, target, child.get("required") == "Y"))
         return scope
 
     def read_part(name: str) -> Optional[Scope]:

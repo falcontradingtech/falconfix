@@ -69,7 +69,7 @@ public:
 TEST(AppModelTests, SendToTargetCallsRegisteredToAppHandler) {
     MyApplication app;
 
-    app_test_support::TestMessage msg;
+    app_test_support::TestMessage msg = app_test_support::testMessage();
 
     const falconfix::SessionID sid(
         app_test_support::beginString(),

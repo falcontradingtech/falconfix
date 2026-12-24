@@ -621,7 +621,7 @@ TEST(SessionBeforeLogonTests, AnApplicationMessageDoesNotLeaveBeforeTheLogon) {
 	session->bindConnection(connection);
 	ASSERT_TRUE(base->onConnected().ok());
 
-	app_test_support::TestMessage msg;
+	app_test_support::TestMessage msg = app_test_support::testMessage();
 	EXPECT_EQ(session->send(msg).code, falconfix::errors::code::fix::session::NOT_LOGGED_ON);
 	EXPECT_TRUE(connection.writes.empty());
 	EXPECT_EQ(session->nextSenderSeqNumForTest(), 1);
@@ -932,18 +932,34 @@ TEST_P(SessionFaultTests, TheRejectNamesTheMissingField) {
 	ASSERT_TRUE(feed(inbound("A", 1, {{52, now}, {98, "0"}, {108, "30"}})).ok());
 
 	const std::string_view one = "1";
-	expectMissing(inbound("D", 2, {{52, now}, {55, "A"}, {54, one}, {60, now}, {38, one}, {40, one}}), "11");
+	int64_t seq = 2;
+	expectMissing(inbound("D", seq++, {{52, now}, {55, "A"}, {54, one}, {60, now}, {38, one}, {40, one}}), "11");
+	expectMissing(inbound("X", seq++, {{52, now}}), "268"); // the whole group
 
 	if (GetParam().version == falconfix::ProtocolVersion::FIX43) {
 		// The Instrument has a SecurityID, and no Symbol.
-		expectMissing(inbound("D", 3, {{52, now}, {11, one}, {48, "X"}, {54, one}, {60, now}, {38, one}, {40, one}}), "55");
+		expectMissing(inbound("D", seq++, {{52, now}, {11, one}, {48, "X"}, {54, one}, {60, now}, {38, one}, {40, one}}), "55");
 	}
 	else {
 		// The second order of the list has no Side.
-		expectMissing(inbound("E", 3, {{52, now}, {66, one}, {394, one}, {68, "2"}, {73, "2"},
-									   {11, "A"}, {67, one}, {55, "A"}, {54, one}, {11, "B"}, {67, "2"}, {55, "A"}}), "54");
+		expectMissing(inbound("E", seq++, {{52, now}, {66, one}, {394, one}, {68, "2"}, {73, "2"},
+										   {11, "A"}, {67, one}, {55, "A"}, {54, one}, {38, one},
+										   {11, "B"}, {67, "2"}, {55, "A"}, {38, one}}), "54");
 	}
-	EXPECT_EQ(session->nextTargetSeqNumForTest(), 4);
+	if (GetParam().version != falconfix::ProtocolVersion::FIX42) {
+		// The whole Instrument.
+		expectMissing(inbound("D", seq++, {{52, now}, {11, one}, {54, one}, {60, now}, {38, one}, {40, one}}), "55");
+	}
+	if (GetParam().version == falconfix::ProtocolVersion::FIX44) {
+		// Any field of the Instrument is enough, but the whole OrderQtyData is missing.
+		expectMissing(inbound("D", seq++, {{52, now}, {11, one}, {48, "X"}, {54, one}, {60, now}, {40, one}}), "38");
+	}
+
+	// The count of the group came: a book with nothing in it.
+	app.inbound = 0;
+	EXPECT_TRUE(feed(inbound("X", seq++, {{52, now}, {268, "0"}})).ok());
+	EXPECT_EQ(app.inbound, 1);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), seq);
 }
 
 // The application never gets a value that was not sent: it is refused, with the field.

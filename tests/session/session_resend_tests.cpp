@@ -220,15 +220,15 @@ TEST(FIXSessionTests, ResendRequestReplaysApplicationMessageWithPossDup) {
     ASSERT_NE(serverSession, nullptr);
     ASSERT_NE(clientSession, nullptr);
 
-    app_test_support::TestMessage msg1;
+    app_test_support::TestMessage msg1 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg1, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-    app_test_support::TestMessage msg2;
+    app_test_support::TestMessage msg2 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg2, serverSid); // 34=2
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-    app_test_support::TestMessage msg3;
+    app_test_support::TestMessage msg3 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg3, serverSid); // 34=3
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
@@ -245,7 +245,7 @@ TEST(FIXSessionTests, ResendRequestReplaysApplicationMessageWithPossDup) {
     // force artificial gap: client expects 3 again
     clientSession->setNextTargetSeqNumForTest(3);
 
-    app_test_support::TestMessage msg4;
+    app_test_support::TestMessage msg4 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg4, serverSid); // 34=4
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
@@ -356,7 +356,7 @@ TEST(FIXSessionTests, ResendRequestGroupsGapFillsAndReplaysAppMessages) {
 
     serverSession->setNextSenderSeqNumForTest(4); // leave seq=3 missing
 
-    app_test_support::TestMessage app4;
+    app_test_support::TestMessage app4 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(app4, serverSid); // seq=4
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
@@ -491,15 +491,15 @@ TEST(FIXSessionTests, DisableEnableResendRequestSuppressesAutomaticResendRequest
     auto *clientSession = clientEngine.findSession(clientSid);
     ASSERT_NE(clientSession, nullptr);
 
-    app_test_support::TestMessage msg1;
+    app_test_support::TestMessage msg1 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg1, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-    app_test_support::TestMessage msg2;
+    app_test_support::TestMessage msg2 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg2, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-    app_test_support::TestMessage msg3;
+    app_test_support::TestMessage msg3 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg3, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
@@ -516,7 +516,7 @@ TEST(FIXSessionTests, DisableEnableResendRequestSuppressesAutomaticResendRequest
     clientApp.clearReplayFrames();
     clientSession->setNextTargetSeqNumForTest(3);
 
-    app_test_support::TestMessage msg4;
+    app_test_support::TestMessage msg4 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg4, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 

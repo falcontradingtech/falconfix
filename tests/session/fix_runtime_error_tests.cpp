@@ -99,7 +99,7 @@ TEST(FIXRuntimeTests, SendAndLogoutToUnknownSessionFails) {
 
 	const falconfix::SessionID unknownSid(app_test_support::beginString(), "NOPE", "NADA");
 
-	app_test_support::TestMessage msg;
+	app_test_support::TestMessage msg = app_test_support::testMessage();
 	EXPECT_FALSE(engine.sendToTarget(msg, unknownSid).ok());
 	EXPECT_FALSE(engine.sendLogout(unknownSid, "no such session").ok());
 

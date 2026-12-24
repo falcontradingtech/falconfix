@@ -7,7 +7,8 @@
 cpp_class.py - The C++ class of a scope of the dictionary, as class_header.py and class_source.py write it.
 
 A message, the header, the trailer, a component and the entry of a repeating group are all the same class: fields with
-a presence bit each, components as members and groups as vectors of a nested struct. The Kind says what changes.
+a presence bit each, components as members and groups as vectors of a nested struct, with a presence bit for the
+count that was received. The Kind says what changes.
 """
 
 import textwrap
@@ -37,8 +38,6 @@ class CppField:
     number: int
     fix_type: str
     cpp_type: str
-    required: bool
-    bit: int
     text: TextSize  # of a text field
 
 
@@ -62,13 +61,24 @@ class CppClass:
         return [item for item in self.items if item.kind == "component"]
 
     @property
+    def bits(self) -> dict[str, int]:
+        """The presence bits: the fields, then the groups."""
+        return {name: bit for bit, name in enumerate([*self.fields, *(group.name for group in self.groups)])}
+
+    @property
+    def required_bits(self) -> dict[str, int]:
+        """The bits of the required fields and groups, in the order of the dictionary."""
+        bits = self.bits
+        return {item.name: bits[item.name] for item in self.items if item.required and item.kind != "component"}
+
+    @property
     def in_components(self) -> bool:
         return self.kind in COMPONENT_KINDS
 
     @property
     def nwords(self) -> int:
         """The words of the presence bitmap."""
-        return max(1, (len(self.fields) + 63) // 64)
+        return max(1, (len(self.bits) + 63) // 64)
 
     @property
     def max_encode_size(self) -> int:
@@ -91,8 +101,7 @@ def build(dictionary: Dictionary, sizes: TextSizes, kind: Kind, scope: Scope) ->
                 fix_type = types[item.name]
                 text = sizes.of(item.name, fix_type)
                 cls.fields[item.name] = CppField(item.name, numbers[item.name], fix_type,
-                                                 resolve_cpp_type(fix_type, text.characters), item.target.required,
-                                                 bit=len(cls.fields), text=text)
+                                                 resolve_cpp_type(fix_type, text.characters), text)
             elif item.kind == "group":
                 cls.groups.append(make(group_kind, item.target, f"{cls.qualified_name}::"))
         return cls

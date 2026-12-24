@@ -65,21 +65,17 @@ def _nested_structs(cls: CppClass) -> str:
 
 def _private(cls: CppClass) -> str:
     structs = _nested_structs(cls)
-    if cls.kind == Kind.GROUPS_COMPONENT:
-        out = "".join(_bit(group.name, bit) for bit, group in enumerate(cls.groups))
-        out += "static constexpr uint64_t REQUIRED = 0ULL;\n"
-    else:
-        out = "".join(_bit(entry.name, entry.bit) for entry in cls.fields.values())
-        if structs and cls.kind in (Kind.MESSAGE, Kind.PART):
-            out += "\n" + structs
-        out += "\n" + _required(cls)
+    out = "".join(_bit(name, bit) for name, bit in cls.bits.items())
+    if structs and cls.kind in (Kind.MESSAGE, Kind.PART):
+        out += "\n" + structs
+    out += "\n" + _required(cls)
     out += f"static constexpr std::size_t MAX_ENCODE_SIZE = {cls.max_encode_size};\n\n"
     if cls.kind in (Kind.MESSAGE_GROUP, Kind.COMPONENT_GROUP):
         out += structs
     if cls.kind == Kind.MESSAGE:
         out += "Header m_Header{};\nTrailer m_Trailer{};\n\n"
 
-    for kind, name, _target in cls.items:
+    for kind, name, *_ in cls.items:
         if kind == "field":
             entry = cls.fields[name]
             initial = "" if is_string_like(entry.fix_type) else f"fields::NULL_{entry.fix_type}"
@@ -103,7 +99,7 @@ def _bit(name: str, bit: int) -> str:
 
 
 def _required(cls: CppClass) -> str:
-    bits = [entry.bit for entry in cls.fields.values() if entry.required]
+    bits = cls.required_bits.values()
     if cls.nwords == 1:
         masks = [f"(1ULL << {bit})" for bit in bits]
         value = "=\n    " + " |\n    ".join(masks) if len(masks) > 1 else "= " + (masks[0] if masks else "0ULL")
@@ -130,7 +126,7 @@ def _public(cls: CppClass, namespace: str) -> str:
                 f"static constexpr std::string_view MSGTYPE = \"{cls.scope.msgtype}\";\n"
                 f"static constexpr bool IS_ADMIN = {'true' if is_admin else 'false'};\n\n")
     out += ("// lifecycle\nvoid reset() noexcept;\n\n"
-            "// validation: the tag of the first required field without a value, or 0\n"
+            "// validation: the tag of the first required field, group or component that is missing, or 0\n"
             "int32_t missingField() const noexcept;\n"
             "bool checkRequired() const noexcept { return missingField() == 0; }\n\n")
     out += _decode_and_encode(cls) + _compute_buffer_size(cls)
@@ -191,7 +187,7 @@ def _accessors(cls: CppClass) -> str:
     if cls.kind == Kind.MESSAGE:
         out += _reference_accessors("Header", "Header", "m_Header")
         out += _reference_accessors("Trailer", "Trailer", "m_Trailer") + "\n"
-    for kind, name, _target in cls.items:
+    for kind, name, *_ in cls.items:
         if kind == "field":
             out += f"const types::{cls.fields[name].cpp_type} &get{name}() const noexcept {{ return m_{name}; }}\n"
         elif kind == "component":
@@ -205,13 +201,13 @@ def _accessors(cls: CppClass) -> str:
 
 def _mutators(cls: CppClass) -> str:
     out = "\n// mutators\n"
-    for kind, name, _target in cls.items:
+    for kind, name, *_ in cls.items:
         if kind == "field":
             entry = cls.fields[name]
             is_text = is_string_like(entry.fix_type)
             value = "falconfix::TextRef" if is_text else f"types::{entry.cpp_type}"
             store = f"m_{name}.assign(v);" if is_text else f"m_{name} = v;"
-            word, mask = _presence_bit(cls, name)
+            word, mask = presence_bit(cls, name)
             out += f"void set{name}({value} v) noexcept {{ {store} {word} |= {mask}; }}\n"
         elif kind == "group":
             out += (f"void add{name}Group(const {name} &item) {{ m_{name}Group.push_back(item); }}\n"
@@ -219,7 +215,7 @@ def _mutators(cls: CppClass) -> str:
     return out
 
 
-def _presence_bit(cls: CppClass, name: str) -> tuple[str, str]:
+def presence_bit(cls: CppClass, name: str) -> tuple[str, str]:
     if cls.nwords == 1:
         return "m_presence", f"(1ULL << P_{name})"
     return f"m_presence[_presence_word(P_{name})]", f"_presence_mask(P_{name})"
@@ -233,9 +229,9 @@ def _presence(cls: CppClass) -> str:
     body += "".join(f"if (m_{item.name}.hasAnySet()) {{ return true; }}\n" for item in cls.components)
     body += "".join(f"if (!m_{group.name}Group.empty()) {{ return true; }}\n" for group in cls.groups)
     out = f"\n// presence\nbool hasAnySet() const noexcept {{\n{indent(body)}    return false;\n}}\n"
-    for kind, name, _target in cls.items:
+    for kind, name, *_ in cls.items:
         if kind == "field":
-            word, mask = _presence_bit(cls, name)
+            word, mask = presence_bit(cls, name)
             out += f"bool has{name}() const noexcept {{ return ({word} & {mask}) != 0; }}\n"
         elif kind == "group":
             out += f"bool has{name}() const noexcept {{ return !m_{name}Group.empty(); }}\n"

@@ -432,7 +432,7 @@ def _find_nested_struct_blocks(content: str) -> list[tuple[str, str, int, int]]:
 
 def _parse_members(scope_text: str) -> dict:
 	"""
-	Parse fields/getters/setters/has-methods/REQUIRED/MAX_ENCODE_SIZE from a
+	Parse fields/getters/setters/has-methods/MAX_ENCODE_SIZE from a
 	class or struct body (used for both top-level components and nested group
 	entry structs).
 	"""
@@ -447,13 +447,6 @@ def _parse_members(scope_text: str) -> dict:
 			'size': field_size,
 			'camelCase': _to_camel_case(field_name)
 		}
-
-	# REQUIRED can be a single literal (e.g. `0ULL` or `0x3`) or a multi-line
-	# bitmask expression like `(1ULL << 0) | (1ULL << 2);`. Capture everything
-	# up to the terminating semicolon (DOTALL) and treat it as "required" if
-	# it's not the trivial `0ULL` literal.
-	required_match = re.search(r'static\s+constexpr\s+uint64_t\s+REQUIRED\s*=\s*(.*?);', scope_text, re.DOTALL)
-	is_any_required = bool(required_match) and required_match.group(1).strip() != '0ULL'
 
 	size_match = re.search(r'static\s+constexpr\s+std::size_t\s+MAX_ENCODE_SIZE\s*=\s*(\d+)', scope_text)
 	max_size = int(size_match.group(1)) if size_match else 256
@@ -527,7 +520,6 @@ def _parse_members(scope_text: str) -> dict:
 	return {
 		'fields': fields,
 		'methods': methods,
-		'has_required': is_any_required,
 		'max_encode_size': max_size,
 		'group_accessors': group_accessors,
 		'ref_accessors': ref_accessors,
@@ -535,13 +527,18 @@ def _parse_members(scope_text: str) -> dict:
 	}
 
 
-def extract_component_info(header_file: Path, namespace: str) -> dict:
+def _has_required(cpp: str, cpp_type: str) -> bool:
+	body = re.search(rf"^int32_t {cpp_type}::missingField\(\) const noexcept \{{(.*?)^\}}", cpp, re.S | re.M)
+	return body is not None and "return field_id::" in body.group(1)
+
+
+def extract_component_info(header_file: Path, source_file: Path, namespace: str) -> dict:
 	"""
 	Parse a component header file and extract:
 	- Class name
 	- Field members (name, type)
 	- Getters/setters
-	- Required fields
+	- Whether it asks for any field, group or component
 	- MAX_ENCODE_SIZE
 
 	Repeating-group components (e.g. AllocAckGrp) declare their real fields
@@ -550,6 +547,7 @@ def extract_component_info(header_file: Path, namespace: str) -> dict:
 	are detected and parsed separately so tests reference the correct type.
 	"""
 	content = header_file.read_text(encoding="utf-8")
+	cpp = source_file.read_text(encoding="utf-8")
 
 	# Extract class name
 	class_match = re.search(r'class\s+(\w+)\s*\{', content)
@@ -577,6 +575,7 @@ def extract_component_info(header_file: Path, namespace: str) -> dict:
 			'header_name': class_name,
 			'namespace': f'{namespace}::components',
 			**nested_members,
+			'has_required': _has_required(cpp, f'{class_name}::{struct_name}'),
 			'file': header_file.name,
 		})
 
@@ -586,6 +585,7 @@ def extract_component_info(header_file: Path, namespace: str) -> dict:
 		'header_name': class_name,
 		'namespace': f'{namespace}::components',
 		**outer_members,
+		'has_required': _has_required(cpp, class_name),
 		'file': header_file.name,
 		'nested': nested,
 	}
@@ -1066,7 +1066,7 @@ def _generate_encode_decode_tests(component: dict) -> str:
 	# For repeating-group containers, add a dedicated test that populates two
 	# entries and round-trips them, exercising the group count/encode/decode
 	# loop and the per-entry checkRequired loop (the bulk of the generated
-	# group .cpp). The REQUIRED==0 guard line stays uncovered by design.
+	# group .cpp).
 	group_accessors = component.get('group_accessors', [])
 	if group_accessors:
 		suffix, entry_struct = group_accessors[0]
@@ -1288,6 +1288,7 @@ def _generate_full_test_file(component: dict, fix_version: str) -> str:
 
 def generate_all_component_tests(
 	include_dir: Path,
+	src_dir: Path,
 	output_dir: Path,
 	fix_version: str = "FIX4.4"
 ) -> dict:
@@ -1296,6 +1297,7 @@ def generate_all_component_tests(
 
 	Args:
 		include_dir: Path to the headers of the version
+		src_dir: Path to the sources of the version
 		output_dir: Path to <tests>/components/
 		fix_version: FIX version label (e.g., "FIX4.4")
 
@@ -1324,7 +1326,7 @@ def generate_all_component_tests(
 	parsed: list[tuple[Path, dict]] = []
 	for header_file in sorted(components_dir.glob("*.h")):
 		try:
-			component = extract_component_info(header_file, namespace)
+			component = extract_component_info(header_file, src_dir / "components" / f"{header_file.stem}.cpp", namespace)
 		except Exception as e:
 			component = None
 			stats['errors'].append(f"{header_file.name}: {str(e)}")
@@ -1366,9 +1368,9 @@ def generate_all_component_tests(
 	return stats
 
 
-def generate(include_dir: Path, version_dir: Path, fix_version: str) -> None:
+def generate(include_dir: Path, src_dir: Path, version_dir: Path, fix_version: str) -> None:
 	"""Write the components/ and utils/ tests of a version."""
-	stats = generate_all_component_tests(include_dir, version_dir / "components", fix_version)
+	stats = generate_all_component_tests(include_dir, src_dir, version_dir / "components", fix_version)
 	for error in stats['errors']:
 		print(f"[warn] {error}")
 

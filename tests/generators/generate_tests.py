@@ -41,9 +41,9 @@ def generate(dictionary: Dictionary, output_dir: Path) -> None:
     with generated_tree(base / "tests") as tests_dir:
         samples_dir = tests_dir / "include" / dictionary.include_root / "samples"
         samples.generate(samples_dir, SAMPLES_CONFIG, dictionary)
-        component_tests.generate(include_dir, tests_dir, dictionary.version)
+        component_tests.generate(include_dir, base / "src", tests_dir, dictionary.version)
         enum_tests.generate(include_dir, tests_dir, dictionary.version)
-        message_tests.generate(include_dir, base / "src", tests_dir, dictionary.version)
+        message_tests.generate(base / "src", tests_dir, dictionary.version)
         header_trailer_tests.generate(base / "src", tests_dir, dictionary.version)
         roundtrip_tests.generate(samples_dir, tests_dir, dictionary.version)
 

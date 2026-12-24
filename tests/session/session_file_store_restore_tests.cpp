@@ -128,11 +128,11 @@ TEST(FIXSessionTests, RestoresSequenceNumbersFromFileStore) {
         const falconfix::SessionID serverSid(app_test_support::beginString(), "SERVER", "CLIENT");
         const falconfix::SessionID clientSid(app_test_support::beginString(), "CLIENT", "SERVER");
 
-        app_test_support::TestMessage serverToClient;
+        app_test_support::TestMessage serverToClient = app_test_support::testMessage();
         rc = serverEngine.sendToTarget(serverToClient, serverSid);
         ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-        app_test_support::TestMessage clientToServer;
+        app_test_support::TestMessage clientToServer = app_test_support::testMessage();
         rc = clientEngine.sendToTarget(clientToServer, clientSid);
         ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 

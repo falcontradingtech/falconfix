@@ -72,4 +72,20 @@ namespace app_test_support
         return std::string(TestProtocol::BEGIN_STRING);
     }
 
+    // With what the message asks for: an entry of the group.
+    template<typename Message = TestMessage>
+    Message testMessage()
+    {
+        Message message;
+        if constexpr (requires { message.getRefMDIncGrp(); })
+        {
+            message.getRefMDIncGrp().getRefNoMDEntriesGroup().emplace_back().setMDUpdateAction('0');
+        }
+        else
+        {
+            message.getRefNoMDEntriesGroup().emplace_back().setMDUpdateAction('0');
+        }
+        return message;
+    }
+
 } // namespace app_test_support

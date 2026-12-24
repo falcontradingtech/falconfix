@@ -20,7 +20,6 @@ def _ns(version: str) -> str:
 	return "fix" + version.replace("FIX", "").replace(".", "")
 
 
-_REQUIRED_RE = re.compile(r"static constexpr uint64_t REQUIRED\s*=\s*([^;]+);")
 _GROUP_RE = re.compile(r"m_((\w+))Group\.back\(\)\.decode\(p, end\); !rc\.ok\(\)")
 _COMPONENT_RE = re.compile(r"case field_id::(\w+):\s*(?:case field_id::\w+:\s*)*p = tag_start;\s*"
 						   r"if \(const FFStatus rc = m_\w+\.decode\(p, end\);")
@@ -168,14 +167,11 @@ def _render_structured(ns: str, suite: str, message: str, groups, components, st
 	return lines
 
 
-_P_INDEX_RE = re.compile(r"static constexpr std::size_t P_(\w+)\s*=\s*(\d+);")
-_REQUIRED_ARRAY_RE = re.compile(r"std::array<uint64_t,\s*NWORDS>\s*REQUIRED\{\{(.*?)\}\};", re.DOTALL)
-_REQUIRED_BITS_RE = re.compile(r"1ULL << (\d+)")
 
 _REQUIRED_HELPER = """constexpr int REQUIRED_TAGS[] = {@TAGS@};
 
 std::string requiredRaw(bool &complete, int without = 0) {
-	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
+	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y", "0"};
 	const std::string soh(1, '\\x01');
 	std::string raw;
 	complete = true;
@@ -201,19 +197,10 @@ std::string requiredRaw(bool &complete, int without = 0) {
 }"""
 
 
-def _required_tags(header_text: str) -> list[str]:
-	index_to_name = {}
-	for n, i in _P_INDEX_RE.findall(header_text):
-		index_to_name.setdefault(int(i), n)
-	array_match = _REQUIRED_ARRAY_RE.search(header_text)
-	if array_match:
-		words = array_match.group(1).split(",")
-		bits = [int(b) + 64 * w for w, text in enumerate(words) for b in _REQUIRED_BITS_RE.findall(text)]
-		return [index_to_name[b] for b in bits if b in index_to_name]
-	matches = _REQUIRED_RE.findall(header_text)
-	if not matches:
-		return []
-	return [index_to_name[int(b)] for b in _REQUIRED_BITS_RE.findall(matches[-1]) if int(b) in index_to_name]
+def _required_tags(cpp: str, message: str) -> list[str]:
+	"""What the message asks for: its fields and groups, and a tag of each required component."""
+	body = re.search(rf"^int32_t {message}::missingField\(\) const noexcept \{{(.*?)^\}}", cpp, re.S | re.M)
+	return re.findall(r"return field_id::(\w+);", body.group(1))
 
 
 def _render_required(ns: str, suite: str, message: str, required_tags, groups, components) -> list[str]:
@@ -236,9 +223,8 @@ def _render_required(ns: str, suite: str, message: str, required_tags, groups, c
 		"        const std::string raw = requiredRaw(complete, tag);",
 		f"        {ns}::messages::{message} msg;",
 		"        EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());",
-		"        if (complete) {",
-		"            EXPECT_EQ(msg.missingField(), tag);",
-		"        }",
+		"        EXPECT_TRUE(complete);",
+		"        EXPECT_EQ(msg.missingField(), tag);",
 		"    }",
 		"}",
 		"",
@@ -273,7 +259,7 @@ def _render_required(ns: str, suite: str, message: str, required_tags, groups, c
 	return lines
 
 
-def _render(version: str, message: str, unexpected: list[str], required_empty: bool, groups=(), components=(), structs=(), required_tags=()) -> str:
+def _render(version: str, message: str, unexpected: list[str], groups=(), components=(), structs=(), required_tags=()) -> str:
 	ns = _ns(version)
 	suite = f"{version.replace('.', '_')}_{message}MessageParseTest"
 	lines = [
@@ -362,7 +348,7 @@ def _render(version: str, message: str, unexpected: list[str], required_empty: b
 	return "\n".join(lines)
 
 
-def generate(include_dir: Path, src_dir: Path, version_dir: Path, version: str) -> None:
+def generate(src_dir: Path, version_dir: Path, version: str) -> None:
 	out_dir = version_dir / "messages"
 	out_dir.mkdir(parents=True, exist_ok=True)
 	written = 0
@@ -371,11 +357,8 @@ def generate(include_dir: Path, src_dir: Path, version_dir: Path, version: str) 
 		if message in ("Header", "Trailer"):
 			continue
 		cpp = source.read_text(encoding="utf-8")
-		header = (include_dir / "messages" / f"{message}.h").read_text(encoding="utf-8")
-		matches = _REQUIRED_RE.findall(header)
-		required_empty = bool(matches) and matches[-1].strip() in ("0ULL", "0", "0ull")
-		content = _render(version, message, _UNEXPECTED_RE.findall(cpp), required_empty, _group_delims(cpp, message),
-						  _components(cpp), _group_structs(cpp, message), _required_tags(header))
+		content = _render(version, message, _UNEXPECTED_RE.findall(cpp), _group_delims(cpp, message),
+						  _components(cpp), _group_structs(cpp, message), _required_tags(cpp, message))
 		out = out_dir / f"{message}_tests.cpp"
 		out.write_text(content, encoding="utf-8")
 		written += 1

@@ -15,6 +15,7 @@ from code.common import (
     classify_fix_type,
     is_string_like,
 )
+from code.class_header import presence_bit
 from code.cpp_class import CppClass, CppField, Kind, indent
 
 # What the message writes and reads itself, not the header or the trailer.
@@ -58,7 +59,7 @@ def _function(signature: str, body: str) -> str:
 
 def _reset(cls: CppClass) -> str:
     body = "m_Header.reset();\nm_Trailer.reset();\n" if cls.kind == Kind.MESSAGE else ""
-    for kind, name, _target in cls.items:
+    for kind, name, *_ in cls.items:
         if kind == "field":
             fix_type = cls.fields[name].fix_type
             body += f"m_{name}.clear();\n" if is_string_like(fix_type) else f"m_{name} = fields::NULL_{fix_type};\n"
@@ -71,13 +72,16 @@ def _reset(cls: CppClass) -> str:
 
 
 def _missing_field(cls: CppClass) -> str:
-    """The first required field without a value, or 0: of the class, then of what it carries. The bits are compared at
-    once, and only a failure looks for the field."""
+    """The first required field, group or component that is missing, or 0. The bits are compared at once, and only a
+    failure looks for the tag. A group is there when its count came, even 0, or when it has entries; a component, when
+    any of its fields is."""
     body = ""
-    required = [name for name, entry in cls.fields.items() if entry.required]
-    if required:
-        found = "".join(f"if (!has{name}()) {{ return field_id::{name}; }}\n" for name in required[:-1])
-        found += f"return field_id::{required[-1]};\n"
+    if cls.required_bits:
+        found = ""
+        for name in cls.required_bits:
+            word, mask = presence_bit(cls, name)
+            count = "" if name in cls.fields else f" && ({word} & {mask}) == 0"
+            found += f"if (!has{name}(){count}) {{ return field_id::{name}; }}\n"
         if cls.nwords > 1:
             body += ("for (std::size_t i = 0; i < NWORDS; ++i) {\n"
                      "    if ((m_presence[i] & REQUIRED[i]) != REQUIRED[i]) [[unlikely]] {\n"
@@ -85,13 +89,16 @@ def _missing_field(cls: CppClass) -> str:
         else:
             body += f"if ((m_presence & REQUIRED) != REQUIRED) [[unlikely]] {{\n{indent(found)}}}\n"
 
-    for kind, name, _target in cls.items:
+    for kind, name, target, required in cls.items:
         if kind == "group":
             body += (f"for (const auto &entry : m_{name}Group) {{\n"
                      "    if (const int32_t tag = entry.missingField(); tag != 0) [[unlikely]] { return tag; }\n}\n")
         elif kind == "component":
             body += (f"if (m_{name}.hasAnySet()) {{\n"
                      f"    if (const int32_t tag = m_{name}.missingField(); tag != 0) [[unlikely]] {{ return tag; }}\n}}\n")
+            tag = target.required_tag() or target.first_tag()
+            if required and tag:
+                body += f"else {{ return field_id::{tag.name}; }}\n"
     return _function(f"int32_t {cls.qualified_name}::missingField() const noexcept", body + "return 0;\n")
 
 
@@ -127,14 +134,15 @@ def _data_cases(cls: CppClass) -> str:
     )
 
 
-def _read_entries(name: str) -> str:
+def _read_entries(cls: CppClass, name: str) -> str:
     """Reads the count of a group and its entries. A count that the bytes left cannot hold is refused before the
     memory is reserved: the shortest entry has four bytes."""
+    word, mask = presence_bit(cls, name)
     return ("int64_t count = 0;\n"
             "if (!falconfix::parse_int64(valueBegin, valueEnd, count)) {\n"
             "    return FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, tag);\n}\n"
             "if (count < 0 || count > (end - p + 1) / 4) {\n    return FF_FIX_PARSE_ERR(DECODE_FAILED, tag);\n}\n"
-            f"m_{name}Group.clear();\nm_{name}Group.reserve(static_cast<std::size_t>(count));\n"
+            f"{word} |= {mask};\nm_{name}Group.clear();\nm_{name}Group.reserve(static_cast<std::size_t>(count));\n"
             "for (int64_t i = 0; i < count; ++i) {\n"
             f"    m_{name}Group.emplace_back();\n"
             f"    if (const FFStatus rc = m_{name}Group.back().decode(p, end); !rc.ok()) {{ return rc; }}\n"
@@ -148,7 +156,7 @@ def _switch(cases: str, default: str = "\n    break;") -> str:
 def _group_cases(cls: CppClass, after: str = "", before: str = "") -> str:
     return "".join(
         f"case field_id::{group.name}: {{\n"
-        f"{indent(before + _read_entries(group.name) + after)}    continue;\n}}\n"
+        f"{indent(before + _read_entries(cls, group.name) + after)}    continue;\n}}\n"
         for group in cls.groups
     )
 
@@ -316,7 +324,7 @@ def _encode_failure(cls: CppClass, code: str, entry: CppField) -> str:
 def _encode_items(cls: CppClass, ns: str) -> str:
     data_of = {length: data for data, length in cls.scope.data_lengths().items()}
     out = ""
-    for kind, name, _target in cls.items:
+    for kind, name, *_ in cls.items:
         write_tag = (f"falconfix::write_tag<{len(str(cls.numbers[name])) + 1}>(p, {ns}::tag_const::{name});"
                      if kind != "component" else "")
         if name in data_of:

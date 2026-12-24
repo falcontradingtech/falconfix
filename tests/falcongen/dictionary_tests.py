@@ -52,8 +52,16 @@ class DictionaryModel(unittest.TestCase):
         self.assertEqual(order.tag_names(), ["NoAllocs", "Text", "ClOrdID"])
         self.assertEqual([item.name for item in order.walk()],
                          ["Outer", "Inner", "NoAllocs", "AllocAccount", "Text", "ClOrdID"])
-        self.assertTrue(order.items[1].target.required)
+        self.assertTrue(order.items[1].required)
         self.assertEqual((other.msgcat, len(other.items)), ("admin", 1))
+
+    def test_what_names_a_missing_component(self):
+        loaded = self.load(components="<component name='Outer'><field name='Text'/><component name='Inner' required='Y'/></component>"
+                                      "<component name='Inner'><group name='NoAllocs' required='Y'><field name='AllocAccount'/></group></component>")
+        outer = loaded.messages[0].items[0]
+        self.assertFalse(outer.required)
+        self.assertEqual(outer.target.required_tag().name, "NoAllocs")
+        self.assertIsNone(self.load().messages[0].items[0].target.required_tag())
 
     def test_the_given_version_wins(self):
         self.assertEqual(self.load(version="4.2").version, "FIX4.2")

@@ -96,7 +96,7 @@ Agree on them with the counterparty: when one side starts again and the other do
 
 | Setting | Default | |
 |---|---|---|
-| `ValidateRequiredFields` | `Y` | A message without a required field is answered with a Reject that names the field. `N`: it goes to the application |
+| `ValidateRequiredFields` | `Y` | A message without a required field, group or component is answered with a Reject that names the missing field: of a group, its count; of a component, its first required field, or the first one. `N`: it goes to the application |
 | `ValidateSendingTime` | `N` | `Y`: refuses a message whose `SendingTime` is too far from now |
 | `MaxLatencyMs` | 120000 | How far, in milliseconds |
 
