@@ -65,7 +65,11 @@ namespace falconfix::socket {
                 boost::asio::ip::tcp::endpoint(boost::asio::ip::make_address(host.data()), port));
 
             m_acceptor.open(endpoint.protocol());
+#if !defined(_WIN32)
+            // To listen again right after a stop. Windows allows that anyway, and there the option lets two programs
+            // listen on the same port.
             m_acceptor.set_option(boost::asio::ip::tcp::acceptor::reuse_address(true));
+#endif
             m_acceptor.bind(endpoint);
             m_acceptor.listen();
 

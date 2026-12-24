@@ -26,5 +26,6 @@ What the session does better:
 - A text longer than its field is refused, not cut. Prices keep their decimals.
 - Resends, gaps, sequence resets, the Logout and the schedule follow the protocol in the cases where they did not.
 - With TLS, messages are sent in order, from any thread.
+- On Windows, a second server on a port already in use is refused, as on the other systems.
 - `LogonTimeout`, `LogoutTimeout` and `ReconnectInterval` are applied.
 - A message is stored before it is sent, and the files of the store stay open.

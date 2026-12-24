@@ -372,6 +372,35 @@ TEST_P(BoostPlainSocketTests, HostnameConnectLargeAsyncWriteAndCloseWithQueuedWr
     server->close();
 }
 
+TEST_P(BoostPlainSocketTests, SecondServerOnTheSamePortIsRefusedUntilTheFirstCloses) {
+	AcceptState firstState;
+	AcceptState secondState;
+	sock::BoostSocketContext engine;
+	ASSERT_TRUE(engine.start(1));
+	const uint16_t port = freePort();
+
+	auto first = engine.createTCPServer(GetParam());
+	auto second = engine.createTCPServer(GetParam());
+	auto third = engine.createTCPServer(GetParam());
+	for (auto *server : {first.get(), second.get(), third.get()}) {
+		ASSERT_NE(server, nullptr);
+		server->setOptions(serverSSLOptions());
+	}
+	first->setCallbacks(makeAcceptCallbacks(firstState));
+	second->setCallbacks(makeAcceptCallbacks(secondState));
+	third->setCallbacks(makeAcceptCallbacks(firstState));
+
+	ASSERT_TRUE(first->listen("127.0.0.1", port, GetParam()));
+	EXPECT_FALSE(second->listen("127.0.0.1", port, GetParam()));
+	EXPECT_FALSE(second->isListening());
+	EXPECT_TRUE(secondState.hasError(codes::socket::BIND_FAILED));
+	EXPECT_TRUE(first->isListening());
+
+	first->close();
+	EXPECT_TRUE(third->listen("127.0.0.1", port, GetParam()));
+	third->close();
+}
+
 TEST_P(BoostPlainSocketTests, UnresolvableHostReportsResolveFailed) {
 	Events events;
 	sock::BoostSocketContext engine;
