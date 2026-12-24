@@ -99,7 +99,7 @@ TEST(FIXSessionTests, SendsTestRequestAfterInactivity) {
     TestApp serverApp;
     TestApp clientApp;
 
-    const int32_t port = falconfix::test::findFreeLoopbackPort();
+    const int32_t port = falconfix::test::nextTestPort();
     auto serverSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(falconfix::test::withPort(serverCfg, port)));
     auto clientSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(falconfix::test::withPort(clientCfg, port)));
 

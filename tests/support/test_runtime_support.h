@@ -48,62 +48,55 @@ namespace {
 
 #endif
 
-inline int32_t findFreeLoopbackPort() noexcept {
+inline int32_t processId() noexcept {
 #ifdef _WIN32
-    const SOCKET sock = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (sock == INVALID_SOCKET) {
-        return 0;
-    }
-
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    addr.sin_port = 0;
-
-    if (::bind(sock, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) != 0) {
-        ::closesocket(sock);
-        return 0;
-    }
-
-    int addr_len = sizeof(addr);
-    if (::getsockname(sock, reinterpret_cast<sockaddr *>(&addr), &addr_len) != 0) {
-        ::closesocket(sock);
-        return 0;
-    }
-
-    const int32_t port = ntohs(addr.sin_port);
-    ::closesocket(sock);
-    return port;
+    return static_cast<int32_t>(::_getpid());
 #else
-    const int32_t fd = ::socket(AF_INET, SOCK_STREAM, 0);
-    if (fd < 0) {
-        return 0;
-    }
-
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    addr.sin_port = 0;
-
-    if (::bind(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) != 0) {
-        ::close(fd);
-        return 0;
-    }
-
-    socklen_t len = sizeof(addr);
-    if (::getsockname(fd, reinterpret_cast<sockaddr *>(&addr), &len) != 0) {
-        ::close(fd);
-        return 0;
-    }
-
-    const int32_t port = ntohs(addr.sin_port);
-    ::close(fd);
-    return port;
+    return static_cast<int32_t>(::getpid());
 #endif
 }
 
+inline bool isLoopbackPortFree(int32_t port) noexcept {
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(static_cast<uint16_t>(port));
+
+#ifdef _WIN32
+    const SOCKET sock = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (sock == INVALID_SOCKET) {
+        return false;
+    }
+    const bool free = ::bind(sock, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) == 0;
+    ::closesocket(sock);
+#else
+    const int32_t sock = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (sock < 0) {
+        return false;
+    }
+    const bool free = ::bind(sock, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) == 0;
+    ::close(sock);
+#endif
+    return free;
+}
+
+// A free port, which stays free while the test closes it and listens again. The tests run at the same time in several
+// processes: each one starts at a place of its own, below the ports the systems give to who asks for any (from 32768 on
+// Linux, from 49152 on Windows and macOS), which the connections of the other tests take.
 inline int32_t nextTestPort() noexcept {
-    return findFreeLoopbackPort();
+    constexpr int32_t firstPort = 20000;
+    constexpr int32_t portCount = 12000;
+    constexpr int32_t portsPerProcess = 4;
+    static std::atomic<int32_t> counter{0};
+
+    const int32_t start = processId() % (portCount / portsPerProcess) * portsPerProcess;
+    for (int32_t attempt = 0; attempt < portCount; ++attempt) {
+        const int32_t port = firstPort + (start + counter++ % portCount) % portCount;
+        if (isLoopbackPortFree(port)) {
+            return port;
+        }
+    }
+    return 0;
 }
 
 // An INI text with the port of this run in the place of each {port}.
@@ -119,13 +112,8 @@ inline std::string withPort(std::string_view ini, int32_t port) {
 // A temporary path of this process only, still free: the tests run at the same time in several processes.
 inline std::filesystem::path uniqueTempPath(const std::string &name) {
     static std::atomic<uint32_t> counter{0};
-#ifdef _WIN32
-    const auto pid = ::_getpid();
-#else
-    const auto pid = ::getpid();
-#endif
     const auto path = std::filesystem::temp_directory_path() /
-        ("falconfix_" + name + "_" + std::to_string(pid) + "_" + std::to_string(++counter));
+        ("falconfix_" + name + "_" + std::to_string(processId()) + "_" + std::to_string(++counter));
     std::filesystem::remove_all(path);
     return path;
 }

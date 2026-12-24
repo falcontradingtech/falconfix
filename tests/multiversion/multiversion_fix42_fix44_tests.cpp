@@ -117,8 +117,8 @@ std::string makeClientConfig(std::string_view beginString,
 TEST(MultiVersionTests, ServerHandlesFIX42AndFIX44ClientsOnDifferentPorts) {
     spdlog::drop_all();
 
-    const int32_t fix42Port = falconfix::test::findFreeLoopbackPort();
-    const int32_t fix44Port = falconfix::test::findFreeLoopbackPort();
+    const int32_t fix42Port = falconfix::test::nextTestPort();
+    const int32_t fix44Port = falconfix::test::nextTestPort();
     ASSERT_GT(fix42Port, 0);
     ASSERT_GT(fix44Port, 0);
     ASSERT_NE(fix42Port, fix44Port);

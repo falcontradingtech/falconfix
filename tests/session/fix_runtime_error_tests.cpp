@@ -56,7 +56,7 @@ std::string acceptorConfig(int port) {
 TEST(FIXRuntimeTests, SecondStartReturnsEngineAlreadyRunning) {
 	spdlog::drop_all();
 
-	const int port = falconfix::test::findFreeLoopbackPort();
+	const int port = falconfix::test::nextTestPort();
 	ASSERT_GT(port, 0);
 
 	falconfix::socket::BoostSocketContext socketEngine;
@@ -82,7 +82,7 @@ TEST(FIXRuntimeTests, SecondStartReturnsEngineAlreadyRunning) {
 TEST(FIXRuntimeTests, SendAndLogoutToUnknownSessionFails) {
 	spdlog::drop_all();
 
-	const int port = falconfix::test::findFreeLoopbackPort();
+	const int port = falconfix::test::nextTestPort();
 	ASSERT_GT(port, 0);
 
 	falconfix::socket::BoostSocketContext socketEngine;
@@ -114,7 +114,7 @@ TEST(FIXRuntimeTests, SendAndLogoutToUnknownSessionFails) {
 TEST(FIXRuntimeTests, SendToTargetRejectsMessageFromDifferentProtocol) {
 	spdlog::drop_all();
 
-	const int port = falconfix::test::findFreeLoopbackPort();
+	const int port = falconfix::test::nextTestPort();
 	ASSERT_GT(port, 0);
 
 	falconfix::socket::BoostSocketContext socketEngine;
@@ -145,7 +145,7 @@ TEST(FIXRuntimeTests, SendToTargetRejectsMessageFromDifferentProtocol) {
 TEST(FIXRuntimeTests, DisconnectForTestClosesKnownSessionAndRejectsUnknown) {
 	spdlog::drop_all();
 
-	const int port = falconfix::test::findFreeLoopbackPort();
+	const int port = falconfix::test::nextTestPort();
 	ASSERT_GT(port, 0);
 
 	falconfix::socket::BoostSocketContext socketEngine;
@@ -178,7 +178,7 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 	const bool loggingDisabled = falconfix::LogFactory::isLoggingDisabled();
 	falconfix::LogFactory::setLoggingDisabled(false);
 
-	const int port = falconfix::test::findFreeLoopbackPort();
+	const int port = falconfix::test::nextTestPort();
 	ASSERT_GT(port, 0);
 
 	falconfix::socket::BoostSocketContext socketEngine;

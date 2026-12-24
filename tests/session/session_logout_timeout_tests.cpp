@@ -235,7 +235,7 @@ struct WaitingForResend {
 } // namespace
 
 TEST(FIXSessionTests, AcceptorDropsAnUnansweredLogoutAndKeepsListening) {
-	const int32_t port = falconfix::test::findFreeLoopbackPort();
+	const int32_t port = falconfix::test::nextTestPort();
 	Engine engine(config("acceptor", port, "HeartBtInt=30\nLogoutTimeout=1\n"));
 
 	for (int32_t round = 1; round <= 2; ++round) {
@@ -253,7 +253,7 @@ TEST(FIXSessionTests, AcceptorDropsAnUnansweredLogoutAndKeepsListening) {
 }
 
 TEST(FIXSessionTests, AcceptorDropsAPeerThatStaysConnectedAfterTheLogout) {
-	const int32_t port = falconfix::test::findFreeLoopbackPort();
+	const int32_t port = falconfix::test::nextTestPort();
 	Engine engine(config("acceptor", port, "HeartBtInt=30\nLogoutTimeout=1\n"));
 
 	SilentPeer peer;
@@ -267,7 +267,7 @@ TEST(FIXSessionTests, AcceptorDropsAPeerThatStaysConnectedAfterTheLogout) {
 }
 
 TEST(FIXSessionTests, LogoutTimeoutAppliesWithTheHeartbeatDisabled) {
-	const int32_t port = falconfix::test::findFreeLoopbackPort();
+	const int32_t port = falconfix::test::nextTestPort();
 	Engine engine(config("acceptor", port, "HeartBtInt=30\nDisableHeartbeat=Y\nLogoutTimeout=1\n"));
 
 	SilentPeer peer;
@@ -294,7 +294,7 @@ TEST(FIXSessionTests, InitiatorReconnectsAfterAnUnansweredLogout) {
 }
 
 TEST(FIXSessionTests, AcceptorKeepsListeningAfterATestRequestTimeout) {
-	const int32_t port = falconfix::test::findFreeLoopbackPort();
+	const int32_t port = falconfix::test::nextTestPort();
 	Engine engine(config("acceptor", port, "HeartBtInt=1\n"));
 
 	for (int32_t round = 1; round <= 2; ++round) {
@@ -309,7 +309,7 @@ TEST(FIXSessionTests, AcceptorKeepsListeningAfterATestRequestTimeout) {
 }
 
 TEST(FIXSessionTests, AcceptorKeepsListeningAfterADuplicateLogon) {
-	const int32_t port = falconfix::test::findFreeLoopbackPort();
+	const int32_t port = falconfix::test::nextTestPort();
 	Engine engine(config("acceptor", port, "HeartBtInt=30\n"));
 
 	for (int32_t round = 1; round <= 2; ++round) {
@@ -347,7 +347,7 @@ TEST(FIXSessionTests, LogoutAskedDuringAResendIsReportedWhenTheConnectionEnds) {
 }
 
 TEST(FIXSessionTests, AcceptorDropsAPeerThatDoesNotLogOn) {
-	const int32_t port = falconfix::test::findFreeLoopbackPort();
+	const int32_t port = falconfix::test::nextTestPort();
 	Engine engine(config("acceptor", port, "HeartBtInt=30\nLogonTimeout=1\n"));
 
 	for (int32_t round = 1; round <= 2; ++round) {
@@ -383,7 +383,7 @@ TEST(FIXSessionTests, InitiatorReconnectsAfterAnUnansweredHandshake) {
 }
 
 TEST(FIXSessionTests, StopWaitsForTheLogoutAnswerAndTakesNoNewConnection) {
-	const int32_t port = falconfix::test::findFreeLoopbackPort();
+	const int32_t port = falconfix::test::nextTestPort();
 	Engine engine(config("acceptor", port, "HeartBtInt=30\nLogoutTimeout=5\n"));
 
 	SilentPeer peer;

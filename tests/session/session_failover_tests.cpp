@@ -82,8 +82,8 @@ public:
 TEST(FIXSessionTests, InitiatorFailsOverToBackupAndReturnsToPrimaryAfterDisconnect) {
     spdlog::drop_all();
 
-    const int32_t primaryPort = falconfix::test::findFreeLoopbackPort();
-    const int32_t secondaryPort = falconfix::test::findFreeLoopbackPort();
+    const int32_t primaryPort = falconfix::test::nextTestPort();
+    const int32_t secondaryPort = falconfix::test::nextTestPort();
     ASSERT_GT(primaryPort, 0);
     ASSERT_GT(secondaryPort, 0);
     ASSERT_NE(primaryPort, secondaryPort);

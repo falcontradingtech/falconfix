@@ -23,5 +23,5 @@ GoogleTest, one folder and one program (`<folder>_tests`) for each part of the e
 `main.cpp` is the `main` of every program, and turns the logs off. `all_tests` has all of them in one program, so `ctest`
 runs each twice.
 
-They run at the same time (`ctest -j`): a test takes its port from `findFreeLoopbackPort()` and its files from
+They run at the same time (`ctest -j`): a test takes its port from `nextTestPort()` and its files from
 `uniqueTempPath()`, both in `support/test_runtime_support.h`, and never uses a fixed one.

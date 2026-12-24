@@ -100,7 +100,7 @@ void clientOnRead(void *ctx, falconfix::socket::SocketReadView view) noexcept {
 } // namespace
 
 TEST(SocketBoostTests, PingPongOverLoopback) {
-    const auto kPort = static_cast<uint16_t>(falconfix::test::findFreeLoopbackPort());
+    const auto kPort = static_cast<uint16_t>(falconfix::test::nextTestPort());
 
     falconfix::socket::BoostSocketContext engine;
     ASSERT_TRUE(engine.start(2));
@@ -148,7 +148,7 @@ TEST(SocketBoostTests, PingPongOverLoopback) {
 }
 
 TEST(SocketBoostTests, AsyncPingPongOverLoopback) {
-    const auto kPort = static_cast<uint16_t>(falconfix::test::findFreeLoopbackPort());
+    const auto kPort = static_cast<uint16_t>(falconfix::test::nextTestPort());
 
     falconfix::socket::BoostSocketContext engine;
     ASSERT_TRUE(engine.start(2));

@@ -27,7 +27,7 @@ using namespace std::chrono_literals;
 // Unroutable address used to keep a connect attempt pending.
 constexpr const char *BLACKHOLE_HOST = "10.255.255.1";
 
-uint16_t freePort() { return static_cast<uint16_t>(falconfix::test::findFreeLoopbackPort()); }
+uint16_t freePort() { return static_cast<uint16_t>(falconfix::test::nextTestPort()); }
 
 template <typename Pred>
 bool waitUntil(Pred pred, std::chrono::milliseconds timeout = 5000ms) {
