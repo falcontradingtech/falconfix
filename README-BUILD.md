@@ -99,13 +99,13 @@ Measure with the machine idle and, where the system allows it, with the CPU freq
 ## Coverage
 
 The coverage of each push and pull request is on [Codecov](https://app.codecov.io/gh/falcontradingtech/falconfix/). To
-measure it on your machine, on Linux, with `lcov`:
+measure it on your machine, on Linux, with `lcov` and without optimization, which removes lines that the tests do run:
 
 ```bash
-cmake --preset linux-release -DFALCONFIX_CODE_COVERAGE=ON
-cmake --build --preset linux-release
-ctest --preset linux-release -j 8
-lcov --directory build/linux-release --capture --output-file coverage.info --ignore-errors negative,mismatch,inconsistent
+cmake --preset linux-debug -DFALCONFIX_CODE_COVERAGE=ON
+cmake --build --preset linux-debug
+ctest --preset linux-debug -j 8
+lcov --directory build/linux-debug --capture --output-file coverage.info --ignore-errors negative,mismatch,inconsistent
 lcov --remove coverage.info '*/vcpkg/*' '*/build/*' '*/usr/include/*' --output-file coverage.info --ignore-errors unused,inconsistent
 lcov --list coverage.info
 ```

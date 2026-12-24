@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [ tests, package ]
+        part: [ tests, coverage, package ]
     name: ${{ matrix.part }}
     runs-on: ubuntu-latest
 
@@ -65,7 +65,7 @@ jobs:
     # Also builds the dependencies that are not in the cache.
     - name: Configure
       if: matrix.part == 'tests'
-      run: cmake --preset linux-release -DFALCONFIX_CODE_COVERAGE=ON
+      run: cmake --preset linux-release
 
     - name: Save the dependencies
       if: matrix.part == 'tests' && steps.dependencies.outputs.cache-hit != 'true'
@@ -84,6 +84,16 @@ jobs:
       if: matrix.part == 'tests'
       run: ctest --preset linux-release --parallel "$(nproc)"
 
+    # Without optimization: the compiler removes lines that the tests do run, and they would count as not covered.
+    # all_tests has every test, so the programs of each folder, with the same ones, are not built.
+    - name: Measure the coverage
+      if: matrix.part == 'coverage'
+      run: |
+        cmake --preset linux-debug -DFALCONFIX_CODE_COVERAGE=ON -DFALCONFIX_BUILD_BENCHMARKS=OFF
+        cmake --build --preset linux-debug --target all_tests examples/all
+        ctest --preset linux-debug --parallel "$(nproc)" --exclude-regex NOT_BUILT
+        ccache --show-stats
+
     - name: Check the package
       if: matrix.part == 'package'
       run: |
@@ -100,14 +110,14 @@ jobs:
         key: ${{ runner.os }}-${{ runner.arch }}-objects-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Generate coverage report
-      if: matrix.part == 'tests'
+      if: matrix.part == 'coverage'
       run: |
-        lcov --directory build/linux-release --capture --output-file coverage.info --ignore-errors negative,mismatch,inconsistent
+        lcov --directory build/linux-debug --capture --output-file coverage.info --ignore-errors negative,mismatch,inconsistent
         lcov --remove coverage.info '*/vcpkg/*' '*/build/*' '*/usr/include/*' --output-file coverage.info --ignore-errors unused,inconsistent
         lcov --list coverage.info
 
     - name: Upload coverage to Codecov
-      if: matrix.part == 'tests'
+      if: matrix.part == 'coverage'
       uses: codecov/codecov-action@v5
       env:
         NODE_OPTIONS: --no-deprecation
