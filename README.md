@@ -107,7 +107,7 @@ INIs. [FIX 4.4](examples/fix44/README.md) explains the code; there are also [FIX
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(falconfix GIT_REPOSITORY https://github.com/falcontradingtech/falconfix GIT_TAG main)
+FetchContent_Declare(falconfix GIT_REPOSITORY https://github.com/falcontradingtech/falconfix GIT_TAG v0.9.0)
 FetchContent_MakeAvailable(falconfix)        # or find_package(falconfix), with the installed package
 
 falconfix_add_dictionary(fix44 "${FALCONFIX_TEMPLATES_DIR}/FIX44.xml")       # or the XML of your broker
@@ -157,6 +157,7 @@ generator changes, the next build generates it again and compiles only what is d
 - [`README-BUILD.md`](README-BUILD.md): how to build, test, measure and pack FalconFIX.
 - [`falcongen/README.md`](falcongen/README.md): the code generator.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to send a change.
+- [`CHANGELOG.md`](CHANGELOG.md): what changed in each version.
 - [Issues](https://github.com/falcontradingtech/falconfix/issues): questions and problems.
 
 ## Authors and license

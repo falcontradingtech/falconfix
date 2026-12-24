@@ -34,7 +34,7 @@ endif()
 # Project definition
 # ------------------------------------------------------------------------------
 
-project(FalconFix VERSION 0.1.0 LANGUAGES CXX)
+project(FalconFix VERSION 0.9.0 LANGUAGES CXX)
 
 # ------------------------------------------------------------------------------
 # C++ standard
