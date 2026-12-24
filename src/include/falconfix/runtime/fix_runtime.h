@@ -33,6 +33,9 @@
 namespace falconfix {
 
 class FIXRuntime {
+    // How often the timers are looked at: what is configured in milliseconds is as precise as this.
+    static constexpr std::chrono::milliseconds timer_interval{100};
+
     FIXApplication &m_app;
     SessionSettings m_settings;
     std::unique_ptr<EngineLog> m_log;
@@ -110,7 +113,7 @@ public:
                 for (auto &connection : m_connections) {
                     (void)connection->onTimer();
                 }
-                std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+                std::this_thread::sleep_for(timer_interval);
             }
         });
 

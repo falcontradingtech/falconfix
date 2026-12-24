@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #pragma once
 
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 
@@ -24,6 +26,7 @@ class TCPInitiatorConnection final : public IConnection {
     std::recursive_mutex m_callbackMutex;
     bool m_detached{false};
     std::size_t m_nextConnectIndex{0};
+    std::atomic<uint64_t> m_nextAttemptMs{0}; // the timer does not connect before it
 
 public:
     TCPInitiatorConnection(socket::ISocketContext &engine,
@@ -43,6 +46,7 @@ private:
     void resetToPrimaryEndpoint() noexcept;
     std::shared_ptr<socket::ITCPSocket> currentSocket() const noexcept;
     void releaseSocket() noexcept;
+    void waitToReconnect() noexcept;
     static void onConnected(void *ctx) noexcept;
     static void onRead(void *ctx, socket::SocketReadView view) noexcept;
     static void onClosed(void *ctx) noexcept;

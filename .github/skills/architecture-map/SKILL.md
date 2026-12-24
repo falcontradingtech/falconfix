@@ -13,7 +13,7 @@ FIXApplication (user)  ──▶ FIXRuntime(app, settings, ISocketContext&)
 	app.onCreate(sessionID)
 	ConnectionFactory::create(socketEngine, session, cfg)   // TCPInitiatorConnection | TCPAcceptorConnection
 	session.bindConnection(connection); registry.add(session); connection.start()
-  m_timerThread: every 1000 ms → session.onTimer() then connection.onTimer()
+  m_timerThread: every 100 ms → session.onTimer() then connection.onTimer()
 ```
 `stop()`: flips `m_running`, joins timer thread, `doLogout("engine shutdown")` each session, then `detach()` + `close()` each connection. `FIXRuntime` also exposes `findSession(sid)`, `sendToTarget<Msg>(msg, sid)` (casts to the version's `SessionType`, checks `Protocol::VERSION`), `sendLogout(sid, reason)`.
 

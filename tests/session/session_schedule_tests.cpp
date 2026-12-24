@@ -140,6 +140,7 @@ std::string makeEngineIni(std::string_view connectionType,
     else {
         out << "SocketConnectHost=127.0.0.1\n";
         out << "SocketConnectPort=" << port << "\n";
+        out << "ReconnectInterval=1\n";
     }
     out << "HeartBtInt=1\n";
     out << "StoreType=memory\n";

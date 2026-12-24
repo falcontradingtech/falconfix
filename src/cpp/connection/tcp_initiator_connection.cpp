@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <falconfix/connection/tcp_initiator_connection.h>
 
+#include <falconfix/utils/tick_clock.h>
+
 namespace falconfix {
 
 namespace {
@@ -70,6 +72,12 @@ void TCPInitiatorConnection::releaseSocket() noexcept {
     }
 }
 
+// The next attempt comes ReconnectInterval after this one failed or the connection ended. Called before the transport
+// goes Idle: from then on the timer may start again.
+void TCPInitiatorConnection::waitToReconnect() noexcept {
+    m_nextAttemptMs = TickClock::getTickCount() + m_config.reconnectIntervalMs;
+}
+
 FFStatus TCPInitiatorConnection::start() noexcept {
     // Connected covers the window between the transport connecting and the session
     // leaving Disconnected; reconnecting there would orphan a live connection.
@@ -85,6 +93,7 @@ FFStatus TCPInitiatorConnection::start() noexcept {
     const auto mode = (m_config.useSSL ? socket::TCPMode::SSL : socket::TCPMode::Plain);
     auto sock = m_engine.createTCPSocket(mode);
     if (!sock) [[unlikely]] {
+        waitToReconnect();
         setTransportState(TransportState::Idle);
         return FF_SOCKET_ERR(NOT_OPEN);
     }
@@ -111,11 +120,12 @@ FFStatus TCPInitiatorConnection::start() noexcept {
 
     if (!ok) {
         advanceToNextEndpoint();
+        waitToReconnect();
+        setTransportState(TransportState::Idle);
+        return FF_SOCKET_ERR(CONNECT_FAILED);
     }
 
-    return ok
-        ? FF_OK()
-        : (setTransportState(TransportState::Idle), FF_SOCKET_ERR(CONNECT_FAILED));
+    return FF_OK();
 }
 
 FFStatus TCPInitiatorConnection::write(const char *data, std::size_t size) noexcept {
@@ -224,6 +234,7 @@ void TCPInitiatorConnection::onClosed(void *ctx) noexcept {
         else {
             self->resetToPrimaryEndpoint();
         }
+        self->waitToReconnect();
         self->setTransportState(TransportState::Idle);
         (void)self->m_session.onDisconnected();
     }
@@ -244,6 +255,7 @@ void TCPInitiatorConnection::onError(void *ctx,
     if (self->transportState() == TransportState::Connecting) {
         self->releaseSocket();
         self->advanceToNextEndpoint();
+        self->waitToReconnect();
         self->setTransportState(TransportState::Idle);
     }
 }
@@ -253,7 +265,7 @@ FFStatus TCPInitiatorConnection::onTimer() noexcept {
         return FF_OK();
     }
 
-    if (!m_session.isWithinSchedule()) {
+    if (!m_session.isWithinSchedule() || TickClock::getTickCount() < m_nextAttemptMs) {
         return FF_OK();
     }
 

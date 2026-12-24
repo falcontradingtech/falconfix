@@ -281,7 +281,7 @@ TEST(FIXSessionTests, LogoutTimeoutAppliesWithTheHeartbeatDisabled) {
 
 TEST(FIXSessionTests, InitiatorReconnectsAfterAnUnansweredLogout) {
 	SilentPeer peer;
-	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nLogoutTimeout=1\n"));
+	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nReconnectInterval=1\nLogoutTimeout=1\n"));
 
 	for (int32_t round = 1; round <= 2; ++round) {
 		ASSERT_TRUE(peer.accept(4s)) << "round " << round;
@@ -361,7 +361,7 @@ TEST(FIXSessionTests, AcceptorDropsAPeerThatDoesNotLogOn) {
 
 TEST(FIXSessionTests, InitiatorReconnectsAfterAnUnansweredLogon) {
 	SilentPeer peer;
-	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nLogonTimeout=1\n"));
+	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nReconnectInterval=1\nLogonTimeout=1\n"));
 
 	ASSERT_TRUE(peer.accept(4s));
 	EXPECT_TRUE(peer.receives("\x01" "35=A\x01", 1s));
@@ -374,7 +374,7 @@ TEST(FIXSessionTests, InitiatorReconnectsAfterAnUnansweredLogon) {
 
 TEST(FIXSessionTests, InitiatorReconnectsAfterAnUnansweredHandshake) {
 	SilentPeer peer;
-	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nLogonTimeout=1\nUseSSL=Y\nSSLVerifyPeer=N\n"));
+	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nReconnectInterval=1\nLogonTimeout=1\nUseSSL=Y\nSSLVerifyPeer=N\n"));
 
 	for (int32_t round = 1; round <= 2; ++round) {
 		ASSERT_TRUE(peer.accept(4s)) << "round " << round;
@@ -409,7 +409,7 @@ TEST(FIXSessionTests, StopWaitsForTheLogoutAnswerAndTakesNoNewConnection) {
 
 TEST(FIXSessionTests, StopGivesUpOnAnUnansweredLogout) {
 	SilentPeer peer;
-	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nLogoutTimeout=1\n"));
+	Engine engine(config("initiator", peer.listen(), "HeartBtInt=30\nReconnectInterval=1\nLogoutTimeout=1\n"));
 	ASSERT_TRUE(peer.accept(4s));
 	peer.send(logon(1));
 	ASSERT_TRUE(engine.logsOn(1));

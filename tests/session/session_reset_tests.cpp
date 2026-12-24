@@ -41,6 +41,7 @@ std::string makeConfig(std::string_view connectionType,
     else {
         out << "SocketConnectHost=127.0.0.1\n";
         out << "SocketConnectPort=" << port << "\n";
+        out << "ReconnectInterval=1\n";
     }
     out << "HeartBtInt=" << heartbeat <<"\n";
     out << "ResetOnLogout=" << (resetOnLogout ? "Y" : "N") << "\n";
