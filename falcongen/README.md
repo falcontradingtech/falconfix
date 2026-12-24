@@ -64,9 +64,9 @@ python3 falcon-gen.py --xml-file=broker.xml --write-config=my_sizes.ini
 The names are the ones of the dictionary, and a size is the same in every message. A section, a name or a size that is not valid stops the generation and shows
 the line. Every message carries the memory of its text fields, so large sizes make large messages.
 
-### Editing samples.yaml
-`tests/generators/samples.yaml` sets the values of the sample messages used by the tests: defaults, required fields and
-overrides of a message. If missing, it is created when the tests are generated.
+### Editing samples.ini
+`tests/generators/samples.ini` sets the values of the sample messages used by the tests: a default for each
+type, and the fields with a value of their own.
 
 ## 3. Benchmarks and Roundtrip Tests
 

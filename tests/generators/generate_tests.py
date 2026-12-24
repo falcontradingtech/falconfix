@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SAMPLES_CONFIG = Path(__file__).resolve().parent / "samples.yaml"
+SAMPLES_CONFIG = Path(__file__).resolve().parent / "samples.ini"
 
 # The generator's package is named "code", as a module of the standard library: ours comes first.
 sys.path.insert(0, str(REPO_ROOT / "falcongen"))

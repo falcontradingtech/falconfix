@@ -18,7 +18,7 @@ Determinism: stable ordering, no timestamps in output.
 - utils tests (serializer/parser/datetime) and component tests (`component_tests.py`);
 - message tests (`message_tests.py`);
 - Header/Trailer tests (`header_trailer_tests.py`); enum tests (`enum_tests.py`) and the roundtrip (`roundtrip_tests.py`);
-- the samples, `<falconfix/fix4x/samples/fix_messages.h>` (`samples.py`, `samples.yaml`).
+- the samples, `<falconfix/fix4x/samples/fix_messages.h>` (`samples.py`, `samples.ini`).
 
 Never fix coverage by editing a generated test: change the Python generator, or the change is lost. Generated Header tests must not touch private members (`NoHops`, `MAX_ENCODE_SIZE`); cover them through public decode/encode.
 

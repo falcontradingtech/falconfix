@@ -74,6 +74,6 @@ function(_falconfix_run_generator name folder script)
     endif()
     message(STATUS "FIX dictionary ${name}: ${script} done")
 
-    file(GLOB_RECURSE generator CONFIGURE_DEPENDS "${folder}/*.py" "${folder}/*.yaml")
+    file(GLOB_RECURSE generator CONFIGURE_DEPENDS "${folder}/*.py" "${folder}/*.ini")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${generator})
 endfunction()

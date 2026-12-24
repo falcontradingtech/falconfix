@@ -11,19 +11,19 @@ constexpr std::string_view form, from the dictionary, preserving:
 
 - Actual XML declaration order
 - Recursive groups / subgroups
-- Defaults and overrides from samples.yaml
+- Defaults and overrides from samples.ini
 - only_required
 - group_repetitions
 - delimiter (SOH or custom)
 - Actual BodyLength (9) and CheckSum (10) calculation
 
 No types are inferred:
--> only YAML defaults (mode B) plus XML field types are used.
+-> only the INI defaults (mode B) plus XML field types are used.
 """
 
-from pathlib import Path
+import configparser
 import re
-import yaml
+from pathlib import Path
 
 from code.common import (
     open_generated_file,
@@ -42,93 +42,21 @@ from code.dictionary import Dictionary, Scope
 # ---------------------------------------------------------
 
 def _load_samples_config(config_file: Path):
-    """
-    Loads samples.yaml.
-    If does not exist -> creates automatically with safe seguros.
-    """
+    """Loads samples.ini. The names keep their case, and every value is a text."""
 
-    # If file does not exist -> generate initial template inicial
-    if not config_file.exists():
-        with open_generated_file(config_file, encoding="utf-8") as fh:
-            write_generated_line_header(fh, "#")
-            fh.write(
-"""only_required: false
-group_repetitions: 1
-delimiter: SOH
-checksum: true
-
-header_defaults:
-  SenderCompID: BRK
-  TargetCompID: CLT
-  MsgSeqNum: 1
-  SendingTime: "20250101-10:20:30.456"
-
-default_values:
-
-  ## ───────── CHAR / BOOLEAN ─────────
-  CHAR: "1"
-  BOOLEAN: "Y"
-
-  ## ───────── INT FAMILY ─────────
-  INT: "1"
-  SEQNUM: "1"
-  NUMINGROUP: "1"
-  LENGTH: "1"
-  DAYOFMONTH: "15"
-
-  ## ───────── FLOAT FAMILY ─────────
-  PRICE: 35.5
-  QTY: 100
-  AMT: 100
-  FLOAT: 100
-  PRICEOFFSET: 1
-  PERCENTAGE: 99
-
-  ## ───────── DATES / TIME ─────────
-  UTCTIMESTAMP: "20250101-10:20:30.456"
-  UTCDATE: "20250101"
-  UTCDATEONLY: "20250101"
-  UTCTIMEONLY: "10:00:00.000"
-  TZTIMEONLY: "10:00:00.000Z"
-  LOCALMKTDATE: "20250101"
-
-  ## ───────── STRING FAMILY ─────────
-  STRING: "VAL"
-  MULTIPLEVALUESTRING: "0"
-  MULTIPLESTRINGVALUE: "0"
-  MULTIPLECHARVALUE: "0"
-  EXCHANGE: "NYSE"
-  COUNTRY: "US"
-  CURRENCY: "DOL"
-  LANGUAGE: "EN"
-  XMLDATA: "XML-DATA"
-  DATA: "DATA"
-  MONTHYEAR: "122035"
-
-override_fields:
-  TestReqID: REQID_1
-  ClOrdID: CLORDID_123
-
-""".lstrip(),
-            )
-
+    ini = configparser.ConfigParser(interpolation=None)
+    ini.optionxform = str
     with open(config_file, "r", encoding="utf-8") as fp:
-        cfg = yaml.safe_load(fp) or {}
+        ini.read_file(fp)
 
-    # defaults
-    cfg.setdefault("only_required", False)
-    cfg.setdefault("group_repetitions", 1)
-    cfg.setdefault("delimiter", "SOH")
-    cfg.setdefault("checksum", True)
-    cfg.setdefault("default_values", {})
-    cfg.setdefault("override_fields", {})
-    cfg.setdefault("header_defaults", {})
-
-    cfg["default_values"].setdefault("UTCDATE", "20250101")
-    cfg["default_values"].setdefault("UTCDATEONLY", "20250101")
-    cfg["default_values"].setdefault("UTCTIMEONLY", "10:00:00.000")
-    cfg["default_values"].setdefault("TZTIMEONLY", "10:00:00.000Z")
-    cfg["default_values"].setdefault("LOCALMKTDATE", "20250101")
+    cfg = {
+        "only_required": ini.getboolean("samples", "only_required"),
+        "group_repetitions": ini.getint("samples", "group_repetitions"),
+        "delimiter": ini.get("samples", "delimiter"),
+        "header_defaults": dict(ini["header_defaults"]),
+        "default_values": dict(ini["default_values"]),
+        "override_fields": dict(ini["override_fields"]),
+    }
 
     # delimiter → "\x01"
     if str(cfg["delimiter"]).upper() == "SOH":
@@ -144,7 +72,7 @@ override_fields:
 # ---------------------------------------------------------
 
 # ================================
-# AUTOMATIC DEFAULTS (if not present in samples.yaml)
+# AUTOMATIC DEFAULTS (if not present in samples.ini)
 # ================================
 AUTO_DEFAULTS = {
     **{t: "1" for t in PRIMITIVE_INT},          # INT, LENGTH, NUMINGROUP, etc.
@@ -183,7 +111,7 @@ def _fake_value_for(field_name, fix_type, cfg, tagnum):
         return str(ov)
 
     # -----------------------------------------------
-    # 2) DEFAULT DO YAML OU AUTO_DEFAULT
+    # 2) DEFAULT DO INI OU AUTO_DEFAULT
     # -----------------------------------------------
     default = cfg["default_values"].get(fix_type) or AUTO_DEFAULTS.get(fix_type)
 
@@ -269,7 +197,7 @@ def _fixup_lengths(fix_raw: str, delim: str):
 # ---------------------------------------------------------
 
 class _Sampler:
-    """Writes the tags of a scope, with the values of samples.yaml."""
+    """Writes the tags of a scope, with the values of samples.ini."""
 
     def __init__(self, dictionary: Dictionary, cfg: dict):
         self.cfg = cfg
