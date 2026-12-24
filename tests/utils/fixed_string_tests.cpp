@@ -50,6 +50,16 @@ TEST(FixedStringTests, HoldsAsManyCharactersAsItsSize) {
 	EXPECT_FALSE(FixedString<3>("abc").truncated());
 }
 
+TEST(FixedStringTests, AppendsOneCharacterAtATime) {
+	FixedString<4> fs;
+	for (const char c : std::string("abcd")) {
+		fs.append(c);
+	}
+	EXPECT_EQ(fs, "abcd");
+	EXPECT_EQ(std::string(fs.c_str()), "abcd");
+	EXPECT_FALSE(fs.truncated());
+}
+
 TEST(FixedStringTests, RemembersThatTheTextDidNotFit) {
 	FixedString<4> fs(std::string_view("abcde"));
 	EXPECT_EQ(fs, "abcd");

@@ -9,6 +9,7 @@
 #include <support/test_runtime_support.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <memory>
@@ -959,6 +960,79 @@ TEST_P(BoostPeerGoneWriteTests, AsyncWriteToVanishedPeerClosesSocket) {
 	EXPECT_FALSE(socket->isOpen());
 
 	socket->close();
+	server->close();
+}
+
+// The write runs inside the read callback: nothing else can close the socket before it fails.
+TEST_P(BoostPeerGoneWriteTests, WriteToVanishedPeerReportsTheFailure) {
+	ASSERT_NO_FATAL_FAILURE(connectPair());
+
+	struct Writer {
+		sock::ITCPSocket *socket;
+		std::string big;
+		std::atomic<bool> failed{false};
+		std::atomic<std::size_t> sent{0};
+		std::atomic<bool> returned{false};
+	} writer{socket.get(), std::string(BIG_PAYLOAD, 'x')};
+
+	sock::SocketCallbacks callbacks = makeCallbacks(client);
+	callbacks.m_ctx = &writer;
+	callbacks.onConnected = [](void *) noexcept {};
+	callbacks.onClosed = [](void *) noexcept {};
+	callbacks.onRead = [](void *ctx, sock::SocketReadView) noexcept {
+		auto &w = *static_cast<Writer *>(ctx);
+		std::size_t sent = w.big.size();
+		while (sent == w.big.size()) { // until the peer is gone
+			sent = w.socket->write(w.big.data(), w.big.size());
+		}
+		w.sent = sent;
+		w.returned = true;
+	};
+	callbacks.onError = [](void *ctx, ErrorCode code, std::string_view) noexcept {
+		if (code == codes::socket::WRITE_FAILED)
+			static_cast<Writer *>(ctx)->failed = true;
+	};
+	socket->setCallbacks(callbacks);
+
+	auto peer = state.first();
+	ASSERT_EQ(peer->write("PING", 4), 4u);
+	ASSERT_TRUE(waitUntil([&] { return state.peer.dataSize() > 0; }));
+	peer->close();
+
+	EXPECT_TRUE(waitUntil([&] { return writer.returned.load(); }, 20000ms));
+	EXPECT_TRUE(writer.failed);
+	EXPECT_LT(writer.sent, BIG_PAYLOAD);
+
+	socket->close();
+	server->close();
+}
+
+TEST_P(BoostPeerGoneWriteTests, CloseAsyncClosesWithoutWaiting) {
+	ASSERT_NO_FATAL_FAILURE(connectPair());
+
+	socket->closeAsync();
+	EXPECT_FALSE(socket->isOpen());
+	socket->closeAsync(); // already closing
+	EXPECT_TRUE(waitUntil([&] { return client.isClosed(); }));
+	EXPECT_TRUE(waitUntil([&] { return state.peer.isClosed(); }));
+
+	server->close();
+}
+
+TEST_P(BoostPeerGoneWriteTests, CallbacksChangedWhileOpenTakeTheNextEvents) {
+	ASSERT_NO_FATAL_FAILURE(connectPair());
+
+	Events second;
+	socket->setCallbacks(makeCallbacks(second));
+
+	static constexpr char PING[] = "PING";
+	ASSERT_EQ(state.first()->write(PING, 4), 4u);
+	EXPECT_TRUE(waitUntil([&] { return second.dataSize() == 4; }));
+	EXPECT_EQ(client.dataSize(), 0u);
+
+	socket->close();
+	EXPECT_TRUE(second.isClosed());
+	EXPECT_FALSE(client.isClosed());
 	server->close();
 }
 

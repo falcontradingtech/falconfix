@@ -20,6 +20,8 @@ GoogleTest, one folder and one program (`<folder>_tests`) for each part of the e
 | `dictionaries/` | A small FIX 4.3 dictionary, only for the tests |
 | `support/` | What the tests share: configurations, messages, free ports, temporary folders |
 
+`CMakeLists.txt` also runs each example without its INI (`example.<name>.without_ini`): it must say what is wrong and end.
+
 `main.cpp` is the `main` of every program, and turns the logs off. `all_tests` has all of them in one program, so `ctest`
 runs each twice.
 

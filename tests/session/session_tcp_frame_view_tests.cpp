@@ -150,6 +150,42 @@ TEST(FIXSessionTests, TCPFrameViewReportsIncompleteFrameWithoutParseError) {
     EXPECT_EQ(rc.code, falconfix::errors::code::socket::BUFFER_UNDERFLOW);
 }
 
+TEST(FIXSessionTests, TCPFrameViewWaitsForTheRestOfTheHeader) {
+    const std::string data = "8=FIX.4.4-WITH-A-LONG-NAME" + std::string(1, kSOH);
+    for (const std::string_view tail : {"", "9", "9=", "9=67"}) {
+        const std::string part = data + std::string(tail);
+        falconfix::TCPFrameView frame;
+        const FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(part.data(), part.size(), frame);
+        EXPECT_TRUE(falconfix::isIncompleteTCPFrame(rc)) << tail;
+    }
+}
+
+TEST(FIXSessionTests, TCPFrameViewRefusesATagThatIsNotANumber) {
+    using falconfix::errors::code::fix::parse::MALFORMED_TAG;
+
+    for (const std::string_view field : {"8=FIX.4.4", "9=000067", "10=097"}) {
+        std::string data = makeConcatenatedFrames();
+        data[data.find(field)] = 'x';
+
+        falconfix::TCPFrameView frame;
+        const FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(data.data(), data.size(), frame);
+        EXPECT_EQ(rc.code, MALFORMED_TAG) << field;
+    }
+}
+
+TEST(FIXSessionTests, TCPFrameViewRefusesACheckSumThatHasNotThreeDigits) {
+    using falconfix::errors::code::fix::parse::INVALID_CHECKSUM;
+
+    for (const std::string_view text : {"10=0097", "10=97"}) {
+        std::string data = makeConcatenatedFrames();
+        data.replace(data.find("10=097"), 6, text);
+
+        falconfix::TCPFrameView frame;
+        const FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(data.data(), data.size(), frame);
+        EXPECT_EQ(rc.code, INVALID_CHECKSUM) << text;
+    }
+}
+
 TEST(FIXSessionTests, TCPFrameViewRefusesASendingTimeOutOfTheStandard) {
     for (const std::string_view text : {"20260511181904346----", "20260511-18:19:04,346", "20260231-18:19:04.346"}) {
         std::string data = makeConcatenatedFrames();

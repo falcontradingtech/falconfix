@@ -397,6 +397,15 @@ TEST_P(SessionFaultTests, AMalformedMessageWithANumberAlreadyUsedEndsTheSession)
 	EXPECT_TRUE(connection.disconnected);
 }
 
+TEST_P(SessionFaultTests, AMalformedPossDupWithANumberAlreadyUsedIsIgnored) {
+	logon();
+	const auto writesBefore = connection.writes.size();
+	EXPECT_FALSE(feed(inbound("0", 1, {{43, "Y"}, {52, "bad"}})).ok());
+	EXPECT_EQ(connection.writes.size(), writesBefore);
+	EXPECT_FALSE(connection.disconnected);
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 2);
+}
+
 // One side goes on from a file and the other starts again from 1.
 TEST_P(SessionFaultTests, ALogonWithANumberAlreadyUsedIsRefused) {
 	session->setNextTargetSeqNumForTest(8);
@@ -1027,10 +1036,13 @@ TEST_P(SessionFaultTests, MalformedStoredMessagesAreReplacedByGapFills) {
 	preload = {{1, false, std::string("A\x01")},
 			   {2, false, std::string("A=1\x01")},
 			   {3, false, std::string("35=D\x01")},
-			   {5, false, std::string("B\x01")}};
+			   {5, false, std::string("B\x01")},
+			   {6, false, std::string("35=D")},					  // without the last separator
+			   {7, false, std::string("35=D\x01" "95=99\x01" "96=x\x01")}}; // less data than its length says
 	createSession();
 	logon();
-	EXPECT_TRUE(feed(next("2", {{7, "1"}, {16, "5"}})).ok());
+	EXPECT_TRUE(feed(next("2", {{7, "1"}, {16, "7"}})).ok());
+	EXPECT_FALSE(anyWriteContains(connection.writes, "\x01" "35=D\x01"));
 	EXPECT_TRUE(anyWriteContains(connection.writes, "123=Y"));
 }
 

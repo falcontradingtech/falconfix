@@ -45,3 +45,11 @@ add_custom_command(TARGET all_tests POST_BUILD
         ${PROJECT_SOURCE_DIR}/tests/socket/certs/server.key
         $<TARGET_FILE_DIR:all_tests>
 )
+
+# The examples say what is wrong with the INI and end, instead of starting without it.
+if(FALCONFIX_BUILD_EXAMPLES)
+    foreach(example IN ITEMS fix42_server fix42_client fix44_server fix44_client multi_server multi_client)
+        add_test(NAME example.${example}.without_ini COMMAND example_${example} there_is_no_such_file.ini)
+        set_tests_properties(example.${example}.without_ini PROPERTIES PASS_REGULAR_EXPRESSION "unable to open file" TIMEOUT 60)
+    endforeach()
+endif()

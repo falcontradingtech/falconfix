@@ -3,6 +3,9 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <string_view>
+#include <vector>
+
 #include <falconfix/utils/error_codes.h>
 
 namespace {
@@ -435,6 +438,118 @@ TEST_F(ErrorCodesTests, FixSessionCodeStringRepresentations) {
 	EXPECT_EQ(code_name(code::fix::session::REJECTED_BY_APPLICATION), "fix::session::rejected_by_application");
 	EXPECT_EQ(code_name(code::fix::session::INVALID_SEQUENCE_RESET), "fix::session::invalid_sequence_reset");
 	EXPECT_EQ(code_name(code::fix::session::SEQ_NUM_TOO_LOW), "fix::session::seq_num_too_low");
+}
+
+// The codes come from an array, so that the names are looked up when the test runs and not by the compiler.
+struct NamedCode {
+	Code code;
+	std::string_view name;
+};
+
+const std::vector<NamedCode> ALL_CODES = {
+	{code::SUCCESS, "success"},
+	{code::system::UNKNOWN, "system::unknown"},
+	{code::system::NOT_IMPLEMENTED, "system::not_implemented"},
+	{code::system::BAD_ALLOC, "system::bad_alloc"},
+	{code::system::THREAD_FAILURE, "system::thread_failure"},
+	{code::system::RESOURCE_BUSY, "system::resource_busy"},
+	{code::system::OUT_OF_MEMORY, "system::out_of_memory"},
+	{code::system::PERMISSION_DENIED, "system::permission_denied"},
+	{code::system::INTERRUPTED, "system::interrupted"},
+	{code::config::MISSING, "config::missing"},
+	{code::config::INVALID, "config::invalid"},
+	{code::config::XML_PARSE_FAILED, "config::xml_parse_failed"},
+	{code::socket::ACCEPT_FAILED, "socket::accept_failed"},
+	{code::socket::CONNECT_FAILED, "socket::connect_failed"},
+	{code::socket::BIND_FAILED, "socket::bind_failed"},
+	{code::socket::LISTEN_FAILED, "socket::listen_failed"},
+	{code::socket::READ_FAILED, "socket::read_failed"},
+	{code::socket::WRITE_FAILED, "socket::write_failed"},
+	{code::socket::CLOSE_FAILED, "socket::close_failed"},
+	{code::socket::RESOLVE_FAILED, "socket::resolve_failed"},
+	{code::socket::INVALID_INTERFACE, "socket::invalid_interface"},
+	{code::socket::INTERFACE_BIND, "socket::interface_bind"},
+	{code::socket::DISCONNECTED, "socket::disconnected"},
+	{code::socket::CLOSED, "socket::closed"},
+	{code::socket::NOT_OPEN, "socket::not_open"},
+	{code::socket::ALREADY_CONNECTED, "socket::already_connected"},
+	{code::socket::NOT_CONNECTED, "socket::not_connected"},
+	{code::socket::UNAVAILABLE, "socket::unavailable"},
+	{code::socket::RECV_TIMEOUT, "socket::recv_timeout"},
+	{code::socket::SEND_TIMEOUT, "socket::send_timeout"},
+	{code::socket::OPERATION_TIMEOUT, "socket::operation_timeout"},
+	{code::socket::BUFFER_OVERFLOW, "socket::buffer_overflow"},
+	{code::socket::BUFFER_UNDERFLOW, "socket::buffer_underflow"},
+	{code::socket::INVALID_FRAME, "socket::invalid_frame"},
+	{code::socket::END_OF_FILE, "socket::end_of_file"},
+	{code::socket::UNKNOWN, "socket::unknown"},
+	{code::tls::FAILURE, "tls::failure"},
+	{code::tls::HANDSHAKE_FAILED, "tls::handshake_failed"},
+	{code::tls::CERTIFICATE_ERROR, "tls::certificate_error"},
+	{code::tls::OPERATION_NOT_SUPPORTED, "tls::operation_not_supported"},
+	{code::fix::parse::UNKNOWN_FIELD_ID, "fix::parse::unknown_field_id"},
+	{code::fix::parse::INVALID_FIELD_VALUE, "fix::parse::invalid_field_value"},
+	{code::fix::parse::UNEXPECTED_FIELD, "fix::parse::unexpected_field"},
+	{code::fix::parse::OUT_OF_RANGE, "fix::parse::out_of_range"},
+	{code::fix::parse::DUPLICATE_TAG, "fix::parse::duplicate_tag"},
+	{code::fix::parse::MALFORMED_TAG, "fix::parse::malformed_tag"},
+	{code::fix::parse::MISSING_EQUALS, "fix::parse::missing_equals"},
+	{code::fix::parse::MISSING_SOH, "fix::parse::missing_soh"},
+	{code::fix::parse::DECODE_FAILED, "fix::parse::decode_failed"},
+	{code::fix::parse::INVALID_CHECKSUM, "fix::parse::invalid_checksum"},
+	{code::fix::parse::INVALID_LENGTH, "fix::parse::invalid_length"},
+	{code::fix::parse::INVALID_MESSAGE_TYPE, "fix::parse::invalid_message_type"},
+	{code::fix::parse::VALUE_TOO_LONG, "fix::parse::value_too_long"},
+	{code::fix::validation::MISSING_REQUIRED, "fix::validation::missing_required"},
+	{code::fix::validation::INVALID_FIELD_VALUE, "fix::validation::invalid_field_value"},
+	{code::fix::validation::REQUIRED_GROUP_EMPTY, "fix::validation::required_group_empty"},
+	{code::fix::validation::GROUP_COUNT_MISMATCH, "fix::validation::group_count_mismatch"},
+	{code::fix::validation::COMPONENT_VALIDATION_FAILED, "fix::validation::component_validation_failed"},
+	{code::fix::validation::ENCODE_FAILED, "fix::validation::encode_failed"},
+	{code::fix::validation::VALUE_TOO_LONG, "fix::validation::value_too_long"},
+	{code::fix::session::UNSUPPORTED_PROTOCOL, "fix::session::unsupported_protocol"},
+	{code::fix::session::SESSION_CREATE_FAILED, "fix::session::session_create_failed"},
+	{code::fix::session::SESSION_NOT_FOUND, "fix::session::session_not_found"},
+	{code::fix::session::SEQUENCE_GAP, "fix::session::sequence_gap"},
+	{code::fix::session::SESSION_REJECT, "fix::session::session_reject"},
+	{code::fix::session::LOGON_FAILED, "fix::session::logon_failed"},
+	{code::fix::session::NOT_LOGGED_ON, "fix::session::not_logged_on"},
+	{code::fix::session::LOGOUT_FAILED, "fix::session::logout_failed"},
+	{code::fix::session::HEARTBEAT_TIMEOUT, "fix::session::heartbeat_timeout"},
+	{code::fix::session::TEST_REQUEST_TIMEOUT, "fix::session::test_request_timeout"},
+	{code::fix::session::RESEND_REQUIRED, "fix::session::resend_required"},
+	{code::fix::session::RESEND_FAILED, "fix::session::resend_failed"},
+	{code::fix::session::SEQUENCE_RESET_FAILED, "fix::session::sequence_reset_failed"},
+	{code::fix::session::REJECTED_BY_APPLICATION, "fix::session::rejected_by_application"},
+	{code::fix::session::INVALID_SEQUENCE_RESET, "fix::session::invalid_sequence_reset"},
+	{code::fix::session::SEQ_NUM_TOO_LOW, "fix::session::seq_num_too_low"},
+	{code::application::REJECTED, "application::rejected"},
+	{code::application::CALLBACK_FAILED, "application::callback_failed"},
+	{code::application::ENGINE_ALREADY_RUNNING, "application::engine_already_running"},
+};
+
+TEST_F(ErrorCodesTests, EveryCodeHasItsName) {
+	for (const NamedCode &expected : ALL_CODES) {
+		EXPECT_EQ(code_name(expected.code), expected.name);
+	}
+}
+
+TEST_F(ErrorCodesTests, WhatIsNotInTheListIsUnknown) {
+	for (const Code code : std::vector<Code>{1, -999999}) {
+		EXPECT_EQ(code_name(code), "unknown");
+	}
+	for (const uint8_t domain : std::vector<uint8_t>{9, 255}) {
+		EXPECT_EQ(domain_name(static_cast<Domain>(domain)), "unknown");
+	}
+}
+
+TEST_F(ErrorCodesTests, NoTwoCodesAreTheSame) {
+	std::vector<Code> codes;
+	for (const NamedCode &named : ALL_CODES) {
+		codes.push_back(named.code);
+	}
+	std::sort(codes.begin(), codes.end());
+	EXPECT_EQ(std::adjacent_find(codes.begin(), codes.end()), codes.end());
 }
 
 // ============================================================================
