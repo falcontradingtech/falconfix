@@ -8,71 +8,106 @@ on:
 
 env:
   VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+  # What a run reuses from the ones before it: the dependencies already built, and the objects of the files that did not
+  # change.
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+  CCACHE_DIR: ${{ github.workspace }}/ccache
+  CCACHE_MAXSIZE: 1G
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ tests, package ]
+    name: ${{ matrix.part }}
     runs-on: ubuntu-latest
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y ninja-build cmake pkg-config git lcov
+        sudo apt-get install -y ninja-build cmake pkg-config git lcov ccache
 
-    - name: Setup vcpkg cache
-      uses: actions/cache@v3
+    # A new image of the runner may bring another compiler, and the dependencies are built again.
+    - name: Read the version of the runner
+      id: runner
+      shell: bash
+      run: echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the dependencies
+      id: dependencies
+      uses: actions/cache/restore@v6
       with:
-        path: ${{ env.VCPKG_ROOT }}
-        key: ${{ runner.os }}-vcpkg-${{ hashFiles('vcpkg.json') }}
+        path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+        key: ${{ runner.os }}-${{ runner.arch }}-dependencies-${{ hashFiles('vcpkg.json') }}-${{ steps.runner.outputs.image }}
         restore-keys: |
-          ${{ runner.os }}-vcpkg-
+          ${{ runner.os }}-${{ runner.arch }}-dependencies-
+
+    - name: Restore the objects
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ${{ runner.os }}-${{ runner.arch }}-objects-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          ${{ runner.os }}-${{ runner.arch }}-objects-${{ matrix.part }}-
 
     - name: Install vcpkg
       run: |
-        if [ ! -d "${{ env.VCPKG_ROOT }}" ]; then
-          git clone https://github.com/Microsoft/vcpkg.git ${{ env.VCPKG_ROOT }}
-          ${{ env.VCPKG_ROOT }}/bootstrap-vcpkg.sh
-        fi
+        mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+        git clone https://github.com/Microsoft/vcpkg.git "$VCPKG_ROOT"
+        "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
 
-    - name: Build with coverage
+    # Also builds the dependencies that are not in the cache.
+    - name: Configure
+      if: matrix.part == 'tests'
+      run: cmake --preset linux-release -DFALCONFIX_CODE_COVERAGE=ON
+
+    - name: Save the dependencies
+      if: matrix.part == 'tests' && steps.dependencies.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+        key: ${{ steps.dependencies.outputs.cache-primary-key }}
+
+    - name: Build
+      if: matrix.part == 'tests'
       run: |
-        cmake --preset linux-release -DFALCONFIX_CODE_COVERAGE=ON
         cmake --build --preset linux-release
-      env:
-        VCPKG_ROOT: ${{ env.VCPKG_ROOT }}
+        ccache --show-stats
 
     - name: Run tests
-      run: ctest --preset linux-release
+      if: matrix.part == 'tests'
+      run: ctest --preset linux-release --parallel "$(nproc)"
 
     - name: Check the package
+      if: matrix.part == 'package'
       run: |
         cmake --preset linux-package
         cmake --build --preset linux-package
         cmake --install build/linux-package --prefix build/package
         python3 packaging/check_package.py build/package
 
+    - name: Save the objects
+      if: ${{ !cancelled() }}
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ${{ runner.os }}-${{ runner.arch }}-objects-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+
     - name: Generate coverage report
+      if: matrix.part == 'tests'
       run: |
         lcov --directory build/linux-release --capture --output-file coverage.info --ignore-errors negative,mismatch,inconsistent
         lcov --remove coverage.info '*/vcpkg/*' '*/build/*' '*/usr/include/*' --output-file coverage.info --ignore-errors unused,inconsistent
         lcov --list coverage.info
-        # Verify coverage.info was created
-        if [ ! -f coverage.info ]; then
-          echo "ERROR: coverage.info file not generated"
-          exit 1
-        fi
-        echo "Coverage file size: $(stat -c%s coverage.info) bytes"
-
-    - name: Validate coverage file
-      run: |
-        echo "Checking coverage.info exists and is valid..."
-        ls -lh coverage.info
-        head -20 coverage.info
 
     - name: Upload coverage to Codecov
+      if: matrix.part == 'tests'
       uses: codecov/codecov-action@v5
       env:
         NODE_OPTIONS: --no-deprecation

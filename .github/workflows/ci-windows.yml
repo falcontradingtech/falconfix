@@ -8,38 +8,62 @@ on:
 
 env:
   VCPKG_ROOT: ${{ github.workspace }}\vcpkg
+  # What a run reuses from the ones before it: the dependencies already built, and the objects of the files that did not
+  # change.
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+  CCACHE_DIR: ${{ github.workspace }}\ccache
+  CCACHE_MAXSIZE: 1G
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ tests, package ]
+    name: ${{ matrix.part }}
     runs-on: windows-latest
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Install dependencies
-      run: |
-        choco install -y cmake ninja opencppcoverage
+      run: choco install -y ccache opencppcoverage
       shell: powershell
 
-    - name: Setup vcpkg cache
-      uses: actions/cache@v3
+    # A new image of the runner may bring another compiler, and the dependencies are built again.
+    - name: Read the version of the runner
+      id: runner
+      shell: bash
+      run: echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the dependencies
+      id: dependencies
+      uses: actions/cache/restore@v6
       with:
-        path: ${{ env.VCPKG_ROOT }}
-        key: ${{ runner.os }}-vcpkg-${{ hashFiles('vcpkg.json') }}
+        path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+        key: ${{ runner.os }}-${{ runner.arch }}-dependencies-${{ hashFiles('vcpkg.json') }}-${{ steps.runner.outputs.image }}
         restore-keys: |
-          ${{ runner.os }}-vcpkg-
+          ${{ runner.os }}-${{ runner.arch }}-dependencies-
+
+    - name: Restore the objects
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ${{ runner.os }}-${{ runner.arch }}-objects-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          ${{ runner.os }}-${{ runner.arch }}-objects-${{ matrix.part }}-
 
     - name: Install vcpkg
       run: |
-        if (-not (Test-Path "${{ env.VCPKG_ROOT }}")) {
-          git clone https://github.com/Microsoft/vcpkg.git ${{ env.VCPKG_ROOT }}
-          & "${{ env.VCPKG_ROOT }}\bootstrap-vcpkg.bat"
-        }
+        New-Item -ItemType Directory -Force "${{ env.VCPKG_DEFAULT_BINARY_CACHE }}" | Out-Null
+        git clone https://github.com/Microsoft/vcpkg.git ${{ env.VCPKG_ROOT }}
+        & "${{ env.VCPKG_ROOT }}\bootstrap-vcpkg.bat" -disableMetrics
       shell: powershell
 
     - name: Setup MSBuild
-      uses: microsoft/setup-msbuild@v2
+      uses: microsoft/setup-msbuild@v3
 
     - name: Setup C++ environment
       uses: aminya/setup-cpp@v1
@@ -48,37 +72,51 @@ jobs:
         cmake: true
         ninja: true
 
-    - name: Build with coverage flags
-      run: |
-        cmake --preset windows-release -DFALCONFIX_CODE_COVERAGE=ON
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        cmake --build --preset windows-release
-        exit $LASTEXITCODE
+    # Also builds the dependencies that are not in the cache.
+    - name: Configure
+      if: matrix.part == 'tests'
+      run: cmake --preset windows-release -DFALCONFIX_CODE_COVERAGE=ON
       shell: powershell
       env:
         VCPKG_ROOT: ${{ env.VCPKG_ROOT }}
 
-    - name: Run tests with coverage
-      run: |
-        # Run tests normally first
-        ctest --output-on-failure
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: Save the dependencies
+      if: matrix.part == 'tests' && steps.dependencies.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+        key: ${{ steps.dependencies.outputs.cache-primary-key }}
 
-        # Run tests with OpenCppCoverage
-        $openCppCoveragePath = "C:\Program Files\OpenCppCoverage\OpenCppCoverage.exe"
-        $workspaceRoot = "${{ github.workspace }}"
-        if (Test-Path $openCppCoveragePath) {
-          & $openCppCoveragePath `
-            --sources "$workspaceRoot\src" `
-            --excluded_sources "$workspaceRoot\tests" `
-            --excluded_sources "${{ env.VCPKG_ROOT }}" `
-            --export_type "cobertura:$workspaceRoot\windows_coverage.xml" `
-            -- ctest --output-on-failure
-        }
+    - name: Build
+      if: matrix.part == 'tests'
+      run: |
+        cmake --build --preset windows-release
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        ccache --show-stats
       shell: powershell
-      working-directory: ${{ github.workspace }}/build/windows-release
+
+    - name: Run tests
+      if: matrix.part == 'tests'
+      run: ctest --preset windows-release --parallel $env:NUMBER_OF_PROCESSORS
+      shell: powershell
+
+    # The tests already passed or failed in the step above. This one runs the program that has all of them, once, only to
+    # measure: its result does not count.
+    - name: Measure the coverage
+      if: matrix.part == 'tests'
+      continue-on-error: true
+      timeout-minutes: 15
+      run: |
+        & "C:\Program Files\OpenCppCoverage\OpenCppCoverage.exe" `
+          --quiet --optimized_build `
+          --sources "${{ github.workspace }}\src" `
+          --export_type "cobertura:${{ github.workspace }}\windows_coverage.xml" `
+          -- .\all_tests.exe --gtest_brief=1
+      shell: powershell
+      working-directory: ${{ github.workspace }}/build/windows-release/tests
 
     - name: Check the package
+      if: matrix.part == 'package'
       run: |
         cmake --preset windows-package
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -89,9 +127,18 @@ jobs:
         python packaging/check_package.py build/package
       shell: powershell
 
+    - name: Save the objects
+      if: ${{ !cancelled() }}
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ${{ runner.os }}-${{ runner.arch }}-objects-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+
     - name: Upload coverage to Codecov
+      if: matrix.part == 'tests'
       uses: codecov/codecov-action@v5
-      if: always()
+      env:
+        NODE_OPTIONS: --no-deprecation
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
         files: ./windows_coverage.xml
@@ -100,5 +147,3 @@ jobs:
         name: windows-coverage
         fail_ci_if_error: false
         verbose: true
-      env:
-        NODE_OPTIONS: --no-deprecation

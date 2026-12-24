@@ -67,18 +67,18 @@ option(FALCONFIX_NATIVE_ARCH "Optimize for the CPU of this machine: the result m
 # ------------------------------------------------------------------------------
 # Code coverage instrumentation
 # Note: OpenCppCoverage works standalone, no special compile flags needed
-# But debug info (/Zi) helps with coverage accuracy
+# But debug info (/Z7) helps with coverage accuracy
 # ------------------------------------------------------------------------------
 
 if(FALCONFIX_CODE_COVERAGE)
     if(MSVC)
         # Debug information for coverage
-        add_compile_options(/Zi)
+        add_compile_options(/Z7) # inside the object, where ccache keeps it
 
         # Required by Visual Studio Native C++ Code Coverage
         add_link_options(/PROFILE)
 
-        message(STATUS "Code coverage enabled for MSVC (/Zi /PROFILE)")
+        message(STATUS "Code coverage enabled for MSVC (/Z7 /PROFILE)")
     else()
         add_compile_options(--coverage -fprofile-arcs -ftest-coverage)
         add_link_options(--coverage)

@@ -104,13 +104,13 @@ measure it on your machine, on Linux, with `lcov`:
 ```bash
 cmake --preset linux-release -DFALCONFIX_CODE_COVERAGE=ON
 cmake --build --preset linux-release
-ctest --preset linux-release
+ctest --preset linux-release -j 8
 lcov --directory build/linux-release --capture --output-file coverage.info --ignore-errors negative,mismatch,inconsistent
 lcov --remove coverage.info '*/vcpkg/*' '*/build/*' '*/usr/include/*' --output-file coverage.info --ignore-errors unused,inconsistent
 lcov --list coverage.info
 ```
 
-`--ignore-errors` as above needs `lcov` 2. On Windows, run the tests of the `windows-release` preset under
+`--ignore-errors` as above needs `lcov` 2. On Windows, run `all_tests.exe`, the program with all the tests, under
 [OpenCppCoverage](https://github.com/OpenCppCoverage/OpenCppCoverage), as `.github/workflows/ci-windows.yml` does. Go back
 with `-DFALCONFIX_CODE_COVERAGE=OFF`: a build with coverage is slower and cannot be installed.
 
