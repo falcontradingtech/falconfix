@@ -205,12 +205,14 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 	auto settings = falconfix::SessionSettings::fromConfig(
 		falconfix::FIXConfig::parse(cfg.str()));
 
-	falconfix::FIXRuntime engine(app, std::move(settings), socketEngine);
-
-	const FFStatus rc = engine.start();
+	FFStatus rc;
+	{
+		// It holds the log files open while it lives, and Windows does not delete an open file.
+		falconfix::FIXRuntime engine(app, std::move(settings), socketEngine);
+		rc = engine.start();
+		engine.stop();
+	}
 	EXPECT_FALSE(rc.ok());
-
-	engine.stop();
 	socketEngine.stop();
 	spdlog::drop_all();
 	falconfix::LogFactory::setLoggingDisabled(loggingDisabled);
@@ -256,12 +258,14 @@ TEST(FIXRuntimeTests, AcceptorBindFailureIsReported) {
 	auto settings = falconfix::SessionSettings::fromConfig(
 		falconfix::FIXConfig::parse(cfg.str()));
 
-	falconfix::FIXRuntime engine(app, std::move(settings), socketEngine);
-
-	const FFStatus rc = engine.start();
+	FFStatus rc;
+	{
+		// It holds the log files open while it lives, and Windows does not delete an open file.
+		falconfix::FIXRuntime engine(app, std::move(settings), socketEngine);
+		rc = engine.start();
+		engine.stop();
+	}
 	EXPECT_FALSE(rc.ok());
-
-	engine.stop();
 	socketEngine.stop();
 	spdlog::drop_all();
 	falconfix::LogFactory::setLoggingDisabled(loggingDisabled);

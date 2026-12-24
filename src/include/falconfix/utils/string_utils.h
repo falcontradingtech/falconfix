@@ -152,7 +152,12 @@ inline constexpr uint64_t MAX_EXACT_INTEGER = uint64_t{1} << 53; // a double hol
 // once it is complete.
 [[nodiscard]] inline bool parse_long_decimal(const char *begin, const char *end, double &out) noexcept {
 #if defined(__cpp_lib_to_chars)
-    return std::from_chars(begin, end, out, std::chars_format::fixed).ec == std::errc{};
+    double value = 0; // a number too large to hold leaves out as it was, and the library of MSVC writes infinity
+    if (std::from_chars(begin, end, value, std::chars_format::fixed).ec != std::errc{}) {
+        return false;
+    }
+    out = value;
+    return true;
 #else
     char buffer[128];
     const std::size_t size = static_cast<std::size_t>(end - begin);
