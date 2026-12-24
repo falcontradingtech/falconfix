@@ -1,14 +1,14 @@
 ---
-applyTo: "src/engine/**,tests/engine/**"
+applyTo: "build/*/generated/**"
 ---
 # GENERATED CODE
-Output of `falcongen/`. The final fix must live in the generator; a hand edit here is never the deliverable.
+Written by the build, from `falcongen/` (the code) and `tests/generators/` (its tests), for each dictionary of
+`cmake/Dictionaries.cmake`. It is not in git, and the next generation overwrites a hand edit.
 
-`src/engine/**`: do not edit. Change `falcongen/code/*.py` / `falcongen/config/*.yaml`, regenerate. Layout (messages/components/core/engine/utils) and the `FIXMessageRef` usage pattern: skill `engine-layout`.
+Layout and the `FIXMessageRef` usage pattern: skill `engine-layout`.
 
-`tests/engine/**` (FIX4.2/4.3/4.4) workflow:
-1. Identify which `falcongen` script emits the file (e.g. `falcongen/gen_serializer_tests.py`, `falcongen/code/generator_*_tests.py`).
-2. Prototype the change in the `_tests.cpp`; build + run that suite to validate.
-3. Port the validated change to the generator.
-4. Regenerate: `python falcongen/gen_serializer_tests.py` (or the owning script).
-5. Rebuild, re-run `ctest -R engine`; confirm regenerated output matches the prototype.
+To change it:
+1. Find the module of `falcongen/code/` or of `tests/generators/` that emits the file.
+2. Optionally prototype in the generated file; build and run that suite.
+3. Port the change to the generator and build again: CMake generates by itself, and only what changed is compiled.
+4. Look at the effect with `python falcongen/compare.py`; run `ctest`.

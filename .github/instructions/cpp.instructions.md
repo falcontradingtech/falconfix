@@ -1,9 +1,9 @@
 ---
-applyTo: "src/include/**/*.h,src/cpp/**/*.{h,cpp},apps/**/*.{h,cpp},tests/**/*.{h,cpp},benchmark/**/*.{h,cpp}"
+applyTo: "src/include/**/*.h,src/cpp/**/*.{h,cpp},examples/**/*.{h,cpp},tests/**/*.{h,cpp},benchmark/**/*.{h,cpp}"
 ---
 # C++ rules
 
-## Header (`src/include/<module>/name.h`)
+## Header (`src/include/falconfix/<module>/name.h`)
 ```cpp
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
@@ -11,7 +11,7 @@ applyTo: "src/include/**/*.h,src/cpp/**/*.{h,cpp},apps/**/*.{h,cpp},tests/**/*.{
 
 #include <memory>                 // std first
 
-#include <connection/i_connection.h>   // project, angle brackets, alphabetical
+#include <falconfix/connection/i_connection.h>   // project, angle brackets, alphabetical
 
 namespace falconfix {
 
@@ -40,5 +40,6 @@ Classes/structs/enums `PascalCase`; interfaces `IName`; methods/functions/locals
 - `noexcept` on hot-path/I/O methods; return `FFStatus` (skill `error-codes`) or `std::expected`; exceptions only for config/parse errors.
 - `constexpr`/`const` where possible; `[[nodiscard]]` on status-returning functions.
 - Functions ≤ 50 lines; extract otherwise.
+- A simple function (empty, or one statement) goes on one line: `void onCreate(const SessionID &) override {}`. `else`, `else if` and `catch` start on the line below the `}`.
 - No blocking calls in connection/session paths; async I/O via socket context.
 - Doxygen `///` on public API only.

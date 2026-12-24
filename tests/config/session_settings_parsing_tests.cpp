@@ -2,15 +2,15 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
 
-#include <config/fix_config.h>
-#include <session/session_settings.h>
-#include <session/session_types.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/session/session_settings.h>
+#include <falconfix/session/session_types.h>
+#include <support/test_runtime_support.h>
 
 namespace {
 
@@ -30,11 +30,22 @@ std::string wrap(const std::string &defaultsBody, const std::string &sessionExtr
 	ini += defaultsBody;
 	ini +=
 		"\n[SESSION]\n"
-		"BeginString=FIX4.4\n"
+		"BeginString=FIX.4.4\n"
 		"SenderCompID=CLIENT\n"
 		"TargetCompID=SERVER\n";
 	ini += sessionExtra;
 	return ini;
+}
+
+// The reason it is refused; empty when it is accepted.
+std::string refusal(const std::string &ini) {
+	try {
+		(void)falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(ini));
+		return {};
+	}
+	catch (const std::exception &error) {
+		return error.what();
+	}
 }
 
 } // namespace
@@ -61,7 +72,6 @@ TEST(SessionSettingsParsingTests, ParsesFileLogTypeWithRotation) {
 		"LogLevel=debug\n"
 		"FileLogPattern=%v\n"
 		"FileLogPath=/tmp/logs\n"
-		"FileLogRotationMaxDays=3\n"
 		"FileLogRotationMaxSizeBytes=1024\n"
 		"FileLogKeepFiles=7\n"
 		"StoreType=none\n"));
@@ -70,9 +80,24 @@ TEST(SessionSettingsParsingTests, ParsesFileLogTypeWithRotation) {
 	EXPECT_EQ(cfg.logging.level, falconfix::LogLevel::Debug);
 	EXPECT_EQ(cfg.logging.file.pattern, "%v");
 	EXPECT_EQ(cfg.logging.file.path, "/tmp/logs");
-	EXPECT_EQ(cfg.logging.file.rotationMaxDays, 3);
+	EXPECT_FALSE(cfg.logging.file.rotateDaily);
 	EXPECT_EQ(cfg.logging.file.rotationMaxSizeBytes, 1024);
 	EXPECT_EQ(cfg.logging.file.keepFiles, 7);
+}
+
+TEST(SessionSettingsParsingTests, ParsesTheDailyRotation) {
+	const auto cfg = parseSingle(wrap("LogType=file\nFileLogRotateDaily=Y\nFileLogKeepFiles=7\n"));
+	EXPECT_TRUE(cfg.logging.file.rotateDaily);
+	EXPECT_EQ(cfg.logging.file.keepFiles, 7);
+	EXPECT_TRUE(parseSingle(wrap("FileLogRotateDaily=Y\n")).logging.file.rotateDaily);
+}
+
+TEST(SessionSettingsParsingTests, RefusesARotationThatWouldNotWork) {
+	for (const char *text : {"FileLogRotationMaxSizeBytes=1024\n", "FileLogRotationMaxSizeBytes=10MB\nFileLogKeepFiles=3\n",
+							 "FileLogRotationMaxSizeBytes=1024\nFileLogKeepFiles=-1\n", "FileLogKeepFiles=10001\n",
+							 "FileLogRotateDaily=Y\nFileLogRotationMaxSizeBytes=1024\nFileLogKeepFiles=3\n"}) {
+		EXPECT_THROW((void)parseSingle(wrap(text)), std::runtime_error) << text;
+	}
 }
 
 TEST(SessionSettingsParsingTests, ParsesWarnWarningAndErrorOffLevels) {
@@ -86,8 +111,6 @@ TEST(SessionSettingsParsingTests, ParsesWarnWarningAndErrorOffLevels) {
 			  falconfix::LogLevel::Off);
 	EXPECT_EQ(parseSingle(wrap("LogLevel=info\nStoreType=none\n")).logging.level,
 			  falconfix::LogLevel::Info);
-	EXPECT_EQ(parseSingle(wrap("LogLevel=bogus\nStoreType=none\n")).logging.level,
-			  falconfix::LogLevel::Info);
 }
 
 TEST(SessionSettingsParsingTests, ParsesFileStoreTypeWithPath) {
@@ -100,6 +123,15 @@ TEST(SessionSettingsParsingTests, ParsesFileStoreTypeWithPath) {
 	EXPECT_EQ(cfg.storage.path, "/tmp/store");
 }
 
+TEST(SessionSettingsParsingTests, RefusesACompIDThatDoesNotFit) {
+	const auto ini = [](std::size_t size) {
+		return "[DEFAULT]\nConnectionType=initiator\nSocketConnectHost=127.0.0.1\nSocketConnectPort=35001\n\n"
+			   "[SESSION]\nBeginString=FIX.4.4\nTargetCompID=SERVER\nSenderCompID=" + std::string(size, 'C') + "\n";
+	};
+	EXPECT_EQ(parseSingle(ini(36)).sessionID.senderCompID().size(), 36U);
+	EXPECT_THROW((void)parseSingle(ini(37)), std::runtime_error);
+}
+
 TEST(SessionSettingsParsingTests, ParsesAcceptorConnection) {
 	const auto ini = std::string{
 		"[DEFAULT]\n"
@@ -110,7 +142,7 @@ TEST(SessionSettingsParsingTests, ParsesAcceptorConnection) {
 		"StoreType=memory\n"
 		"LogType=none\n\n"
 		"[SESSION]\n"
-		"BeginString=FIX4.4\n"
+		"BeginString=FIX.4.4\n"
 		"SenderCompID=SERVER\n"
 		"TargetCompID=CLIENT\n"};
 
@@ -134,10 +166,10 @@ TEST(SessionSettingsParsingTests, ParsesSslCertAndKeyFilesAndTuningOptions) {
 		"SocketMaxWriteChunkSize=1234\n"
 		"DisableHeartbeat=Y\n"
 		"IgnoreTestRequest=Y\n"
-		"SendRedundantResendRequests=Y\n"
 		"ResetOnLogon=Y\n"
 		"ResetOnLogout=Y\n"
 		"ResetOnDisconnect=Y\n"
+		"ValidateRequiredFields=N\n"
 		"ValidateSendingTime=Y\n"
 		"MaxLatencyMs=5000\n"
 		"StoreType=none\n"));
@@ -153,10 +185,10 @@ TEST(SessionSettingsParsingTests, ParsesSslCertAndKeyFilesAndTuningOptions) {
 	EXPECT_EQ(cfg.connection.socketMaxWriteChunkSize, 1234U);
 	EXPECT_TRUE(cfg.connection.disableHeartbeat);
 	EXPECT_TRUE(cfg.connection.ignoreTestRequest);
-	EXPECT_TRUE(cfg.connection.sendRedundantResendRequests);
 	EXPECT_TRUE(cfg.connection.resetOnLogon);
 	EXPECT_TRUE(cfg.connection.resetOnLogout);
 	EXPECT_TRUE(cfg.connection.resetOnDisconnect);
+	EXPECT_FALSE(cfg.connection.validateRequiredFields);
 	EXPECT_TRUE(cfg.connection.validateSendingTime);
 	EXPECT_EQ(cfg.connection.maxLatencyMs, 5000);
 }
@@ -167,6 +199,7 @@ TEST(SessionSettingsParsingTests, ParsesWeekdaysMask) {
 		"StoreType=none\n"));
 
 	EXPECT_TRUE(cfg.schedule.useWeekdays);
+	EXPECT_TRUE(cfg.schedule.enabled); // the days alone are a schedule, of the whole day
 	const uint8_t expected = static_cast<uint8_t>((1u << 1) | (1u << 3) | (1u << 5));
 	EXPECT_EQ(cfg.schedule.weekdaysMask, expected);
 }
@@ -178,6 +211,7 @@ TEST(SessionSettingsParsingTests, ParsesWeeklyWindowFromStartDayEndDay) {
 		"StoreType=none\n"));
 
 	EXPECT_TRUE(cfg.schedule.useWeeklyWindow);
+	EXPECT_TRUE(cfg.schedule.enabled);
 	EXPECT_EQ(cfg.schedule.startDay, 1);
 	EXPECT_EQ(cfg.schedule.endDay, 5);
 }
@@ -204,74 +238,33 @@ TEST(SessionSettingsParsingTests, RejectsInvalidWeekdayToken) {
 		std::runtime_error);
 }
 
-TEST(SessionSettingsParsingTests, InvalidTimeFormatYieldsZeroSeconds) {
-	const auto cfg = parseSingle(wrap(
-		"StartTime=9:00\n"
-		"EndTime=99:99:99\n"
-		"StoreType=none\n"));
-
-	EXPECT_EQ(cfg.schedule.startSeconds, 0);
-	EXPECT_EQ(cfg.schedule.endSeconds, 0);
-}
-
 TEST(SessionSettingsParsingTests, ParseProtocolVersionCoversAllVersions) {
 	using PV = falconfix::ProtocolVersion;
 	using SS = falconfix::SessionSettings;
-	EXPECT_EQ(SS::parseProtocolVersion("FIX4.0"), PV::FIX40);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX4.1"), PV::FIX41);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX4.2"), PV::FIX42);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX4.3"), PV::FIX43);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX4.4"), PV::FIX44);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX5.0"), PV::FIX50);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX5.0SP1"), PV::FIX50SP1);
-	EXPECT_EQ(SS::parseProtocolVersion("FIX5.0SP2"), PV::FIX50SP2);
-	EXPECT_EQ(SS::parseProtocolVersion("FIXT1.1"), PV::FIXT11);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.4.0"), PV::FIX40);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.4.1"), PV::FIX41);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.4.2"), PV::FIX42);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.4.3"), PV::FIX43);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.4.4"), PV::FIX44);
+	EXPECT_EQ(SS::parseProtocolVersion("FIXT.1.1"), PV::FIXT11);
 	EXPECT_EQ(SS::parseProtocolVersion("BOGUS"), PV::Unknown);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX4.4"), PV::Unknown);
+	EXPECT_EQ(SS::parseProtocolVersion("FIX.5.0SP2"), PV::Unknown);
 }
 
 TEST(SessionSettingsParsingTests, ProtocolVersionNameCoversAllVersions) {
 	using PV = falconfix::ProtocolVersion;
 	using SS = falconfix::SessionSettings;
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX40), "FIX4.0");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX41), "FIX4.1");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX42), "FIX4.2");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX43), "FIX4.3");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX44), "FIX4.4");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX50), "FIX5.0");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX50SP1), "FIX5.0SP1");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIX50SP2), "FIX5.0SP2");
-	EXPECT_EQ(SS::protocolVersionName(PV::FIXT11), "FIXT1.1");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX40), "FIX.4.0");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX41), "FIX.4.1");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX42), "FIX.4.2");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX43), "FIX.4.3");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX44), "FIX.4.4");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX50), "FIX.5.0");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX50SP1), "FIX.5.0SP1");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIX50SP2), "FIX.5.0SP2");
+	EXPECT_EQ(SS::protocolVersionName(PV::FIXT11), "FIXT.1.1");
 	EXPECT_EQ(SS::protocolVersionName(PV::Unknown), "UNKNOWN");
-}
-
-TEST(SessionSettingsParsingTests, InvalidBoolValueFallsBackToDefault) {
-    const auto cfg = parseSingle(wrap(
-        "DisableHeartbeat=maybe\n"
-        "UseSSL=perhaps\n"
-        "StoreType=none\n"));
-
-    EXPECT_FALSE(cfg.connection.disableHeartbeat);
-    EXPECT_FALSE(cfg.connection.useSSL);
-}
-
-TEST(SessionSettingsParsingTests, UnknownConnectionStoreAndLogTypesFallBackToDefaults) {
-    const auto ini = std::string{
-        "[DEFAULT]\n"
-        "ConnectionType=bogus\n"
-        "SocketConnectHost=127.0.0.1\n"
-        "SocketConnectPort=35001\n"
-        "HeartBtInt=5\n"
-        "StoreType=weird\n"
-        "LogType=weird\n\n"
-        "[SESSION]\n"
-        "BeginString=FIX4.4\n"
-        "SenderCompID=CLIENT\n"
-        "TargetCompID=SERVER\n"};
-
-    const auto cfg = parseSingle(ini);
-    EXPECT_EQ(cfg.connection.connectionType, falconfix::ConnectionType::Initiator);
-    EXPECT_EQ(cfg.storage.storeType, falconfix::StoreType::None);
-    EXPECT_EQ(cfg.logging.logType, falconfix::LogType::None);
 }
 
 TEST(SessionSettingsParsingTests, TrimsTimeZoneWhitespace) {
@@ -320,10 +313,14 @@ TEST(SessionSettingsParsingTests, ReconnectIntervalMsAliasIsParsed) {
     EXPECT_EQ(cfg.connection.logoutTimeoutMs, 2500U);
 }
 
+TEST(SessionSettingsParsingTests, LogonTimeoutIsReadInSecondsOrMilliseconds) {
+    EXPECT_EQ(parseSingle(wrap("StoreType=none\n")).connection.logonTimeoutMs, 10000U);
+    EXPECT_EQ(parseSingle(wrap("LogonTimeout=3\n")).connection.logonTimeoutMs, 3000U);
+    EXPECT_EQ(parseSingle(wrap("LogonTimeoutMs=2500\n")).connection.logonTimeoutMs, 2500U);
+}
+
 TEST(SessionSettingsParsingTests, FromFileLoadsSettingsFromDisk) {
-	const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-	const auto path = std::filesystem::temp_directory_path() /
-		("falconfix_settings_" + std::to_string(stamp) + ".ini");
+	const auto path = falconfix::test::uniqueTempPath("settings");
 
 	{
 		std::ofstream out(path);
@@ -336,7 +333,7 @@ TEST(SessionSettingsParsingTests, FromFileLoadsSettingsFromDisk) {
 			   "StoreType=memory\n"
 			   "LogType=none\n\n"
 			   "[SESSION]\n"
-			   "BeginString=FIX4.4\n"
+			   "BeginString=FIX.4.4\n"
 			   "SenderCompID=CLIENT\n"
 			   "TargetCompID=SERVER\n";
 	}
@@ -347,4 +344,63 @@ TEST(SessionSettingsParsingTests, FromFileLoadsSettingsFromDisk) {
 	EXPECT_EQ(settings.sessions()[0].storage.storeType, falconfix::StoreType::Memory);
 
 	std::filesystem::remove(path);
+}
+
+TEST(SessionSettingsParsingTests, RefusesANameThatDoesNotExist) {
+	EXPECT_EQ(refusal(wrap("HeartbeatInterval=5\n")),
+			  "[SESSION] number 1, CLIENT to SERVER: there is no setting HeartbeatInterval");
+	EXPECT_NE(refusal(wrap("resetonlogon=Y\n")).find("no setting resetonlogon: it is ResetOnLogon"), std::string::npos);
+	for (const char *text : {"SocketConnectHostA=h\n", "SocketConnectHost0=h\n", "SocketAcceptPort1=5001\n",
+							 "SocketConnectPort99999999999=1\n"}) {
+		EXPECT_NE(refusal(wrap(text)).find("there is no setting"), std::string::npos) << text;
+	}
+}
+
+TEST(SessionSettingsParsingTests, RefusesAValueThatCannotBeRead) {
+	for (const char *text : {
+			 "HeartBtInt=abc\n", "HeartBtInt=0\n", "HeartBtInt=30s\n", "HeartBtInt=\n", "ReconnectInterval=-1\n",
+			 "LogonTimeout=0\n", "LogonTimeout=2147484\n", "LogoutTimeoutMs=1.5\n", "SocketConnectPort=65536\n",
+			 "SocketConnectPort=0\n", "SocketMaxWriteChunkSize=0\n", "MaxLatencyMs=-1\n", "SocketSendBufferSize=1MB\n",
+			 "DisableHeartbeat=maybe\n", "UseSSL=\n", "ConnectionType=client\n", "StoreType=disk\n", "LogType=console\n",
+			 "LogLevel=verbose\n", "StartTime=9:00\n", "StartTime=09:60:00\n", "EndTime=24:00:01\n", "EndTime=09-00-00\n",
+			 "EndTime=99:99:99\n", "Weekdays=\n", "Weekdays=Mon,\n", "TimeZone=Mars/Base\n"}) {
+		EXPECT_FALSE(refusal(wrap(text)).empty()) << text;
+		EXPECT_EQ(refusal(wrap(text)).find("there is no setting"), std::string::npos) << text;
+	}
+	EXPECT_EQ(refusal(wrap("StartTime=9:00\n")),
+			  "[SESSION] number 1, CLIENT to SERVER: StartTime=9:00 is not a time, HH:MM:SS, up to 24:00:00");
+	EXPECT_EQ(refusal(wrap("StoreType=disk\n")),
+			  "[SESSION] number 1, CLIENT to SERVER: StoreType=disk is not one of: memory file none");
+}
+
+TEST(SessionSettingsParsingTests, AcceptsTheLimitsOfAValue) {
+	for (const char *text : {"HeartBtInt=1\n", "ReconnectInterval=0\n", "LogonTimeout=2147483\n", "SocketConnectPort=65535\n",
+							 "StartTime=00:00:00\nEndTime=24:00:00\n", "StoreType=FILE\n", "UseLocalTime=no\n",
+							 "SocketConnectHost1=h\nSocketConnectPort1=1\n"}) {
+		EXPECT_EQ(refusal(wrap(text)), "") << text;
+	}
+}
+
+TEST(SessionSettingsParsingTests, RefusesASessionWithoutWhatItNeeds) {
+	const std::string ids = "SenderCompID=A\nTargetCompID=B\n";
+	const std::string session = "[SESSION]\nBeginString=FIX.4.4\n" + ids;
+	const std::string client = "SocketConnectHost=h\nSocketConnectPort=1\n";
+	const std::string server = "ConnectionType=acceptor\nSocketAcceptPort=1\n";
+
+	EXPECT_EQ(refusal(session + client), "");
+	EXPECT_EQ(refusal(session + server), "");
+	EXPECT_EQ(refusal(session + client + "UseSSL=Y\nSSLCAFile=ca.pem\n"), "");
+	EXPECT_EQ(refusal(session + client + "UseSSL=Y\nSSLVerifyPeer=N\n"), "");
+
+	EXPECT_EQ(refusal(""), "there is no [SESSION]");
+	for (const std::string &text : {
+			 "[SESSION]\n" + ids + client, "[SESSION]\nBeginString=FIX4.4\n" + ids + client,
+			 "[SESSION]\nBeginString=FIX.4.4\nSenderCompID=A\n" + client,
+			 "[SESSION]\nBeginString=FIX.4.4\nSenderCompID=\nTargetCompID=B\n" + client,
+			 session, session + "SocketConnectHost=h\n", session + "SocketConnectPort=1\n",
+			 session + "ConnectionType=acceptor\n", session + server + "UseSSL=Y\n",
+			 session + server + "UseSSL=Y\nSSLCertFile=c.pem\n", session + client + "UseSSL=Y\n"}) {
+		EXPECT_NE(refusal(text), "") << text;
+	}
+	EXPECT_EQ(refusal(session + "\n[SESSION]\n" + client).substr(0, 36), "[SESSION] number 1, A to B: an initi");
 }

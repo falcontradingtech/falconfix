@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <app/fix_application.h>
+#include <falconfix/app/fix_application.h>
 
 #include "app_test_support.h"
 
@@ -69,7 +69,7 @@ public:
 TEST(AppModelTests, SendToTargetCallsRegisteredToAppHandler) {
     MyApplication app;
 
-    app_test_support::TestMessage msg;
+    app_test_support::TestMessage msg = app_test_support::testMessage();
 
     const falconfix::SessionID sid(
         app_test_support::beginString(),
@@ -80,7 +80,7 @@ TEST(AppModelTests, SendToTargetCallsRegisteredToAppHandler) {
     falconfix::FIXMessageRef view{};
     view.ptr = &msg;
     view.msgType = app_test_support::TestMessage::MSGTYPE;
-    view.protocol = falconfix::protocolVersionOf<app_test_support::TestProtocol>();
+    view.protocol = app_test_support::TestProtocol::VERSION;
 
     const auto rc = app.toApp(view, sid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);

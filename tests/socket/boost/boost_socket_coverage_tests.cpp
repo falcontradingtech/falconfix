@@ -2,12 +2,14 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <socket/boost/boost_socket_context.h>
-#include <socket/boost/boost_tcp_socket_ssl.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+#include <falconfix/socket/boost/boost_tcp_socket_ssl.h>
 
-#include <utils/error_codes.h>
+#include <falconfix/utils/error_codes.h>
+#include <support/test_runtime_support.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <memory>
@@ -25,6 +27,8 @@ using namespace std::chrono_literals;
 
 // Unroutable address used to keep a connect attempt pending.
 constexpr const char *BLACKHOLE_HOST = "10.255.255.1";
+
+uint16_t freePort() { return static_cast<uint16_t>(falconfix::test::nextTestPort()); }
 
 template <typename Pred>
 bool waitUntil(Pred pred, std::chrono::milliseconds timeout = 5000ms) {
@@ -270,7 +274,7 @@ TEST_P(BoostPlainSocketTests, ConnectFailsSynchronouslyOnInvalidInterface) {
 	ASSERT_NE(socket, nullptr);
 	socket->setCallbacks(makeCallbacks(events));
 
-	EXPECT_FALSE(socket->connect("127.0.0.1", 32290, "not-an-ip"));
+	EXPECT_FALSE(socket->connect("127.0.0.1", freePort(), "not-an-ip"));
 	EXPECT_TRUE(events.hasError(codes::socket::INVALID_INTERFACE));
 	EXPECT_FALSE(socket->isOpen());
 }
@@ -285,7 +289,7 @@ TEST_P(BoostPlainSocketTests, ConnectFailsSynchronouslyWhenInterfaceCannotBeBoun
 	socket->setCallbacks(makeCallbacks(events));
 
 	// TEST-NET-3 address, never assigned to a local interface.
-	EXPECT_FALSE(socket->connect("127.0.0.1", 32291, "203.0.113.1"));
+	EXPECT_FALSE(socket->connect("127.0.0.1", freePort(), "203.0.113.1"));
 	EXPECT_TRUE(events.hasError(codes::socket::INTERFACE_BIND));
 }
 
@@ -298,7 +302,7 @@ TEST_P(BoostPlainSocketTests, ResolvedHostWithInvalidInterfaceReportsError) {
 	ASSERT_NE(socket, nullptr);
 	socket->setCallbacks(makeCallbacks(events));
 
-	ASSERT_TRUE(socket->connect("localhost", 32292, "not-an-ip"));
+	ASSERT_TRUE(socket->connect("localhost", freePort(), "not-an-ip"));
 	EXPECT_TRUE(waitUntil([&] { return events.hasError(codes::socket::INVALID_INTERFACE); }));
 	EXPECT_FALSE(socket->isOpen());
 }
@@ -312,14 +316,14 @@ TEST_P(BoostPlainSocketTests, ResolvedHostWithUnbindableInterfaceReportsError) {
     ASSERT_NE(socket, nullptr);
     socket->setCallbacks(makeCallbacks(events));
 
-    ASSERT_TRUE(socket->connect("localhost", 32296, "203.0.113.1"));
+    ASSERT_TRUE(socket->connect("localhost", freePort(), "203.0.113.1"));
     EXPECT_TRUE(waitUntil([&] { return events.hasError(codes::socket::INTERFACE_BIND); }));
     EXPECT_FALSE(socket->isOpen());
 }
 
 TEST_P(BoostPlainSocketTests, HostnameConnectLargeAsyncWriteAndCloseWithQueuedWrites) {
     const bool ssl = GetParam() == sock::TCPMode::SSL;
-    const uint16_t port = ssl ? 32331 : 32330;
+    const uint16_t port = freePort();
     constexpr std::size_t PAYLOAD_SIZE = 1024 * 1024;
 
     AcceptState state;
@@ -369,6 +373,35 @@ TEST_P(BoostPlainSocketTests, HostnameConnectLargeAsyncWriteAndCloseWithQueuedWr
     server->close();
 }
 
+TEST_P(BoostPlainSocketTests, SecondServerOnTheSamePortIsRefusedUntilTheFirstCloses) {
+	AcceptState firstState;
+	AcceptState secondState;
+	sock::BoostSocketContext engine;
+	ASSERT_TRUE(engine.start(1));
+	const uint16_t port = freePort();
+
+	auto first = engine.createTCPServer(GetParam());
+	auto second = engine.createTCPServer(GetParam());
+	auto third = engine.createTCPServer(GetParam());
+	for (auto *server : {first.get(), second.get(), third.get()}) {
+		ASSERT_NE(server, nullptr);
+		server->setOptions(serverSSLOptions());
+	}
+	first->setCallbacks(makeAcceptCallbacks(firstState));
+	second->setCallbacks(makeAcceptCallbacks(secondState));
+	third->setCallbacks(makeAcceptCallbacks(firstState));
+
+	ASSERT_TRUE(first->listen("127.0.0.1", port, GetParam()));
+	EXPECT_FALSE(second->listen("127.0.0.1", port, GetParam()));
+	EXPECT_FALSE(second->isListening());
+	EXPECT_TRUE(secondState.hasError(codes::socket::BIND_FAILED));
+	EXPECT_TRUE(first->isListening());
+
+	first->close();
+	EXPECT_TRUE(third->listen("127.0.0.1", port, GetParam()));
+	third->close();
+}
+
 TEST_P(BoostPlainSocketTests, UnresolvableHostReportsResolveFailed) {
 	Events events;
 	sock::BoostSocketContext engine;
@@ -378,7 +411,7 @@ TEST_P(BoostPlainSocketTests, UnresolvableHostReportsResolveFailed) {
 	ASSERT_NE(socket, nullptr);
 	socket->setCallbacks(makeCallbacks(events));
 
-	ASSERT_TRUE(socket->connect("falconfix-host-does-not-exist.invalid", 32293));
+	ASSERT_TRUE(socket->connect("falconfix-host-does-not-exist.invalid", freePort()));
 	EXPECT_TRUE(waitUntil([&] { return events.hasError(codes::socket::RESOLVE_FAILED); }, 15000ms));
 	EXPECT_FALSE(socket->isOpen());
 }
@@ -392,7 +425,7 @@ TEST_P(BoostPlainSocketTests, ConnectToClosedPortReportsConnectFailed) {
 	ASSERT_NE(socket, nullptr);
 	socket->setCallbacks(makeCallbacks(events));
 
-	ASSERT_TRUE(socket->connect("127.0.0.1", 32294));
+	ASSERT_TRUE(socket->connect("127.0.0.1", freePort()));
 	EXPECT_TRUE(waitUntil([&] { return events.hasError(codes::socket::CONNECT_FAILED); }, 10000ms));
 	EXPECT_FALSE(socket->isOpen());
 	EXPECT_FALSE(events.isConnected());
@@ -454,7 +487,7 @@ TEST(BoostTCPServerTests, ListenRejectsSSLMode) {
 	ASSERT_NE(server, nullptr);
 	server->setCallbacks(makeAcceptCallbacks(state));
 
-	EXPECT_FALSE(server->listen("127.0.0.1", 32300, sock::TCPMode::SSL));
+	EXPECT_FALSE(server->listen("127.0.0.1", freePort(), sock::TCPMode::SSL));
 	EXPECT_TRUE(state.hasError(codes::system::NOT_IMPLEMENTED));
 	EXPECT_FALSE(server->isListening());
 }
@@ -468,13 +501,13 @@ TEST(BoostTCPServerTests, ListenRejectsInvalidHost) {
 	ASSERT_NE(server, nullptr);
 	server->setCallbacks(makeAcceptCallbacks(state));
 
-	EXPECT_FALSE(server->listen("not-an-ip", 32301, sock::TCPMode::Plain));
+	EXPECT_FALSE(server->listen("not-an-ip", freePort(), sock::TCPMode::Plain));
 	EXPECT_TRUE(state.hasError(codes::socket::BIND_FAILED));
 	EXPECT_FALSE(server->isListening());
 }
 
 TEST(BoostTCPServerTests, EchoRoundTripReportsPeerAndClosesClientsOnServerClose) {
-	constexpr uint16_t PORT = 32302;
+	const uint16_t PORT = freePort();
 
 	AcceptState state;
 	state.echo = true;
@@ -535,7 +568,7 @@ TEST(BoostTCPServerSSLTests, ListenRejectsPlainMode) {
 	server->setOptions(serverSSLOptions());
 	server->setCallbacks(makeAcceptCallbacks(state));
 
-	EXPECT_FALSE(server->listen("127.0.0.1", 32310, sock::TCPMode::Plain));
+	EXPECT_FALSE(server->listen("127.0.0.1", freePort(), sock::TCPMode::Plain));
 	EXPECT_TRUE(state.hasError(codes::tls::OPERATION_NOT_SUPPORTED));
 	EXPECT_FALSE(server->isListening());
 }
@@ -553,7 +586,7 @@ TEST(BoostTCPServerSSLTests, ListenFailsWhenCertificateFileIsMissing) {
 	server->setOptions(options);
 	server->setCallbacks(makeAcceptCallbacks(state));
 
-	EXPECT_FALSE(server->listen("127.0.0.1", 32311, sock::TCPMode::SSL));
+	EXPECT_FALSE(server->listen("127.0.0.1", freePort(), sock::TCPMode::SSL));
 	EXPECT_TRUE(state.hasError(codes::tls::CERTIFICATE_ERROR));
 }
 
@@ -571,7 +604,7 @@ TEST(BoostTCPServerSSLTests, ListenFailsWhenKeyFileIsMissing) {
 	server->setOptions(options);
 	server->setCallbacks(makeAcceptCallbacks(state));
 
-	EXPECT_FALSE(server->listen("127.0.0.1", 32312, sock::TCPMode::SSL));
+	EXPECT_FALSE(server->listen("127.0.0.1", freePort(), sock::TCPMode::SSL));
 	EXPECT_TRUE(state.hasError(codes::tls::CERTIFICATE_ERROR));
 }
 
@@ -585,12 +618,12 @@ TEST(BoostTCPServerSSLTests, ListenRejectsInvalidHost) {
 	server->setOptions(serverSSLOptions());
 	server->setCallbacks(makeAcceptCallbacks(state));
 
-	EXPECT_FALSE(server->listen("not-an-ip", 32313, sock::TCPMode::SSL));
+	EXPECT_FALSE(server->listen("not-an-ip", freePort(), sock::TCPMode::SSL));
 	EXPECT_TRUE(state.hasError(codes::socket::BIND_FAILED));
 }
 
 TEST(BoostTCPServerSSLTests, ServerReportsHandshakeFailureForPlainClient) {
-	constexpr uint16_t PORT = 32314;
+	const uint16_t PORT = freePort();
 
 	AcceptState state;
 	Events client;
@@ -634,7 +667,7 @@ TEST(BoostTCPSocketSSLTests, ConnectFailsWhenServerNameExceedsSNILimit) {
     socket->setOptions(clientSSLOptions(false, std::string(300, 'a')));
     socket->setCallbacks(makeCallbacks(events));
 
-    EXPECT_FALSE(socket->connect("127.0.0.1", 32326));
+    EXPECT_FALSE(socket->connect("127.0.0.1", freePort()));
     EXPECT_TRUE(events.hasError(codes::tls::FAILURE));
     EXPECT_FALSE(socket->isOpen());
 }
@@ -675,7 +708,7 @@ TEST_F(BoostTCPSocketSSLAttachTests, FailsWhenPrivateKeyCannotBeLoaded) {
 }
 
 TEST(BoostTCPSocketSSLTests, ClientFailsHandshakeAgainstPlainServer) {
-	constexpr uint16_t PORT = 32320;
+	const uint16_t PORT = freePort();
 
 	AcceptState state;
 	Events client;
@@ -709,7 +742,7 @@ TEST(BoostTCPSocketSSLTests, ClientFailsHandshakeAgainstPlainServer) {
 }
 
 TEST(BoostTCPSocketSSLTests, ClientRejectsCertificateWithMismatchedServerName) {
-	constexpr uint16_t PORT = 32321;
+	const uint16_t PORT = freePort();
 
 	AcceptState state;
 	Events client;
@@ -752,13 +785,13 @@ TEST(BoostTCPSocketSSLTests, ServerNameIsDerivedFromHostnameButNotFromIP) {
 		engine.createTCPSocket(sock::TCPMode::SSL));
 	ASSERT_NE(byName, nullptr);
 	byName->setOptions(clientSSLOptions(false));
-	ASSERT_TRUE(byName->connect("localhost", 32322));
+	ASSERT_TRUE(byName->connect("localhost", freePort()));
 	EXPECT_EQ(byName->tlsServerName(), "localhost");
 	byName->close();
 }
 
 TEST(BoostTCPSocketSSLTests, VerifiedHandshakeViaResolvedHostnameAndEcho) {
-	constexpr uint16_t PORT = 32323;
+	const uint16_t PORT = freePort();
 
 	AcceptState state;
 	state.echo = true;
@@ -807,7 +840,7 @@ TEST(BoostTCPSocketSSLTests, VerifiedHandshakeViaResolvedHostnameAndEcho) {
 }
 
 TEST(BoostTCPSocketSSLTests, LargeWriteIsDeliveredIntact) {
-	constexpr uint16_t PORT = 32324;
+	const uint16_t PORT = freePort();
 	constexpr std::size_t PAYLOAD_SIZE = 512 * 1024;
 
 	AcceptState state;
@@ -845,7 +878,7 @@ TEST(BoostTCPSocketSSLTests, LargeWriteIsDeliveredIntact) {
 }
 
 TEST(BoostTCPSocketSSLTests, ClientDetectsServerSideClose) {
-	constexpr uint16_t PORT = 32325;
+	const uint16_t PORT = freePort();
 
 	AcceptState state;
 	Events client;
@@ -891,7 +924,8 @@ protected:
 	std::shared_ptr<sock::ITCPServer> server;
 	std::shared_ptr<sock::ITCPSocket> socket;
 
-	void connectPair(uint16_t port) {
+	void connectPair() {
+		const uint16_t port = freePort();
 		const bool ssl = GetParam() == sock::TCPMode::SSL;
 		ASSERT_TRUE(engine.start(2));
 
@@ -913,8 +947,7 @@ protected:
 };
 
 TEST_P(BoostPeerGoneWriteTests, AsyncWriteToVanishedPeerClosesSocket) {
-	const bool ssl = GetParam() == sock::TCPMode::SSL;
-	connectPair(ssl ? 32341 : 32340);
+	ASSERT_NO_FATAL_FAILURE(connectPair());
 
 	auto peer = state.first();
 	std::string big(BIG_PAYLOAD, 'x');
@@ -927,6 +960,79 @@ TEST_P(BoostPeerGoneWriteTests, AsyncWriteToVanishedPeerClosesSocket) {
 	EXPECT_FALSE(socket->isOpen());
 
 	socket->close();
+	server->close();
+}
+
+// The write runs inside the read callback: nothing else can close the socket before it fails.
+TEST_P(BoostPeerGoneWriteTests, WriteToVanishedPeerReportsTheFailure) {
+	ASSERT_NO_FATAL_FAILURE(connectPair());
+
+	struct Writer {
+		sock::ITCPSocket *socket;
+		std::string big;
+		std::atomic<bool> failed{false};
+		std::atomic<std::size_t> sent{0};
+		std::atomic<bool> returned{false};
+	} writer{socket.get(), std::string(BIG_PAYLOAD, 'x')};
+
+	sock::SocketCallbacks callbacks = makeCallbacks(client);
+	callbacks.m_ctx = &writer;
+	callbacks.onConnected = [](void *) noexcept {};
+	callbacks.onClosed = [](void *) noexcept {};
+	callbacks.onRead = [](void *ctx, sock::SocketReadView) noexcept {
+		auto &w = *static_cast<Writer *>(ctx);
+		std::size_t sent = w.big.size();
+		while (sent == w.big.size()) { // until the peer is gone
+			sent = w.socket->write(w.big.data(), w.big.size());
+		}
+		w.sent = sent;
+		w.returned = true;
+	};
+	callbacks.onError = [](void *ctx, ErrorCode code, std::string_view) noexcept {
+		if (code == codes::socket::WRITE_FAILED)
+			static_cast<Writer *>(ctx)->failed = true;
+	};
+	socket->setCallbacks(callbacks);
+
+	auto peer = state.first();
+	ASSERT_EQ(peer->write("PING", 4), 4u);
+	ASSERT_TRUE(waitUntil([&] { return state.peer.dataSize() > 0; }));
+	peer->close();
+
+	EXPECT_TRUE(waitUntil([&] { return writer.returned.load(); }, 20000ms));
+	EXPECT_TRUE(writer.failed);
+	EXPECT_LT(writer.sent, BIG_PAYLOAD);
+
+	socket->close();
+	server->close();
+}
+
+TEST_P(BoostPeerGoneWriteTests, CloseAsyncClosesWithoutWaiting) {
+	ASSERT_NO_FATAL_FAILURE(connectPair());
+
+	socket->closeAsync();
+	EXPECT_FALSE(socket->isOpen());
+	socket->closeAsync(); // already closing
+	EXPECT_TRUE(waitUntil([&] { return client.isClosed(); }));
+	EXPECT_TRUE(waitUntil([&] { return state.peer.isClosed(); }));
+
+	server->close();
+}
+
+TEST_P(BoostPeerGoneWriteTests, CallbacksChangedWhileOpenTakeTheNextEvents) {
+	ASSERT_NO_FATAL_FAILURE(connectPair());
+
+	Events second;
+	socket->setCallbacks(makeCallbacks(second));
+
+	static constexpr char PING[] = "PING";
+	ASSERT_EQ(state.first()->write(PING, 4), 4u);
+	EXPECT_TRUE(waitUntil([&] { return second.dataSize() == 4; }));
+	EXPECT_EQ(client.dataSize(), 0u);
+
+	socket->close();
+	EXPECT_TRUE(second.isClosed());
+	EXPECT_FALSE(client.isClosed());
 	server->close();
 }
 

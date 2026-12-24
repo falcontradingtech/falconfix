@@ -8,11 +8,12 @@
 
 #include <spdlog/spdlog.h>
 
-#include <socket/boost/boost_socket_context.h>
-#include <app/fix_application.h>
-#include <runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/fix_runtime.h>
 
 #include <support/app_test_support.h>
+#include <support/test_runtime_support.h>
 
 namespace {
 
@@ -59,28 +60,30 @@ static constexpr std::string_view serverCfg = R"ini(
 [DEFAULT]
 ConnectionType=acceptor
 SocketAcceptHost=127.0.0.1
-SocketAcceptPort=32012
-HeartBtInt=1
-StoreType=memory
-LogType=screen
-
-[SESSION]
-BeginString=FIX4.4
-SenderCompID=SERVER_TR
-TargetCompID=CLIENT_TR
-)ini";
-
-static constexpr std::string_view clientCfg = R"ini(
-[DEFAULT]
-ConnectionType=initiator
-SocketConnectHost=127.0.0.1
-SocketConnectPort=32012
+SocketAcceptPort={port}
 HeartBtInt=30
 StoreType=memory
 LogType=screen
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
+SenderCompID=SERVER_TR
+TargetCompID=CLIENT_TR
+)ini";
+
+// It asks for an interval of 1 second and stays silent.
+static constexpr std::string_view clientCfg = R"ini(
+[DEFAULT]
+ConnectionType=initiator
+SocketConnectHost=127.0.0.1
+SocketConnectPort={port}
+HeartBtInt=1
+DisableHeartbeat=Y
+StoreType=memory
+LogType=screen
+
+[SESSION]
+BeginString=FIX.4.4
 SenderCompID=CLIENT_TR
 TargetCompID=SERVER_TR
 )ini";
@@ -96,8 +99,9 @@ TEST(FIXSessionTests, SendsTestRequestAfterInactivity) {
     TestApp serverApp;
     TestApp clientApp;
 
-    auto serverSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(serverCfg));
-    auto clientSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(clientCfg));
+    const int32_t port = falconfix::test::nextTestPort();
+    auto serverSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(falconfix::test::withPort(serverCfg, port)));
+    auto clientSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(falconfix::test::withPort(clientCfg, port)));
 
     falconfix::FIXRuntime serverEngine(serverApp, std::move(serverSettings), socketEngine);
     falconfix::FIXRuntime clientEngine(clientApp, std::move(clientSettings), socketEngine);

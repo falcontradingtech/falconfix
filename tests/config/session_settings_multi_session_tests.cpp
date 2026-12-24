@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <config/fix_config.h>
-#include <session/session_settings.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/session/session_settings.h>
 
 #include "../support/test_config_builder.h"
 #include "../support/test_runtime_support.h"
@@ -122,7 +122,7 @@ TEST_F(SessionSettingsTests, ParsesAlternateInitiatorEndpoints)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -155,7 +155,7 @@ TEST_F(SessionSettingsTests, RejectsNonConsecutiveAlternateInitiatorEndpoints)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -178,7 +178,7 @@ TEST_F(SessionSettingsTests, RejectsMismatchedAlternateInitiatorEndpointPair)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -204,7 +204,7 @@ TEST_F(SessionSettingsTests, AcceptsLegacyAliasesForSSLAndTimeouts)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -228,11 +228,12 @@ TEST_F(SessionSettingsTests, ParsesSSLServerName)
         "SocketConnectPort=35001\n"
         "UseSSL=Y\n"
         "SSLServerName=fix.broker.local\n"
+        "SSLCAFile=/tmp/ca.pem\n"
         "HeartBtInt=5\n"
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -257,7 +258,7 @@ TEST_F(SessionSettingsTests, ParsesMillisecondsInTimeStamp)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -281,7 +282,7 @@ TEST_F(SessionSettingsTests, ParsesEnableResendRequest)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -293,7 +294,7 @@ TEST_F(SessionSettingsTests, ParsesEnableResendRequest)
     EXPECT_FALSE(connection.enableResendRequest);
 }
 
-TEST_F(SessionSettingsTests, ValidateSendingTimeDefaultsToFalse)
+TEST_F(SessionSettingsTests, ValidationsOfTheReceivedMessagesHaveTheirDefaults)
 {
     const auto ini = std::string{
         "[DEFAULT]\n"
@@ -304,7 +305,7 @@ TEST_F(SessionSettingsTests, ValidateSendingTimeDefaultsToFalse)
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -314,6 +315,7 @@ TEST_F(SessionSettingsTests, ValidateSendingTimeDefaultsToFalse)
 
     const auto &connection = settings.sessions()[0].connection;
     EXPECT_FALSE(connection.validateSendingTime);
+    EXPECT_TRUE(connection.validateRequiredFields);
 }
 
 TEST_F(SessionSettingsTests, CanonicalSettingNamesTakePrecedenceOverLegacyAliases)
@@ -335,7 +337,7 @@ TEST_F(SessionSettingsTests, CanonicalSettingNamesTakePrecedenceOverLegacyAliase
         "StoreType=memory\n"
         "LogType=none\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -365,7 +367,7 @@ TEST_F(SessionSettingsTests, ParsesNonStopSessionAndDisablesScheduleWindow)
         "EndTime=17:00:00\n"
         "ResetSeqNumsDaily=Y\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -395,7 +397,7 @@ TEST_F(SessionSettingsTests, ParsesTimeZoneForSchedule)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -422,7 +424,7 @@ TEST_F(SessionSettingsTests, RejectsInvalidScheduleTimeZone)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -447,7 +449,7 @@ TEST_F(SessionSettingsTests, ParsesScheduleWeekdays)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -474,7 +476,7 @@ TEST_F(SessionSettingsTests, RejectsInvalidWeekdaysToken)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -501,7 +503,7 @@ TEST_F(SessionSettingsTests, RejectsWeekdaysTogetherWithStartDayAndEndDay)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -527,7 +529,7 @@ TEST_F(SessionSettingsTests, ParsesStartDayAndEndDayWeeklySchedule)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -555,7 +557,7 @@ TEST_F(SessionSettingsTests, RejectsStartDayWithoutEndDay)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -581,7 +583,7 @@ TEST_F(SessionSettingsTests, RejectsUseLocalTimeTogetherWithTimeZone)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };
@@ -606,7 +608,7 @@ TEST_F(SessionSettingsTests, ParsesUseLocalTimeSchedule)
         "StartTime=09:00:00\n"
         "EndTime=17:00:00\n\n"
         "[SESSION]\n"
-        "BeginString=FIX4.4\n"
+        "BeginString=FIX.4.4\n"
         "SenderCompID=CLIENT\n"
         "TargetCompID=SERVER\n"
     };

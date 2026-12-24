@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <benchmark/benchmark.h>
 
-#include <utils/tick_clock.h>
+#include <falconfix/utils/tick_clock.h>
 
 #include <chrono>
 #include <ctime>

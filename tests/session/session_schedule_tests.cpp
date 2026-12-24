@@ -11,22 +11,22 @@
 
 #include <spdlog/spdlog.h>
 
-#include <app/fix_application.h>
-#include <config/fix_config.h>
-#include <runtime/fix_runtime.h>
-#include <runtime/protocol_factory.h>
-#include <logger/message_log.h>
-#include <session/session_settings.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/runtime/protocol_factory.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/session/session_settings.h>
 
-#include <socket/boost/boost_socket_context.h>
-#include <store/memory_message_store.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+#include <falconfix/store/memory_message_store.h>
 
-#include <FIX4.4/messages/Heartbeat.h>
-#include <FIX4.4/messages/Logout.h>
+#include <falconfix/fix44/messages/Heartbeat.h>
+#include <falconfix/fix44/messages/Logout.h>
 
 #include <support/app_test_support.h>
 #include <support/test_runtime_support.h>
-#include <session/session_time.h>
+#include <falconfix/session/session_time.h>
 
 namespace {
 
@@ -47,7 +47,8 @@ public:
     FFStatus toAdmin(falconfix::FIXMessageRef msg, const falconfix::SessionID &) noexcept override {
         if (msg.is<fix44::messages::Logon>()) {
             ++logonOutCount;
-        } else if (msg.is<fix44::messages::Logout>()) {
+        }
+        else if (msg.is<fix44::messages::Logout>()) {
             ++logoutOutCount;
         }
         return FF_OK();
@@ -58,7 +59,8 @@ public:
     FFStatus fromAdmin(falconfix::FIXMessageRef msg, const falconfix::SessionID &) noexcept override {
         if (msg.is<fix44::messages::Heartbeat>()) {
             ++heartbeatInCount;
-        } else if (msg.is<fix44::messages::Logout>()) {
+        }
+        else if (msg.is<fix44::messages::Logout>()) {
             ++logoutInCount;
         }
         return FF_OK();
@@ -134,9 +136,11 @@ std::string makeEngineIni(std::string_view connectionType,
     if (connectionType == "acceptor") {
         out << "SocketAcceptHost=127.0.0.1\n";
         out << "SocketAcceptPort=" << port << "\n";
-    } else {
+    }
+    else {
         out << "SocketConnectHost=127.0.0.1\n";
         out << "SocketConnectPort=" << port << "\n";
+        out << "ReconnectInterval=1\n";
     }
     out << "HeartBtInt=1\n";
     out << "StoreType=memory\n";
@@ -145,7 +149,7 @@ std::string makeEngineIni(std::string_view connectionType,
     out << "EndTime=" << window.endTime << "\n";
     out << "ResetSeqNumsDaily=" << (resetSeqNumsDaily ? "Y" : "N") << "\n\n";
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << senderCompID << "\n";
     out << "TargetCompID=" << targetCompID << "\n";
     return out.str();
@@ -238,7 +242,7 @@ EndTime=17:00:00
 ResetSeqNumsDaily=Y
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT_SCHED_INI
 TargetCompID=SERVER_SCHED_INI
 )ini";
@@ -256,7 +260,7 @@ EndTime=06:00:00
 ResetSeqNumsDaily=N
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT_SCHED_OVN_INI
 TargetCompID=SERVER_SCHED_OVN_INI
 )ini";
@@ -275,7 +279,7 @@ EndTime=17:00:00
 ResetSeqNumsDaily=Y
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT_SCHED_NONSTOP
 TargetCompID=SERVER_SCHED_NONSTOP
 )ini";
@@ -291,7 +295,7 @@ LogType=none
 TimeZone=America/New_York
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT_SCHED_TZ
 TargetCompID=SERVER_SCHED_TZ
 )ini";

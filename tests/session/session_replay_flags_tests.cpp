@@ -5,19 +5,20 @@
 #include <atomic>
 #include <string>
 
-#include <app/fix_application.h>
-#include <runtime/protocol_factory.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/protocol_factory.h>
 
-#include <FIX4.4/engine/outbound_prepare.h>
-#include <FIX4.4/messages/SecurityListRequest.h>
-#include <connection/i_connection.h>
-#include <logger/message_log.h>
-#include <session/session_id.h>
-#include <session/session_settings.h>
-#include <store/memory_message_store.h>
-#include <utils/fast_buffer.h>
+#include <falconfix/fix44/engine/session.h>
+#include <falconfix/fix44/messages/SecurityListRequest.h>
+#include <falconfix/connection/i_connection.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/session/session_id.h>
+#include <falconfix/session/session_settings.h>
+#include <falconfix/store/memory_message_store.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #include <support/app_test_support.h>
+#include <support/test_check_sum.h>
 
 namespace {
 
@@ -47,6 +48,7 @@ public:
     FFStatus start() noexcept override { return FF_OK(); }
     FFStatus write(const char *, std::size_t) noexcept override { return FF_OK(); }
     FFStatus writeAsync(const char *, std::size_t) noexcept override { return FF_OK(); }
+    void disconnect() noexcept override {}
     void close() noexcept override {}
     void detach() noexcept override {}
     FFStatus onTimer() noexcept override {  return FF_OK(); }
@@ -56,7 +58,7 @@ template<typename Msg>
 std::string encodeInboundMessage(Msg &msg,
                                  int64_t seqNum,
                                  const falconfix::SessionID &sid) {
-    FFStatus rc = fix44::engine::prepareOutbound(msg, seqNum, sid);
+    FFStatus rc = falconfix::prepareOutbound<fix44::engine::Dialect>(msg, seqNum, sid);
     EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
     falconfix::FastBuffer out;
@@ -109,6 +111,10 @@ std::unique_ptr<falconfix::SessionBase> makeBoundSession(TestApp &app,
 
     session->bindConnection(connection);
     FFStatus rc = session->onConnected();
+    EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+    const std::string logon = falconfix::test::peerLogon(cfg.sessionID);
+    rc = session->onReceive(logon.data(), logon.size());
     EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     return session;
 }

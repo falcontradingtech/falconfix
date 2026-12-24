@@ -1,9 +1,11 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
-#include <logger/log_factory.h>
-#include <logger/spdlog_engine_log.h>
+#include <falconfix/logger/log_factory.h>
+#include <falconfix/logger/spdlog_engine_log.h>
 
 #include <spdlog/sinks/basic_file_sink.h>
+#include <spdlog/sinks/daily_file_sink.h>
+#include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
 
@@ -117,6 +119,22 @@ getOrCreateLogger(const std::string &name,
     return logger;
 }
 
+static spdlog::sink_ptr fileSink(const SessionConfig::Logging &logging, const std::string &fileName) {
+    const std::filesystem::path dir = logging.file.path.empty() ? "logs" : logging.file.path;
+    std::filesystem::create_directories(dir);
+    const std::string file = (dir / fileName).string();
+    if (logging.file.rotateDaily) {
+        // The sink counts the file of today too.
+        const int32_t files = logging.file.keepFiles > 0 ? logging.file.keepFiles + 1 : 0;
+        return std::make_shared<spdlog::sinks::daily_file_sink_mt>(file, 0, 0, false, static_cast<uint16_t>(files));
+    }
+    if (logging.file.rotationMaxSizeBytes > 0) {
+        return std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
+            file, static_cast<std::size_t>(logging.file.rotationMaxSizeBytes), static_cast<std::size_t>(logging.file.keepFiles));
+    }
+    return std::make_shared<spdlog::sinks::basic_file_sink_mt>(file);
+}
+
 } // namespace
 
 // SpdlogEngineLog implementations
@@ -128,7 +146,28 @@ void SpdlogEngineLog::warn(std::string_view msg) noexcept { m_logger->warn("{}",
 void SpdlogEngineLog::error(std::string_view msg) noexcept { m_logger->error("{}", msg); }
 
 std::unique_ptr<EngineLog>
-LogFactory::createEngineLog(const SessionSettings &) {
+LogFactory::createEngineLog(const SessionSettings &settings) {
+    if (isLoggingDisabled()) {
+        return std::make_unique<NullEngineLog>();
+    }
+
+    for (const auto &config : settings.sessions()) {
+        const auto &logging = config.logging;
+        if (logging.logType == LogType::None) {
+            continue;
+        }
+
+        const std::string stem = sessionStem(config.sessionID);
+        const bool fileLog = (logging.logType == LogType::File);
+        auto logger = getOrCreateLogger(
+            "falconfix-engine-" + stem,
+            fileLog ? fileSink(logging, stem + ".engine.log")
+                    : std::make_shared<spdlog::sinks::stdout_color_sink_mt>()
+        );
+        configure(*logger, fileLog ? logging.file.pattern : logging.screen.pattern, logging.level, logging.flushLevel);
+        return std::make_unique<SpdlogEngineLog>(std::move(logger));
+    }
+
     return std::make_unique<NullEngineLog>();
 }
 
@@ -149,23 +188,14 @@ LogFactory::createSessionLog(const SessionConfig &config) {
     std::shared_ptr<spdlog::logger> evtLogger;
 
     if (fileLog) {
-        const std::string dir = config.logging.file.path.empty()
-            ? "logs"
-            : config.logging.file.path;
-
-        std::filesystem::create_directories(dir);
-
-        const auto msgPath = std::filesystem::path(dir) / (stem + ".messages.log");
-        const auto evtPath = std::filesystem::path(dir) / (stem + ".event.log");
-
         msgLogger = getOrCreateLogger(
             "falconfix-msg-" + stem,
-            std::make_shared<spdlog::sinks::basic_file_sink_mt>(msgPath.string(), true)
+            fileSink(config.logging, stem + ".messages.log")
         );
 
         evtLogger = getOrCreateLogger(
             "falconfix-evt-" + stem,
-            std::make_shared<spdlog::sinks::basic_file_sink_mt>(evtPath.string(), true)
+            fileSink(config.logging, stem + ".event.log")
         );
     }
     else {

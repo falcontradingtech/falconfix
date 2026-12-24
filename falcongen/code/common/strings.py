@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
@@ -6,109 +6,18 @@
 """
 strings.py - String Manipulation and Naming Utilities
 
-Functions for name normalization, FIX version parsing, string sizes, etc.
+Functions for name normalization, FIX version names, etc.
 """
-
-from pathlib import Path
-from typing import Optional, Dict
-import yaml
-import xml.etree.ElementTree as ET
-
-# ===== GLOBAL STATE FOR STRING SIZES =====
-# This global is compatibility with old code. 
-# New code should pass string_size_map as parameter.
-_STRING_SIZE_MAP: Dict[str, int] = {"default": 32}
-
-
-def load_string_size_map(path: Path) -> None:
-    """
-    Loads config/string_sizes.yaml and populates global _STRING_SIZE_MAP.
-    
-    Expected file:
-        default: 32
-        categories:
-            STRING: 32
-            CURRENCY: 3
-        fields:
-            ClOrdID: 64
-            Symbol: 8
-    """
-    global _STRING_SIZE_MAP
-    
-    path = Path(path)
-    
-    if not path.exists():
-        _STRING_SIZE_MAP = {"default": 32}
-        return
-    
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    
-    default_sz = int(data.get("default", 32))
-    merged = {"default": default_sz}
-    
-    # categories + fields
-    for grp in ("categories", "fields"):
-        block = data.get(grp, {}) or {}
-        for k, v in block.items():
-            if isinstance(v, int):
-                merged[normalize_name(k)] = v
-    
-    _STRING_SIZE_MAP = merged
-
-
-def get_string_size(field_name: str, fix_type: str) -> int:
-    """
-    Returns string size for a field.
-    
-    Uses global _STRING_SIZE_MAP that is populated by load_string_size_map().
-    """
-    fname = normalize_name(field_name)
-    if fname in _STRING_SIZE_MAP:
-        return _STRING_SIZE_MAP[fname]
-    
-    t = fix_type.upper()
-    if t in _STRING_SIZE_MAP:
-        return _STRING_SIZE_MAP[t]
-    
-    return _STRING_SIZE_MAP.get("default", 32)
 
 
 def normalize_name(name: str) -> str:
-    """Converts FIX names to C\+\+ identifiers."""
+    """Converts FIX names to C++ identifiers."""
     if not isinstance(name, str):
         return str(name)
     return name.replace("-", "_").replace(" ", "_")
 
 
-def to_upper(s: str) -> str:
-    """Safe uppercase."""
-    return s.upper() if isinstance(s, str) else str(s)
-
-
-def to_lower(s: str) -> str:
-    """Safe lowercase."""
-    return s.lower() if isinstance(s, str) else str(s)
-
-
 # ===== FIX VERSION HELPERS =====
-
-def parse_fix_version_from_xml(xml_path, override: Optional[str] = None) -> str:
-    """Extracts FIX version from XML file."""
-    if override:
-        return normalize_version_string(override)
-    
-    xml_file = Path(xml_path)
-    tree = ET.parse(xml_file)
-    root = tree.getroot()
-
-    major = root.attrib.get("major")
-    minor = root.attrib.get("minor")
-
-    if not major or not minor:
-        raise ValueError(f"XML {xml_file} missing FIX major/minor attributes")
-
-    return f"FIX{major}.{minor}"
-
 
 def normalize_version_string(version: str) -> str:
     """Normalizes FIX version string to standard format."""
@@ -159,7 +68,6 @@ def namespace_from_version(version: str) -> str:
     return f"fix{suffix}"
 
 
-def short_version(version: str) -> str:
-    """Returns version without .FIX prefix"."""
-    v = normalize_version_string(version)
-    return v.replace("FIX", "")
+def include_root_from_version(version: str) -> str:
+    """The folder of the generated headers, as the #include directives write it: falconfix/fix44."""
+    return f"falconfix/{namespace_from_version(version)}"

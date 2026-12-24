@@ -12,13 +12,13 @@
 
 #include <spdlog/spdlog.h>
 
-#include <app/fix_application.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
-#include <FIX4.4/messages/ResendRequest.h>
-#include <FIX4.4/messages/SequenceReset.h>
-#include <FIX4.4/messages/Heartbeat.h>
+#include <falconfix/fix44/messages/ResendRequest.h>
+#include <falconfix/fix44/messages/SequenceReset.h>
+#include <falconfix/fix44/messages/Heartbeat.h>
 
 #include <support/app_test_support.h>
 #include <support/test_runtime_support.h>
@@ -35,7 +35,8 @@ std::string makeConfig(std::string_view connectionType,
     if (connectionType == "acceptor") {
         out << "SocketAcceptHost=127.0.0.1\n";
         out << "SocketAcceptPort=" << port << "\n";
-    } else {
+    }
+    else {
         out << "SocketConnectHost=127.0.0.1\n";
         out << "SocketConnectPort=" << port << "\n";
     }
@@ -43,7 +44,7 @@ std::string makeConfig(std::string_view connectionType,
     out << "StoreType=memory\n";
     out << "LogType=screen\n\n";
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << sender << "\n";
     out << "TargetCompID=" << target << "\n";
     return out.str();
@@ -219,15 +220,15 @@ TEST(FIXSessionTests, ResendRequestReplaysApplicationMessageWithPossDup) {
     ASSERT_NE(serverSession, nullptr);
     ASSERT_NE(clientSession, nullptr);
 
-    app_test_support::TestMessage msg1;
+    app_test_support::TestMessage msg1 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg1, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-    app_test_support::TestMessage msg2;
+    app_test_support::TestMessage msg2 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg2, serverSid); // 34=2
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-    app_test_support::TestMessage msg3;
+    app_test_support::TestMessage msg3 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg3, serverSid); // 34=3
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
@@ -244,7 +245,7 @@ TEST(FIXSessionTests, ResendRequestReplaysApplicationMessageWithPossDup) {
     // force artificial gap: client expects 3 again
     clientSession->setNextTargetSeqNumForTest(3);
 
-    app_test_support::TestMessage msg4;
+    app_test_support::TestMessage msg4 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg4, serverSid); // 34=4
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
@@ -290,7 +291,9 @@ TEST(FIXSessionTests, ResendRequestReplaysApplicationMessageWithPossDup) {
 TEST(FIXSessionTests, ResendRequestGroupsGapFillsAndReplaysAppMessages) {
     const int kPort = falconfix::test::nextTestPort();
     const auto serverCfg = makeConfig("acceptor", kPort, "SERVER", "CLIENT");
-    const auto clientCfg = makeConfig("initiator", kPort, "CLIENT", "SERVER");
+    // The client asks for nothing by itself while the history of the server is prepared.
+    auto clientCfg = makeConfig("initiator", kPort, "CLIENT", "SERVER");
+    clientCfg.insert(clientCfg.find("[SESSION]"), "EnableResendRequest=N\n");
 
     falconfix::socket::BoostSocketContext socketEngine;
     ASSERT_TRUE(socketEngine.start(2));
@@ -346,9 +349,6 @@ TEST(FIXSessionTests, ResendRequestGroupsGapFillsAndReplaysAppMessages) {
     ASSERT_NE(serverSession, nullptr);
     ASSERT_NE(clientSession, nullptr);
 
-    // Keep client from opening automatic gap flow while we prepare server history.
-    clientSession->setNextTargetSeqNumForTest(100);
-
     // Build mixed range in server history: 2=admin, 3=missing, 4=app, 5=admin.
     fix44::messages::Heartbeat admin2;
     rc = serverEngine.sendToTarget(admin2, serverSid); // seq=2
@@ -356,7 +356,7 @@ TEST(FIXSessionTests, ResendRequestGroupsGapFillsAndReplaysAppMessages) {
 
     serverSession->setNextSenderSeqNumForTest(4); // leave seq=3 missing
 
-    app_test_support::TestMessage app4;
+    app_test_support::TestMessage app4 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(app4, serverSid); // seq=4
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
@@ -434,7 +434,7 @@ TEST(FIXSessionTests, DisableEnableResendRequestSuppressesAutomaticResendRequest
     clientCfgOut << "StoreType=memory\n";
     clientCfgOut << "LogType=screen\n\n";
     clientCfgOut << "[SESSION]\n";
-    clientCfgOut << "BeginString=FIX4.4\n";
+    clientCfgOut << "BeginString=FIX.4.4\n";
     clientCfgOut << "SenderCompID=CLIENT_NR\n";
     clientCfgOut << "TargetCompID=SERVER_NR\n";
     const auto clientCfg = clientCfgOut.str();
@@ -491,15 +491,15 @@ TEST(FIXSessionTests, DisableEnableResendRequestSuppressesAutomaticResendRequest
     auto *clientSession = clientEngine.findSession(clientSid);
     ASSERT_NE(clientSession, nullptr);
 
-    app_test_support::TestMessage msg1;
+    app_test_support::TestMessage msg1 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg1, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-    app_test_support::TestMessage msg2;
+    app_test_support::TestMessage msg2 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg2, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-    app_test_support::TestMessage msg3;
+    app_test_support::TestMessage msg3 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg3, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
@@ -516,7 +516,7 @@ TEST(FIXSessionTests, DisableEnableResendRequestSuppressesAutomaticResendRequest
     clientApp.clearReplayFrames();
     clientSession->setNextTargetSeqNumForTest(3);
 
-    app_test_support::TestMessage msg4;
+    app_test_support::TestMessage msg4 = app_test_support::testMessage();
     rc = serverEngine.sendToTarget(msg4, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 

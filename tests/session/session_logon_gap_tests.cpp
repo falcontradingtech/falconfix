@@ -6,15 +6,15 @@
 #include <string>
 #include <vector>
 
-#include <app/fix_application.h>
-#include <runtime/protocol_factory.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/protocol_factory.h>
 
-#include <FIX4.4/engine/outbound_prepare.h>
-#include <FIX4.4/messages/Logon.h>
-#include <connection/i_connection.h>
-#include <logger/message_log.h>
-#include <store/memory_message_store.h>
-#include <utils/fast_buffer.h>
+#include <falconfix/fix44/engine/session.h>
+#include <falconfix/fix44/messages/Logon.h>
+#include <falconfix/connection/i_connection.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/store/memory_message_store.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #include <support/app_test_support.h>
 
@@ -38,7 +38,7 @@ public:
 class CapturingConnection final : public falconfix::IConnection {
 public:
 	std::vector<std::string> writes;
-	bool closeCalled{false};
+	bool disconnectCalled{false};
 
 	FFStatus start() noexcept override { return FF_OK(); }
 
@@ -52,7 +52,8 @@ public:
 		return FF_OK();
 	}
 
-	void close() noexcept override { closeCalled = true; }
+	void disconnect() noexcept override { disconnectCalled = true; }
+	void close() noexcept override {}
 	void detach() noexcept override {}
 	FFStatus onTimer() noexcept override { return FF_OK(); }
 };
@@ -62,7 +63,7 @@ std::string encodeLogon(int64_t seqNum, int heartBtInt, const falconfix::Session
 	logon.setEncryptMethod(0);
 	logon.setHeartBtInt(static_cast<fix44::types::INT>(heartBtInt));
 
-	FFStatus rc = fix44::engine::prepareOutbound(logon, seqNum, sid);
+	FFStatus rc = falconfix::prepareOutbound<fix44::engine::Dialect>(logon, seqNum, sid);
 	EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
 	falconfix::FastBuffer out;
@@ -121,7 +122,7 @@ TEST(FIXSessionTests, LogonWithSequenceGapIsProcessedAndRequestsResend) {
 
 	EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 	EXPECT_EQ(app.onLogonCount.load(), 1);
-	EXPECT_FALSE(connection.closeCalled);
+	EXPECT_FALSE(connection.disconnectCalled);
 	// Logon gap must not be consumed: target seq stays until the gap fill arrives.
 	EXPECT_EQ(session->nextTargetSeqNumForTest(), 1);
 

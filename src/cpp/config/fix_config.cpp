@@ -1,6 +1,6 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
-#include <config/fix_config.h>
+#include <falconfix/config/fix_config.h>
 
 #include <fstream>
 #include <iterator>

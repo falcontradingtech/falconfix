@@ -6,15 +6,15 @@
 #include <string>
 #include <vector>
 
-#include <app/fix_application.h>
-#include <runtime/protocol_factory.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/protocol_factory.h>
 
-#include <FIX4.4/engine/outbound_prepare.h>
-#include <FIX4.4/messages/Logon.h>
-#include <connection/i_connection.h>
-#include <logger/message_log.h>
-#include <store/memory_message_store.h>
-#include <utils/fast_buffer.h>
+#include <falconfix/fix44/engine/session.h>
+#include <falconfix/fix44/messages/Logon.h>
+#include <falconfix/connection/i_connection.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/store/memory_message_store.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #include <support/app_test_support.h>
 
@@ -39,7 +39,7 @@ template<typename Msg>
 std::string encodeInboundMessage(Msg &msg,
                                  int64_t seqNum,
                                  const falconfix::SessionID &sid) {
-    FFStatus rc = fix44::engine::prepareOutbound(msg, seqNum, sid);
+    FFStatus rc = falconfix::prepareOutbound<fix44::engine::Dialect>(msg, seqNum, sid);
     EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
     falconfix::FastBuffer out;
@@ -52,7 +52,7 @@ std::string encodeInboundMessage(Msg &msg,
 class CapturingConnection final : public falconfix::IConnection {
 public:
     std::vector<std::string> writes;
-    bool closeCalled{false};
+    bool disconnectCalled{false};
 
     FFStatus start() noexcept override { return FF_OK(); }
 
@@ -66,7 +66,8 @@ public:
         return FF_OK();
     }
 
-    void close() noexcept override { closeCalled = true; }
+    void disconnect() noexcept override { disconnectCalled = true; }
+    void close() noexcept override {}
     void detach() noexcept override {}
     FFStatus onTimer() noexcept override { return FF_OK(); }
 };
@@ -132,7 +133,7 @@ TEST(FIXSessionTests, InvalidLogonEncryptMethodTriggersLogout) {
     EXPECT_EQ(rc.reason, fix44::field_id::EncryptMethod);
     EXPECT_EQ(app.onLogonCount.load(), 0);
     EXPECT_EQ(app.onLogoutCount.load(), 0);
-    EXPECT_FALSE(connection.closeCalled);
+    EXPECT_FALSE(connection.disconnectCalled);
     ASSERT_EQ(connection.writes.size(), 2U);
     EXPECT_NE(connection.writes[1].find("35=5"), std::string::npos);
     EXPECT_NE(connection.writes[1].find("invalid EncryptMethod"), std::string::npos);
@@ -160,7 +161,7 @@ TEST(FIXSessionTests, InvalidLogonHeartBtIntTriggersLogout) {
     EXPECT_EQ(rc.reason, fix44::field_id::HeartBtInt);
     EXPECT_EQ(app.onLogonCount.load(), 0);
     EXPECT_EQ(app.onLogoutCount.load(), 0);
-    EXPECT_FALSE(connection.closeCalled);
+    EXPECT_FALSE(connection.disconnectCalled);
     ASSERT_EQ(connection.writes.size(), 2U);
     EXPECT_NE(connection.writes[1].find("35=5"), std::string::npos);
     EXPECT_NE(connection.writes[1].find("invalid HeartBtInt"), std::string::npos);

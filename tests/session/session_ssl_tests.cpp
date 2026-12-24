@@ -2,9 +2,9 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <app/fix_application.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
 #include <support/test_runtime_support.h>
 
@@ -54,9 +54,11 @@ std::string makeSSLConfig(std::string_view connectionType,
     if (connectionType == "acceptor") {
         out << "SocketAcceptHost=127.0.0.1\n";
         out << "SocketAcceptPort=" << port << "\n";
-    } else {
+    }
+    else {
         out << "SocketConnectHost=127.0.0.1\n";
         out << "SocketConnectPort=" << port << "\n";
+        out << "ReconnectInterval=1\n";
     }
     out << "HeartBtInt=1\n";
     out << "StoreType=memory\n";
@@ -66,14 +68,15 @@ std::string makeSSLConfig(std::string_view connectionType,
     if (connectionType == "acceptor") {
         out << "SSLCertFile=" << certFile.string() << "\n";
         out << "SSLKeyFile=" << keyFile.string() << "\n";
-    } else if (verifyPeer) {
+    }
+    else if (verifyPeer) {
         out << "SSLCAFile=" << certFile.string() << "\n";
         if (!serverName.empty()) {
             out << "SSLServerName=" << serverName << "\n";
         }
     }
     out << "\n[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << sender << "\n";
     out << "TargetCompID=" << target << "\n";
     return out.str();
@@ -105,10 +108,10 @@ TEST(FIXSessionTests, SSLClientServerLogonHandshake) {
     ASSERT_FALSE(certFile.empty());
     ASSERT_FALSE(keyFile.empty());
 
-    const int kPort = falconfix::test::findFreeLoopbackPort();
+    const int kPort = falconfix::test::nextTestPort();
     const auto serverCfg = makeSSLConfig("acceptor", kPort, "SERVER_SSL", "CLIENT_SSL", certFile, keyFile);
     const auto clientCfg = makeSSLConfig("initiator", kPort, "CLIENT_SSL", "SERVER_SSL", certFile, keyFile);
-    const falconfix::SessionID clientSid("FIX4.4", "CLIENT_SSL", "SERVER_SSL");
+    const falconfix::SessionID clientSid("FIX.4.4", "CLIENT_SSL", "SERVER_SSL");
 
     {
         falconfix::socket::BoostSocketContext serverSocketEngine;
@@ -176,7 +179,7 @@ TEST(FIXSessionTests, SSLInitiatorReconnectsAfterDisconnect) {
     ASSERT_FALSE(certFile.empty());
     ASSERT_FALSE(keyFile.empty());
 
-    const int kPort = falconfix::test::findFreeLoopbackPort();
+    const int kPort = falconfix::test::nextTestPort();
     const auto serverCfg = makeSSLConfig("acceptor", kPort, "SERVER_SSL_RE", "CLIENT_SSL_RE", certFile, keyFile);
     const auto clientCfg = makeSSLConfig("initiator", kPort, "CLIENT_SSL_RE", "SERVER_SSL_RE", certFile, keyFile);
 
@@ -209,7 +212,7 @@ TEST(FIXSessionTests, SSLInitiatorReconnectsAfterDisconnect) {
             return serverApp.onLogonCount.load() > 0 && clientApp.onLogonCount.load() > 0;
         }));
 
-        const falconfix::SessionID clientSid("FIX4.4", "CLIENT_SSL_RE", "SERVER_SSL_RE");
+        const falconfix::SessionID clientSid("FIX.4.4", "CLIENT_SSL_RE", "SERVER_SSL_RE");
 
         rc = clientEngine.disconnectForTest(clientSid);
         ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
@@ -249,7 +252,7 @@ TEST(FIXSessionTests, SSLClientVerifiesConfiguredServerName) {
     ASSERT_FALSE(certFile.empty());
     ASSERT_FALSE(keyFile.empty());
 
-    const int kPort = falconfix::test::findFreeLoopbackPort();
+    const int kPort = falconfix::test::nextTestPort();
     const auto serverCfg = makeSSLConfig("acceptor", kPort, "SERVER_SSL_V", "CLIENT_SSL_V", certFile, keyFile);
     const auto clientCfg = makeSSLConfig(
         "initiator", kPort, "CLIENT_SSL_V", "SERVER_SSL_V", certFile, keyFile, true, "localhost");

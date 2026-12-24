@@ -12,8 +12,8 @@
   },
   "[cpp]": {
     "editor.defaultFormatter": "ms-vscode.cpptools",
-    "editor.rulers": [100, 120],
-    "editor.formatOnSave": true,
+    "editor.rulers": [120],
+    "editor.formatOnSave": false,
     "editor.tabSize": 4,
     "editor.insertSpaces": true
   },

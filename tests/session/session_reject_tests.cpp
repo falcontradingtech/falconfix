@@ -5,20 +5,21 @@
 #include <atomic>
 #include <string>
 #include <vector>
-#include <app/fix_application.h>
-#include <runtime/protocol_factory.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/protocol_factory.h>
 
-#include <FIX4.4/engine/outbound_prepare.h>
-#include <FIX4.4/messages/BusinessMessageReject.h>
-#include <FIX4.4/messages/Reject.h>
-#include <connection/i_connection.h>
-#include <logger/message_log.h>
-#include <session/session_id.h>
-#include <session/session_settings.h>
-#include <store/memory_message_store.h>
-#include <utils/fast_buffer.h>
+#include <falconfix/fix44/engine/session.h>
+#include <falconfix/fix44/messages/BusinessMessageReject.h>
+#include <falconfix/fix44/messages/Reject.h>
+#include <falconfix/connection/i_connection.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/session/session_id.h>
+#include <falconfix/session/session_settings.h>
+#include <falconfix/store/memory_message_store.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #include <support/app_test_support.h>
+#include <support/test_check_sum.h>
 
 namespace {
 
@@ -51,7 +52,7 @@ template<typename Msg>
 std::string encodeInboundMessage(Msg &msg,
                                  int64_t seqNum,
                                  const falconfix::SessionID &sid) {
-    FFStatus rc = fix44::engine::prepareOutbound(msg, seqNum, sid);
+    FFStatus rc = falconfix::prepareOutbound<fix44::engine::Dialect>(msg, seqNum, sid);
     EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
     falconfix::FastBuffer out;
@@ -77,8 +78,7 @@ std::string buildRawInboundMessage(std::initializer_list<std::pair<int, std::str
     raw += "9=" + std::to_string(body.size());
     raw.push_back(soh);
     raw += body;
-    raw += "10=000";
-    raw.push_back(soh);
+    raw += falconfix::test::checkSumField(raw);
 
     return raw;
 }
@@ -96,6 +96,7 @@ public:
         writes.emplace_back(data, size);
         return FF_OK();
     }
+    void disconnect() noexcept override {}
     void close() noexcept override {}
     void detach() noexcept override {}
     FFStatus onTimer() noexcept override {  return FF_OK(); }
@@ -131,6 +132,10 @@ TEST(FIXSessionTests, HandlesRejectInbound) {
     session->bindConnection(connection);
 
     FFStatus rc = session->onConnected();
+    ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+    const std::string logon = falconfix::test::peerLogon(cfg.sessionID);
+    rc = session->onReceive(logon.data(), logon.size());
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
     const falconfix::SessionID clientSid(app_test_support::beginString(), "CLIENT_RJ", "SERVER_RJ");
@@ -177,6 +182,10 @@ TEST(FIXSessionTests, HandlesBusinessMessageRejectInbound) {
     session->bindConnection(connection);
 
     FFStatus rc = session->onConnected();
+    ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+    const std::string logon = falconfix::test::peerLogon(cfg.sessionID);
+    rc = session->onReceive(logon.data(), logon.size());
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
     const falconfix::SessionID clientSid(app_test_support::beginString(), "CLIENT_BRJ", "SERVER_BRJ");
@@ -227,13 +236,17 @@ TEST(FIXSessionTests, UnsupportedMsgTypeTriggersSessionReject) {
 
     FFStatus rc = session->onConnected();
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+    const std::string logon = falconfix::test::peerLogon(cfg.sessionID);
+    rc = session->onReceive(logon.data(), logon.size());
+    ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     ASSERT_EQ(connection.writes.size(), 1U);
 
     auto raw = buildRawInboundMessage({
         {35, "!"},
         {49, "CLIENT_BADMT"},
         {56, "SERVER_BADMT"},
-        {34, "1"}
+        {34, "2"}
     });
 
     rc = session->onReceive(raw.data(), raw.size());
@@ -249,13 +262,13 @@ TEST(FIXSessionTests, UnsupportedMsgTypeTriggersSessionReject) {
     ASSERT_TRUE(decodeRc.ok()) << falconfix::errors::format_error(decodeRc);
 
     ASSERT_TRUE(reject.hasRefSeqNum());
-    EXPECT_EQ(reject.getRefSeqNum(), 1);
+    EXPECT_EQ(reject.getRefSeqNum(), 2);
     ASSERT_TRUE(reject.hasRefTagID());
     EXPECT_EQ(reject.getRefTagID(), fix44::field_id::MsgType);
     ASSERT_TRUE(reject.hasSessionRejectReason());
     EXPECT_EQ(
         reject.getSessionRejectReason(),
-        static_cast<fix44::types::INT>(fix44::enums::SessionRejectReason::INVALID_MSGTYPE)
+        static_cast<int64_t>(falconfix::RejectReason::InvalidMsgType)
     );
     ASSERT_TRUE(reject.hasText());
     EXPECT_EQ(reject.getText().view(), "unsupported message type");
@@ -286,13 +299,17 @@ TEST(FIXSessionTests, InvalidTagNumberTriggersSessionReject) {
     session->bindConnection(connection);
     FFStatus rc = session->onConnected();
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+    const std::string logon = falconfix::test::peerLogon(cfg.sessionID);
+    rc = session->onReceive(logon.data(), logon.size());
+    ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     ASSERT_EQ(connection.writes.size(), 1U);
 
     auto raw = buildRawInboundMessage({
         {35, "0"},
         {49, "CLIENT_BADTAG"},
         {56, "SERVER_BADTAG"},
-        {34, "1"},
+        {34, "2"},
         {9999, "BOOM"}
     });
 
@@ -311,11 +328,11 @@ TEST(FIXSessionTests, InvalidTagNumberTriggersSessionReject) {
     FFStatus decodeRc = reject.setString(p, end);
     ASSERT_TRUE(decodeRc.ok()) << falconfix::errors::format_error(decodeRc);
 
-    EXPECT_EQ(reject.getRefSeqNum(), 1);
+    EXPECT_EQ(reject.getRefSeqNum(), 2);
     EXPECT_EQ(reject.getRefTagID(), 9999);
     EXPECT_EQ(
         reject.getSessionRejectReason(),
-        static_cast<fix44::types::INT>(fix44::enums::SessionRejectReason::INVALID_TAG_NUMBER)
+        static_cast<int64_t>(falconfix::RejectReason::InvalidTagNumber)
     );
     EXPECT_NE(reject.getText().view().find("code=-4000"), std::string_view::npos);
 }
@@ -345,12 +362,16 @@ TEST(FIXSessionTests, RequiredTagMissingTriggersSessionReject) {
     session->bindConnection(connection);
     FFStatus rc = session->onConnected();
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+    const std::string logon = falconfix::test::peerLogon(cfg.sessionID);
+    rc = session->onReceive(logon.data(), logon.size());
+    ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     ASSERT_EQ(connection.writes.size(), 1U);
 
     auto raw = buildRawInboundMessage({
         {35, "0"},
         {56, "SERVER_MISSREQ"},
-        {34, "1"}
+        {34, "2"}
     });
 
     rc = session->onReceive(raw.data(), raw.size());
@@ -368,11 +389,11 @@ TEST(FIXSessionTests, RequiredTagMissingTriggersSessionReject) {
     FFStatus decodeRc = reject.setString(p, end);
     ASSERT_TRUE(decodeRc.ok()) << falconfix::errors::format_error(decodeRc);
 
-    EXPECT_EQ(reject.getRefSeqNum(), 1);
+    EXPECT_EQ(reject.getRefSeqNum(), 2);
     EXPECT_EQ(reject.getRefTagID(), fix44::field_id::SenderCompID);
     EXPECT_EQ(
         reject.getSessionRejectReason(),
-        static_cast<fix44::types::INT>(fix44::enums::SessionRejectReason::REQUIRED_TAG_MISSING)
+        static_cast<int64_t>(falconfix::RejectReason::RequiredTagMissing)
     );
     EXPECT_NE(reject.getText().view().find("code=-4200"), std::string_view::npos);
 }
@@ -402,13 +423,17 @@ TEST(FIXSessionTests, TagNotDefinedForMessageTriggersSessionReject) {
     session->bindConnection(connection);
     FFStatus rc = session->onConnected();
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+    const std::string logon = falconfix::test::peerLogon(cfg.sessionID);
+    rc = session->onReceive(logon.data(), logon.size());
+    ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     ASSERT_EQ(connection.writes.size(), 1U);
 
     auto raw = buildRawInboundMessage({
         {35, "0"},
         {49, "CLIENT_BADFIELD"},
         {56, "SERVER_BADFIELD"},
-        {34, "1"},
+        {34, "2"},
         {98, "0"}
     });
 
@@ -427,11 +452,11 @@ TEST(FIXSessionTests, TagNotDefinedForMessageTriggersSessionReject) {
     FFStatus decodeRc = reject.setString(p, end);
     ASSERT_TRUE(decodeRc.ok()) << falconfix::errors::format_error(decodeRc);
 
-    EXPECT_EQ(reject.getRefSeqNum(), 1);
+    EXPECT_EQ(reject.getRefSeqNum(), 2);
     EXPECT_EQ(reject.getRefTagID(), fix44::field_id::EncryptMethod);
     EXPECT_EQ(
         reject.getSessionRejectReason(),
-        static_cast<fix44::types::INT>(fix44::enums::SessionRejectReason::TAG_NOT_DEFINED_FOR_THIS_MESSAGE_TYPE)
+        static_cast<int64_t>(falconfix::RejectReason::TagNotDefinedForMessage)
     );
     EXPECT_NE(reject.getText().view().find("code=-4002"), std::string_view::npos);
 }
@@ -461,13 +486,17 @@ TEST(FIXSessionTests, IncorrectDataFormatTriggersSessionReject) {
     session->bindConnection(connection);
     FFStatus rc = session->onConnected();
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
+
+    const std::string logon = falconfix::test::peerLogon(cfg.sessionID);
+    rc = session->onReceive(logon.data(), logon.size());
+    ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     ASSERT_EQ(connection.writes.size(), 1U);
 
     auto raw = buildRawInboundMessage({
         {35, "0"},
         {49, "CLIENT_BADTIME"},
         {56, "SERVER_BADTIME"},
-        {34, "1"},
+        {34, "2"},
         {52, "NOT_A_TIMESTAMP"}
     });
 
@@ -475,7 +504,7 @@ TEST(FIXSessionTests, IncorrectDataFormatTriggersSessionReject) {
 
     EXPECT_FALSE(rc.ok());
     EXPECT_EQ(rc.domain, falconfix::errors::Domain::fix_parse);
-    EXPECT_EQ(rc.code, falconfix::errors::code::fix::parse::DECODE_FAILED);
+    EXPECT_EQ(rc.code, falconfix::errors::code::fix::parse::INVALID_FIELD_VALUE);
     EXPECT_EQ(rc.tag, fix44::field_id::SendingTime);
 
     ASSERT_EQ(connection.writes.size(), 2U);
@@ -486,11 +515,11 @@ TEST(FIXSessionTests, IncorrectDataFormatTriggersSessionReject) {
     FFStatus decodeRc = reject.setString(p, end);
     ASSERT_TRUE(decodeRc.ok()) << falconfix::errors::format_error(decodeRc);
 
-    EXPECT_EQ(reject.getRefSeqNum(), 1);
+    EXPECT_EQ(reject.getRefSeqNum(), 2);
     EXPECT_EQ(reject.getRefTagID(), fix44::field_id::SendingTime);
     EXPECT_EQ(
         reject.getSessionRejectReason(),
-        static_cast<fix44::types::INT>(fix44::enums::SessionRejectReason::INCORRECT_DATA_FORMAT_FOR_VALUE)
+        static_cast<int64_t>(falconfix::RejectReason::IncorrectDataFormat)
     );
-    EXPECT_NE(reject.getText().view().find("code=-4008"), std::string_view::npos);
+    EXPECT_NE(reject.getText().view().find("code=-4001"), std::string_view::npos);
 }

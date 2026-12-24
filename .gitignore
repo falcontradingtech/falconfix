@@ -9,7 +9,6 @@ coverage/
 # Build system
 build/
 3rdparty/
-falconfix-lib/
 CMakeFiles/
 CMakeCache.txt
 /Makefile
@@ -83,4 +82,4 @@ ENV/
 env/
 pip-wheel-metadata/
 
-CMakePresets.json
+CMakeUserPresets.json

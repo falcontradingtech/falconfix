@@ -9,9 +9,9 @@
 
 #include <spdlog/spdlog.h>
 
-#include <app/fix_application.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
 #include <support/test_runtime_support.h>
 
@@ -31,7 +31,7 @@ std::string makeAcceptorConfig(int32_t port,
     out << "ResetOnLogout=Y\n";
     out << "ResetOnDisconnect=Y\n\n";
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << sender << "\n";
     out << "TargetCompID=" << target << "\n";
     return out.str();
@@ -55,7 +55,7 @@ std::string makeInitiatorFailoverConfig(int32_t primaryPort,
     out << "ResetOnLogout=Y\n";
     out << "ResetOnDisconnect=Y\n\n";
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << sender << "\n";
     out << "TargetCompID=" << target << "\n";
     return out.str();
@@ -82,8 +82,8 @@ public:
 TEST(FIXSessionTests, InitiatorFailsOverToBackupAndReturnsToPrimaryAfterDisconnect) {
     spdlog::drop_all();
 
-    const int32_t primaryPort = falconfix::test::findFreeLoopbackPort();
-    const int32_t secondaryPort = falconfix::test::findFreeLoopbackPort();
+    const int32_t primaryPort = falconfix::test::nextTestPort();
+    const int32_t secondaryPort = falconfix::test::nextTestPort();
     ASSERT_GT(primaryPort, 0);
     ASSERT_GT(secondaryPort, 0);
     ASSERT_NE(primaryPort, secondaryPort);

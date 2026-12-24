@@ -1,27 +1,26 @@
-# .clang-format
+# The style of the code. The line breaks are yours: keep a line within 120 columns.
+# Format the lines you change, never a whole file: the older ones do not follow it yet.
 BasedOnStyle: LLVM
+Standard: c++20
+ColumnLimit: 0
 IndentWidth: 4
-TabWidth: 4
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
 UseTab: Never
-BreakBeforeBraces: Allman
-AllowShortFunctionsOnASingleLine: None
-AllowShortIfStatementsOnASingleLine: false
-AllowShortLoopsOnASingleLine: false
-ColumnLimit: 100
-PointerAlignment: Left
-AlignAfterOpenBracket: DontAlign
-AlignOperands: true
-AlignTrailingComments: true
-SpacesInParentheses: false
-SpaceAfterCStyleCast: true
-SpaceBeforeParens: ControlStatements
-Cpp11BracedListStyle: true
-SortIncludes: true
-IncludeBlocks: Preserve
-NamespaceIndentation: All
+PointerAlignment: Right
 DerivePointerAlignment: false
-ReflowComments: true
-IndentCaseLabels: true
-AlwaysBreakTemplateDeclarations: true
-BreakConstructorInitializers: BeforeComma
-ConstructorInitializerAllOnOneLineOrOnePerLine: true
+BreakBeforeBraces: Custom
+BraceWrapping:
+  BeforeElse: true
+  BeforeCatch: true
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: false
+AlignAfterOpenBracket: Align
+AlignOperands: DontAlign
+AlignTrailingComments: true
+AlwaysBreakTemplateDeclarations: Yes
+SpaceAfterTemplateKeyword: false
+IndentCaseLabels: false
+NamespaceIndentation: None
+SortIncludes: Never

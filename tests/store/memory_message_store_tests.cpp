@@ -4,8 +4,8 @@
 
 #include <string_view>
 
-#include <store/memory_message_store.h>
-#include <store/null_message_store.h>
+#include <falconfix/store/memory_message_store.h>
+#include <falconfix/store/null_message_store.h>
 
 TEST(MemoryMessageStoreTests, DefaultsStartAtSeqNumOne) {
     falconfix::MemoryMessageStore store;

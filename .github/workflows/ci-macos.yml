@@ -1,0 +1,114 @@
+name: CI macOS
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+env:
+  VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+  # What a run reuses from the ones before it: the dependencies already built, and the objects of the files that did not
+  # change.
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+  CCACHE_DIR: ${{ github.workspace }}/ccache
+  CCACHE_MAXSIZE: 1G
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ tests, package ]
+        machine: [ macos-latest, macos-26-intel ] # Apple silicon and Intel
+    name: ${{ matrix.part }} (${{ matrix.machine }})
+    runs-on: ${{ matrix.machine }}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
+    # The machines come with ninja and pkg-config. The ccache is the project's own binary, for both processors: Homebrew
+    # has none for Intel and would build it, with all it depends on.
+    - name: Install dependencies
+      env:
+        CCACHE_VERSION: 4.14.4
+        CCACHE_SHA256: de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
+      run: |
+        ninja --version
+        pkg-config --version
+        cd "$RUNNER_TEMP"
+        curl -fsSL --retry 3 --max-time 120 -o ccache.tar.gz \
+          "https://github.com/ccache/ccache/releases/download/v$CCACHE_VERSION/ccache-$CCACHE_VERSION-darwin.tar.gz"
+        echo "$CCACHE_SHA256  ccache.tar.gz" | shasum -a 256 -c -
+        tar -xzf ccache.tar.gz
+        echo "$RUNNER_TEMP/ccache-$CCACHE_VERSION-darwin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/ccache-$CCACHE_VERSION-darwin/ccache" --version
+
+    # A new image of the runner may bring another compiler, and the dependencies are built again.
+    - name: Read the version of the runner
+      id: runner
+      shell: bash
+      run: echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the dependencies
+      id: dependencies
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+        key: ${{ runner.os }}-${{ runner.arch }}-dependencies-${{ hashFiles('vcpkg.json') }}-${{ steps.runner.outputs.image }}
+        restore-keys: |
+          ${{ runner.os }}-${{ runner.arch }}-dependencies-
+
+    - name: Restore the objects
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ${{ runner.os }}-${{ runner.arch }}-objects-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          ${{ runner.os }}-${{ runner.arch }}-objects-${{ matrix.part }}-
+
+    - name: Install vcpkg
+      run: |
+        mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+        git clone https://github.com/Microsoft/vcpkg.git "$VCPKG_ROOT"
+        "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+
+    # The coverage comes from the Linux and Windows workflows.
+    # Also builds the dependencies that are not in the cache.
+    - name: Configure
+      if: matrix.part == 'tests'
+      run: cmake --preset macos-release
+
+    - name: Save the dependencies
+      if: matrix.part == 'tests' && steps.dependencies.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+        key: ${{ steps.dependencies.outputs.cache-primary-key }}
+
+    - name: Build
+      if: matrix.part == 'tests'
+      run: |
+        cmake --build --preset macos-release
+        ccache --show-stats
+
+    - name: Run tests
+      if: matrix.part == 'tests'
+      run: ctest --preset macos-release --parallel "$(sysctl -n hw.ncpu)"
+
+    - name: Check the package
+      if: matrix.part == 'package'
+      run: |
+        cmake --preset macos-package
+        cmake --build --preset macos-package
+        cmake --install build/macos-package --prefix build/package
+        python3 packaging/check_package.py build/package
+
+    - name: Save the objects
+      if: ${{ !cancelled() }}
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ${{ runner.os }}-${{ runner.arch }}-objects-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}

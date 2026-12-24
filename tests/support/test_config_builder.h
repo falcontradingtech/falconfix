@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <string>
 
-#include <session/session_settings.h>
+#include <falconfix/session/session_settings.h>
 
 #include "test_protocols.h"
 
@@ -135,12 +135,12 @@ public:
 
         out << "HeartBtInt=" << (c.heartBtIntMs / 1000ULL) << "\n";
         out << "ReconnectIntervalMs=" << c.reconnectIntervalMs << "\n";
+        out << "LogonTimeoutMs=" << c.logonTimeoutMs << "\n";
         out << "LogoutTimeoutMs=" << c.logoutTimeoutMs << "\n";
 
         out << "DisableHeartbeat=" << yn(c.disableHeartbeat) << "\n";
         out << "IgnoreTestRequest=" << yn(c.ignoreTestRequest) << "\n";
         out << "EnableResendRequest=" << yn(c.enableResendRequest) << "\n";
-        out << "SendRedundantResendRequests=" << yn(c.sendRedundantResendRequests) << "\n";
 
         out << "ResetOnLogon=" << yn(c.resetOnLogon) << "\n";
         out << "ResetOnLogout=" << yn(c.resetOnLogout) << "\n";
@@ -153,6 +153,7 @@ public:
         if (!c.sslKeyFile.empty()) out << "SSLKeyFile=" << c.sslKeyFile << "\n";
         if (!c.sslCaFile.empty()) out << "SSLCaFile=" << c.sslCaFile << "\n";
 
+        out << "ValidateRequiredFields=" << yn(c.validateRequiredFields) << "\n";
         out << "ValidateSendingTime=" << yn(c.validateSendingTime) << "\n";
         out << "MaxLatencyMs=" << c.maxLatencyMs << "\n";
         out << "MillisecondsInTimeStamp=" << yn(c.millisecondsInTimeStamp) << "\n";

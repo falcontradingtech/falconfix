@@ -11,11 +11,11 @@
 
 #include <spdlog/spdlog.h>
 
-#include <FIX4.4/messages/Logon.h>
+#include <falconfix/fix44/messages/Logon.h>
 
-#include <app/fix_application.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
 #include <support/app_test_support.h>
 #include <support/test_runtime_support.h>
@@ -37,9 +37,11 @@ std::string makeConfig(std::string_view connectionType,
     if (connectionType == "acceptor") {
         out << "SocketAcceptHost=127.0.0.1\n";
         out << "SocketAcceptPort=" << port << "\n";
-    } else {
+    }
+    else {
         out << "SocketConnectHost=127.0.0.1\n";
         out << "SocketConnectPort=" << port << "\n";
+        out << "ReconnectInterval=1\n";
     }
     out << "HeartBtInt=" << heartbeat <<"\n";
     out << "ResetOnLogout=" << (resetOnLogout ? "Y" : "N") << "\n";
@@ -49,7 +51,7 @@ std::string makeConfig(std::string_view connectionType,
     out << "StoreType=memory\n";
     out << "LogType=screen\n\n";
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << sender << "\n";
     out << "TargetCompID=" << target << "\n";
     return out.str();
@@ -80,11 +82,11 @@ void sendBidirectionalAppMessages(falconfix::FIXRuntime& serverEngine,
                                   falconfix::FIXRuntime& clientEngine,
                                   const falconfix::SessionID &serverSid,
                                   const falconfix::SessionID &clientSid) {
-    app_test_support::TestMessage serverToClient;
+    app_test_support::TestMessage serverToClient = app_test_support::testMessage();
     FFStatus rc = serverEngine.sendToTarget(serverToClient, serverSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-    app_test_support::TestMessage clientToServer;
+    app_test_support::TestMessage clientToServer = app_test_support::testMessage();
     rc = clientEngine.sendToTarget(clientToServer, clientSid);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 }

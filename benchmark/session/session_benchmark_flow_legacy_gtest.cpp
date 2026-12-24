@@ -14,16 +14,16 @@
 
 #include <spdlog/spdlog.h>
 
-#include <FIX4.4/messages/MarketDataIncrementalRefresh.h>
-#include <FIX4.4/messages/MarketDataRequest.h>
-#include <FIX4.4/messages/MarketDataSnapshotFullRefresh.h>
-#include <FIX4.4/messages/SecurityList.h>
-#include <FIX4.4/messages/SecurityListRequest.h>
+#include <falconfix/fix44/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix44/messages/MarketDataRequest.h>
+#include <falconfix/fix44/messages/MarketDataSnapshotFullRefresh.h>
+#include <falconfix/fix44/messages/SecurityList.h>
+#include <falconfix/fix44/messages/SecurityListRequest.h>
 
-#include <app/fix_application.h>
-#include <config/fix_config.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
 namespace {
 
@@ -284,7 +284,8 @@ private:
                 const bool sent = sendLocked(sid, inc);
                 if (sent) {
                     m_incrementalsSent.fetch_add(1, std::memory_order_acq_rel);
-                } else {
+                }
+                else {
                     m_incrementalSendFailures.fetch_add(1, std::memory_order_acq_rel);
                 }
             }
@@ -456,7 +457,7 @@ std::string makeServerCfg(uint16_t port) {
         << "StoreType=memory\n"
         << "LogType=none\n\n"
         << "[SESSION]\n"
-        << "BeginString=FIX4.4\n"
+        << "BeginString=FIX.4.4\n"
         << "SenderCompID=SERVER\n"
         << "TargetCompID=CLIENT\n";
     return out.str();
@@ -473,7 +474,7 @@ std::string makeClientCfg(uint16_t port) {
         << "StoreType=memory\n"
         << "LogType=none\n\n"
         << "[SESSION]\n"
-        << "BeginString=FIX4.4\n"
+        << "BeginString=FIX.4.4\n"
         << "SenderCompID=CLIENT\n"
         << "TargetCompID=SERVER\n";
     return out.str();

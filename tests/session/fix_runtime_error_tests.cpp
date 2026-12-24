@@ -2,21 +2,24 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <sstream>
 #include <string>
 
 #include <spdlog/spdlog.h>
 
-#include <app/fix_application.h>
-#include <config/fix_config.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
 #include <support/app_test_support.h>
 #include <support/test_runtime_support.h>
 
 #if defined(FALCONFIX_ENABLE_FIX42) && defined(FALCONFIX_ENABLE_FIX44)
-#include <FIX4.2/messages/Heartbeat.h>
+#include <falconfix/fix42/messages/Heartbeat.h>
 #endif
 
 namespace {
@@ -42,7 +45,7 @@ std::string acceptorConfig(int port) {
 	out << "StoreType=memory\n";
 	out << "LogType=none\n\n";
 	out << "[SESSION]\n";
-	out << "BeginString=FIX4.4\n";
+	out << "BeginString=FIX.4.4\n";
 	out << "SenderCompID=SERVER\n";
 	out << "TargetCompID=CLIENT\n";
 	return out.str();
@@ -53,7 +56,7 @@ std::string acceptorConfig(int port) {
 TEST(FIXRuntimeTests, SecondStartReturnsEngineAlreadyRunning) {
 	spdlog::drop_all();
 
-	const int port = falconfix::test::findFreeLoopbackPort();
+	const int port = falconfix::test::nextTestPort();
 	ASSERT_GT(port, 0);
 
 	falconfix::socket::BoostSocketContext socketEngine;
@@ -79,7 +82,7 @@ TEST(FIXRuntimeTests, SecondStartReturnsEngineAlreadyRunning) {
 TEST(FIXRuntimeTests, SendAndLogoutToUnknownSessionFails) {
 	spdlog::drop_all();
 
-	const int port = falconfix::test::findFreeLoopbackPort();
+	const int port = falconfix::test::nextTestPort();
 	ASSERT_GT(port, 0);
 
 	falconfix::socket::BoostSocketContext socketEngine;
@@ -96,7 +99,7 @@ TEST(FIXRuntimeTests, SendAndLogoutToUnknownSessionFails) {
 
 	const falconfix::SessionID unknownSid(app_test_support::beginString(), "NOPE", "NADA");
 
-	app_test_support::TestMessage msg;
+	app_test_support::TestMessage msg = app_test_support::testMessage();
 	EXPECT_FALSE(engine.sendToTarget(msg, unknownSid).ok());
 	EXPECT_FALSE(engine.sendLogout(unknownSid, "no such session").ok());
 
@@ -111,7 +114,7 @@ TEST(FIXRuntimeTests, SendAndLogoutToUnknownSessionFails) {
 TEST(FIXRuntimeTests, SendToTargetRejectsMessageFromDifferentProtocol) {
 	spdlog::drop_all();
 
-	const int port = falconfix::test::findFreeLoopbackPort();
+	const int port = falconfix::test::nextTestPort();
 	ASSERT_GT(port, 0);
 
 	falconfix::socket::BoostSocketContext socketEngine;
@@ -142,7 +145,7 @@ TEST(FIXRuntimeTests, SendToTargetRejectsMessageFromDifferentProtocol) {
 TEST(FIXRuntimeTests, DisconnectForTestClosesKnownSessionAndRejectsUnknown) {
 	spdlog::drop_all();
 
-	const int port = falconfix::test::findFreeLoopbackPort();
+	const int port = falconfix::test::nextTestPort();
 	ASSERT_GT(port, 0);
 
 	falconfix::socket::BoostSocketContext socketEngine;
@@ -171,7 +174,11 @@ TEST(FIXRuntimeTests, DisconnectForTestClosesKnownSessionAndRejectsUnknown) {
 TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 	spdlog::drop_all();
 
-	const int port = falconfix::test::findFreeLoopbackPort();
+	const auto dir = falconfix::test::uniqueTempPath("unknown_begin_string");
+	const bool loggingDisabled = falconfix::LogFactory::isLoggingDisabled();
+	falconfix::LogFactory::setLoggingDisabled(false);
+
+	const int port = falconfix::test::nextTestPort();
 	ASSERT_GT(port, 0);
 
 	falconfix::socket::BoostSocketContext socketEngine;
@@ -179,8 +186,8 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 
 	NoopApp app;
 
-	// An unknown BeginString has no registered protocol, so ProtocolFactory::
-	// createSession returns nullptr and start() reports SESSION_CREATE_FAILED.
+	// The program has no dictionary of this version, so ProtocolFactory::createSession returns nullptr and start()
+	// reports SESSION_CREATE_FAILED.
 	std::ostringstream cfg;
 	cfg << "[DEFAULT]\n";
 	cfg << "ConnectionType=acceptor\n";
@@ -188,27 +195,43 @@ TEST(FIXRuntimeTests, UnknownProtocolFailsSessionCreation) {
 	cfg << "SocketAcceptPort=" << port << "\n";
 	cfg << "HeartBtInt=5\n";
 	cfg << "StoreType=memory\n";
-	cfg << "LogType=none\n\n";
+	cfg << "LogType=file\n";
+	cfg << "FileLogPath=" << dir.string() << "\n\n";
 	cfg << "[SESSION]\n";
-	cfg << "BeginString=FIX9.9\n";
+	cfg << "BeginString=FIX.4.0\n";
 	cfg << "SenderCompID=SERVER\n";
 	cfg << "TargetCompID=CLIENT\n";
 
 	auto settings = falconfix::SessionSettings::fromConfig(
 		falconfix::FIXConfig::parse(cfg.str()));
 
-	falconfix::FIXRuntime engine(app, std::move(settings), socketEngine);
-
-	const FFStatus rc = engine.start();
+	FFStatus rc;
+	{
+		// It holds the log files open while it lives, and Windows does not delete an open file.
+		falconfix::FIXRuntime engine(app, std::move(settings), socketEngine);
+		rc = engine.start();
+		engine.stop();
+	}
 	EXPECT_FALSE(rc.ok());
-
-	engine.stop();
 	socketEngine.stop();
 	spdlog::drop_all();
+	falconfix::LogFactory::setLoggingDisabled(loggingDisabled);
+
+	std::string events;
+	for (const auto &file : std::filesystem::directory_iterator(dir)) {
+		std::ifstream in(file.path());
+		events.append(std::istreambuf_iterator<char>(in), {});
+	}
+	EXPECT_NE(events.find("no FIX version for BeginString=FIX.4.0"), std::string::npos) << events;
+	std::filesystem::remove_all(dir);
 }
 
 TEST(FIXRuntimeTests, AcceptorBindFailureIsReported) {
 	spdlog::drop_all();
+
+	const auto dir = falconfix::test::uniqueTempPath("bind_failure");
+	const bool loggingDisabled = falconfix::LogFactory::isLoggingDisabled();
+	falconfix::LogFactory::setLoggingDisabled(false);
 
 	falconfix::socket::BoostSocketContext socketEngine;
 	ASSERT_TRUE(socketEngine.start(2));
@@ -225,22 +248,32 @@ TEST(FIXRuntimeTests, AcceptorBindFailureIsReported) {
 	cfg << "SocketAcceptPort=35010\n";
 	cfg << "HeartBtInt=5\n";
 	cfg << "StoreType=memory\n";
-	cfg << "LogType=none\n\n";
+	cfg << "LogType=file\n";
+	cfg << "FileLogPath=" << dir.string() << "\n\n";
 	cfg << "[SESSION]\n";
-	cfg << "BeginString=FIX4.4\n";
+	cfg << "BeginString=FIX.4.4\n";
 	cfg << "SenderCompID=SERVER\n";
 	cfg << "TargetCompID=CLIENT\n";
 
 	auto settings = falconfix::SessionSettings::fromConfig(
 		falconfix::FIXConfig::parse(cfg.str()));
 
-	falconfix::FIXRuntime engine(app, std::move(settings), socketEngine);
-
-	const FFStatus rc = engine.start();
+	FFStatus rc;
+	{
+		// It holds the log files open while it lives, and Windows does not delete an open file.
+		falconfix::FIXRuntime engine(app, std::move(settings), socketEngine);
+		rc = engine.start();
+		engine.stop();
+	}
 	EXPECT_FALSE(rc.ok());
-
-	engine.stop();
 	socketEngine.stop();
 	spdlog::drop_all();
+	falconfix::LogFactory::setLoggingDisabled(loggingDisabled);
+
+	std::ifstream in(dir / "FIX-4-4-SERVER-CLIENT.engine.log");
+	const std::string log(std::istreambuf_iterator<char>(in), {});
+	EXPECT_NE(log.find("did not start: " + falconfix::errors::format_error(rc)), std::string::npos) << log;
+	in.close();
+	std::filesystem::remove_all(dir);
 }
 

@@ -3,17 +3,17 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
-#include <FIX4.4/core/enums.h>
-#include <FIX4.4/engine/outbound_prepare.h>
-#include <FIX4.4/engine/tcp_frame_view.h>
-#include <FIX4.4/messages/Logon.h>
-#include <app/fix_application.h>
-#include <connection/i_connection.h>
-#include <logger/message_log.h>
-#include <runtime/protocol_factory.h>
-#include <store/memory_message_store.h>
+#include <falconfix/fix44/core/enums.h>
+#include <falconfix/fix44/engine/session.h>
+#include <falconfix/session/tcp_frame_view.h>
+#include <falconfix/fix44/messages/Logon.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/connection/i_connection.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/runtime/protocol_factory.h>
+#include <falconfix/store/memory_message_store.h>
 #include <support/app_test_support.h>
-#include <utils/fast_buffer.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #include <string>
 
@@ -24,9 +24,9 @@ constexpr char kSOH = '\x01';
 std::string makeConcatenatedFrames() {
     std::string out;
 
-    out += "8=FIX4.4";
+    out += "8=FIX.4.4";
     out += kSOH;
-    out += "9=000063";
+    out += "9=000067";
     out += kSOH;
     out += "35=A";
     out += kSOH;
@@ -36,18 +36,18 @@ std::string makeConcatenatedFrames() {
     out += kSOH;
     out += "34=1";
     out += kSOH;
-    out += "52=20260511181904346";
+    out += "52=20260511-18:19:04.346";
     out += kSOH;
     out += "98=0";
     out += kSOH;
     out += "108=60";
     out += kSOH;
-    out += "10=096";
+    out += "10=097";
     out += kSOH;
 
-    out += "8=FIX4.4";
+    out += "8=FIX.4.4";
     out += kSOH;
-    out += "9=000073";
+    out += "9=000077";
     out += kSOH;
     out += "35=x";
     out += kSOH;
@@ -57,13 +57,13 @@ std::string makeConcatenatedFrames() {
     out += kSOH;
     out += "34=2";
     out += kSOH;
-    out += "52=20260511181904346";
+    out += "52=20260511-18:19:04.346";
     out += kSOH;
     out += "320=SECLIST_REQ";
     out += kSOH;
     out += "559=4";
     out += kSOH;
-    out += "10=195";
+    out += "10=196";
     out += kSOH;
 
     return out;
@@ -88,6 +88,7 @@ public:
     FFStatus start() noexcept override { return FF_OK(); }
     FFStatus write(const char *, std::size_t) noexcept override { return FF_OK(); }
     FFStatus writeAsync(const char *, std::size_t) noexcept override { return FF_OK(); }
+    void disconnect() noexcept override {}
     void close() noexcept override {}
     void detach() noexcept override {}
     FFStatus onTimer() noexcept override { return FF_OK(); }
@@ -98,7 +99,7 @@ std::string encodeInboundLogon(int64_t seqNum, const falconfix::SessionID &sid) 
     msg.setEncryptMethod(0);
     msg.setHeartBtInt(30);
 
-    FFStatus rc = fix44::engine::prepareOutbound(msg, seqNum, sid);
+    FFStatus rc = falconfix::prepareOutbound<fix44::engine::Dialect>(msg, seqNum, sid);
     EXPECT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
     falconfix::FastBuffer out;
@@ -113,39 +114,121 @@ std::string encodeInboundLogon(int64_t seqNum, const falconfix::SessionID &sid) 
 TEST(FIXSessionTests, TCPFrameViewParsesConcatenatedFramesSequentially) {
     const std::string data = makeConcatenatedFrames();
 
-    fix44::engine::TCPFrameView first;
-    FFStatus rc = fix44::engine::parseTCPFrame(data.data(), data.size(), first);
+    falconfix::TCPFrameView first;
+    FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(data.data(), data.size(), first);
 
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     EXPECT_EQ(first.begin, data.data());
     EXPECT_LT(first.end, data.data() + data.size());
-    EXPECT_EQ(first.msgTypeEnum, fix44::enums::MsgType::LOGON);
+    EXPECT_EQ(first.msgType, "A");
     EXPECT_EQ(first.msgSeqNum, 1);
+    EXPECT_EQ(first.sendingTime, 20260511181904346);
     EXPECT_EQ(*first.end, '8');
 
-    fix44::engine::TCPFrameView second;
+    falconfix::TCPFrameView second;
     const char *secondBegin = first.end;
     const std::size_t secondSize = static_cast<std::size_t>((data.data() + data.size()) - secondBegin);
-    rc = fix44::engine::parseTCPFrame(secondBegin, secondSize, second);
+    rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(secondBegin, secondSize, second);
 
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
     EXPECT_EQ(second.begin, first.end);
     EXPECT_EQ(second.end, data.data() + data.size());
-    EXPECT_EQ(second.msgTypeEnum, fix44::enums::MsgType::SECURITY_LIST_REQUEST);
+    EXPECT_EQ(second.msgType, "x");
     EXPECT_EQ(second.msgSeqNum, 2);
 }
 
 TEST(FIXSessionTests, TCPFrameViewReportsIncompleteFrameWithoutParseError) {
     const std::string data = makeConcatenatedFrames();
-    const std::size_t split = data.find("10=096");
+    const std::size_t split = data.find("10=097");
     ASSERT_NE(split, std::string::npos);
 
-    fix44::engine::TCPFrameView frame;
-    FFStatus rc = fix44::engine::parseTCPFrame(data.data(), split, frame);
+    falconfix::TCPFrameView frame;
+    FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(data.data(), split, frame);
 
-    EXPECT_TRUE(fix44::engine::isIncompleteTCPFrame(rc));
+    EXPECT_TRUE(falconfix::isIncompleteTCPFrame(rc));
     EXPECT_EQ(rc.domain, falconfix::errors::Domain::socket);
     EXPECT_EQ(rc.code, falconfix::errors::code::socket::BUFFER_UNDERFLOW);
+}
+
+TEST(FIXSessionTests, TCPFrameViewWaitsForTheRestOfTheHeader) {
+    const std::string data = "8=FIX.4.4-WITH-A-LONG-NAME" + std::string(1, kSOH);
+    for (const std::string_view tail : {"", "9", "9=", "9=67"}) {
+        const std::string part = data + std::string(tail);
+        falconfix::TCPFrameView frame;
+        const FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(part.data(), part.size(), frame);
+        EXPECT_TRUE(falconfix::isIncompleteTCPFrame(rc)) << tail;
+    }
+}
+
+TEST(FIXSessionTests, TCPFrameViewRefusesATagThatIsNotANumber) {
+    using falconfix::errors::code::fix::parse::MALFORMED_TAG;
+
+    for (const std::string_view field : {"8=FIX.4.4", "9=000067", "10=097"}) {
+        std::string data = makeConcatenatedFrames();
+        data[data.find(field)] = 'x';
+
+        falconfix::TCPFrameView frame;
+        const FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(data.data(), data.size(), frame);
+        EXPECT_EQ(rc.code, MALFORMED_TAG) << field;
+    }
+}
+
+TEST(FIXSessionTests, TCPFrameViewRefusesACheckSumThatHasNotThreeDigits) {
+    using falconfix::errors::code::fix::parse::INVALID_CHECKSUM;
+
+    for (const std::string_view text : {"10=0097", "10=97"}) {
+        std::string data = makeConcatenatedFrames();
+        data.replace(data.find("10=097"), 6, text);
+
+        falconfix::TCPFrameView frame;
+        const FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(data.data(), data.size(), frame);
+        EXPECT_EQ(rc.code, INVALID_CHECKSUM) << text;
+    }
+}
+
+TEST(FIXSessionTests, TCPFrameViewRefusesASendingTimeOutOfTheStandard) {
+    for (const std::string_view text : {"20260511181904346----", "20260511-18:19:04,346", "20260231-18:19:04.346"}) {
+        std::string data = makeConcatenatedFrames();
+        data.replace(data.find("52=") + 3, text.size(), text);
+
+        falconfix::TCPFrameView frame;
+        const FFStatus rc = falconfix::parseTCPFrame<fix44::engine::Dialect>(data.data(), data.size(), frame);
+        EXPECT_FALSE(rc.ok()) << text;
+        EXPECT_FALSE(falconfix::isIncompleteTCPFrame(rc)) << text;
+    }
+}
+
+TEST(FIXSessionTests, SessionChecksTheSendingTimeItReceives) {
+    const falconfix::SessionID clientSid(app_test_support::beginString(), "CLIENT_ST", "SERVER_ST");
+
+    const auto receive = [&](const std::string &raw) {
+        TestApp app;
+        TestConnection connection;
+
+        falconfix::SessionConfig cfg;
+        cfg.protocol.version = falconfix::ProtocolVersion::FIX44;
+        cfg.connection.heartBtIntMs = 30000;
+        cfg.connection.validateSendingTime = true;
+        cfg.connection.maxLatencyMs = 60000;
+        cfg.sessionID = falconfix::SessionID(app_test_support::beginString(), "SERVER_ST", "CLIENT_ST");
+
+        auto session = falconfix::ProtocolFactory::createSession(
+            app,
+            cfg,
+            std::make_unique<falconfix::NullMessageLog>(),
+            std::make_unique<falconfix::MemoryMessageStore>()
+        );
+        session->bindConnection(connection);
+        EXPECT_TRUE(session->onConnected().ok());
+        (void)session->onReceive(raw.data(), raw.size());
+        return app.onLogonCount.load();
+    };
+
+    std::string raw = encodeInboundLogon(1, clientSid);
+    EXPECT_EQ(receive(raw), 1);
+
+    raw.replace(raw.find("52=") + 3, 4, "2020");
+    EXPECT_EQ(receive(raw), 0);
 }
 
 TEST(FIXSessionTests, SessionAccumulatesFragmentedTCPFrame) {

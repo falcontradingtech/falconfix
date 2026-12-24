@@ -1,7 +1,7 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
-#include <logger/log_factory.h>
+#include <falconfix/logger/log_factory.h>
 
 #include <cstdlib>
 

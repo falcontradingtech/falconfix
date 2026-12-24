@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <config/fix_config.h>
+#include <falconfix/config/fix_config.h>
+#include <support/test_runtime_support.h>
 #include <fstream>
 #include <sstream>
 #include <filesystem>
@@ -11,8 +12,7 @@ class FIXConfigTests : public ::testing::Test
 {
 protected:
 	std::string createTempFile(const std::string &content) {
-		static int counter = 0;
-		std::string filename = "test_config_" + std::to_string(++counter) + ".ini";
+		const std::string filename = falconfix::test::uniqueTempPath("config").string();
 		std::ofstream file(filename);
 		file << content;
 		file.close();
@@ -268,7 +268,8 @@ TEST_F(FIXConfigTests, ParseFileLoadsValidFile)
 	try {
 		const auto cfg = falconfix::FIXConfig::parseFile(filename);
 		EXPECT_EQ(falconfix::FIXConfig::get(cfg.defaults(), "key"), "value");
-	} catch (...) {
+	}
+	catch (...) {
 		deleteTempFile(filename);
 		throw;
 	}
@@ -286,7 +287,8 @@ TEST_F(FIXConfigTests, ParseFileWithMultipleSessions)
 		const auto cfg = falconfix::FIXConfig::parseFile(filename);
 		EXPECT_EQ(cfg.sectionCount(), 2);
 		EXPECT_TRUE(falconfix::FIXConfig::has(cfg.defaults(), "host"));
-	} catch (...) {
+	}
+	catch (...) {
 		deleteTempFile(filename);
 		throw;
 	}
@@ -307,7 +309,8 @@ TEST_F(FIXConfigTests, ParseFileEmptyFile)
 	try {
 		const auto cfg = falconfix::FIXConfig::parseFile(filename);
 		EXPECT_EQ(cfg.sectionCount(), 0);
-	} catch (...) {
+	}
+	catch (...) {
 		deleteTempFile(filename);
 		throw;
 	}

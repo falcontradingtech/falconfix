@@ -4,17 +4,17 @@
 
 #if defined(FALCONFIX_ENABLE_FIX43) && defined(FALCONFIX_ENABLE_FIX44)
 
-#include <FIX4.3/messages/Heartbeat.h>
-#include <FIX4.3/messages/MarketDataIncrementalRefresh.h>
-#include <FIX4.3/samples/fix_messages.h>
-#include <FIX4.4/messages/Heartbeat.h>
-#include <FIX4.4/messages/MarketDataIncrementalRefresh.h>
-#include <FIX4.4/samples/fix_messages.h>
+#include <falconfix/fix43/messages/Heartbeat.h>
+#include <falconfix/fix43/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix43/samples/fix_messages.h>
+#include <falconfix/fix44/messages/Heartbeat.h>
+#include <falconfix/fix44/messages/MarketDataIncrementalRefresh.h>
+#include <falconfix/fix44/samples/fix_messages.h>
 
-#include <app/fix_application.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
-#include <utils/error_codes.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+#include <falconfix/utils/error_codes.h>
 
 #include <spdlog/spdlog.h>
 
@@ -77,13 +77,13 @@ std::string makeServerConfig43x44(int32_t fix43Port, int32_t fix44Port) {
     out << "ValidateSendingTime=N\n\n";
 
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.3\n";
+    out << "BeginString=FIX.4.3\n";
     out << "SenderCompID=SERVER43\n";
     out << "TargetCompID=CLIENT43\n";
     out << "SocketAcceptPort=" << fix43Port << "\n\n";
 
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=SERVER44\n";
     out << "TargetCompID=CLIENT44\n";
     out << "SocketAcceptPort=" << fix44Port << "\n";
@@ -117,15 +117,15 @@ std::string makeClientConfig43x44(std::string_view beginString,
 TEST(MultiVersionTests, ServerHandlesFIX43AndFIX44ClientsOnDifferentPorts) {
     spdlog::drop_all();
 
-    const int32_t fix43Port = falconfix::test::findFreeLoopbackPort();
-    const int32_t fix44Port = falconfix::test::findFreeLoopbackPort();
+    const int32_t fix43Port = falconfix::test::nextTestPort();
+    const int32_t fix44Port = falconfix::test::nextTestPort();
     ASSERT_GT(fix43Port, 0);
     ASSERT_GT(fix44Port, 0);
     ASSERT_NE(fix43Port, fix44Port);
 
     const auto serverCfg = makeServerConfig43x44(fix43Port, fix44Port);
-    const auto client43Cfg = makeClientConfig43x44("FIX4.3", fix43Port, "CLIENT43", "SERVER43");
-    const auto client44Cfg = makeClientConfig43x44("FIX4.4", fix44Port, "CLIENT44", "SERVER44");
+    const auto client43Cfg = makeClientConfig43x44("FIX.4.3", fix43Port, "CLIENT43", "SERVER43");
+    const auto client44Cfg = makeClientConfig43x44("FIX.4.4", fix44Port, "CLIENT44", "SERVER44");
 
     falconfix::socket::BoostSocketContext serverSocketEngine;
     falconfix::socket::BoostSocketContext client43SocketEngine;
@@ -187,8 +187,8 @@ TEST(MultiVersionTests, ServerHandlesFIX43AndFIX44ClientsOnDifferentPorts) {
     rc = md44.setString(fix44::samples::map_samples["MarketDataIncrementalRefresh"]);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-    const falconfix::SessionID serverSid43("FIX4.3", "SERVER43", "CLIENT43");
-    const falconfix::SessionID serverSid44("FIX4.4", "SERVER44", "CLIENT44");
+    const falconfix::SessionID serverSid43("FIX.4.3", "SERVER43", "CLIENT43");
+    const falconfix::SessionID serverSid44("FIX.4.4", "SERVER44", "CLIENT44");
 
     rc = serverEngine.sendToTarget(md43, serverSid43);
     ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);

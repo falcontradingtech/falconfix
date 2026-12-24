@@ -1,6 +1,6 @@
-﻿# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.21)
 
 # ------------------------------------------------------------------------------
 # cmake policy settings
@@ -14,26 +14,17 @@ endif()
 # Configure vcpkg before project()
 # ------------------------------------------------------------------------------
 
-if(DEFINED ENV{VCPKG_ROOT})
-    if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
-        set(CMAKE_TOOLCHAIN_FILE
-            "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
-            CACHE STRING "vcpkg toolchain file")
-    endif()
-else()
-    message(FATAL_ERROR "VCPKG_ROOT environment variable is not defined.")
+# The dependencies come from vcpkg when VCPKG_ROOT is set, and from the system (or CMAKE_PREFIX_PATH) when it is not.
+if(DEFINED ENV{VCPKG_ROOT} AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+    set(CMAKE_TOOLCHAIN_FILE "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" CACHE STRING "vcpkg toolchain file")
 endif()
 
-
-# Use WIN32/UNIX/APPLE instead.
+# On macOS vcpkg picks the triplet of the machine (arm64-osx or x64-osx).
 if(NOT DEFINED VCPKG_TARGET_TRIPLET)
     if(WIN32)
         set(VCPKG_TARGET_TRIPLET "x64-windows"
             CACHE STRING "vcpkg target triplet")
-    elseif(APPLE)
-        set(VCPKG_TARGET_TRIPLET "x64-osx"
-            CACHE STRING "vcpkg target triplet")
-    elseif(UNIX)
+    elseif(UNIX AND NOT APPLE)
         set(VCPKG_TARGET_TRIPLET "x64-linux"
             CACHE STRING "vcpkg target triplet")
     endif()
@@ -43,7 +34,7 @@ endif()
 # Project definition
 # ------------------------------------------------------------------------------
 
-project(FalconFix LANGUAGES CXX)
+project(FalconFix VERSION 0.9.0 LANGUAGES CXX)
 
 # ------------------------------------------------------------------------------
 # C++ standard
@@ -66,32 +57,28 @@ message(STATUS "VCPKG_TARGET_TRIPLET  : ${VCPKG_TARGET_TRIPLET}")
 # Build options
 # ------------------------------------------------------------------------------
 
-option(FALCONFIX_BUILD_TESTS "Build unit tests" ON)
-option(FALCONFIX_BUILD_BENCHMARKS "Build benchmark targets" ON)
-option(FALCONFIX_CODE_COVERAGE "Enable code coverage instrumentation" ON)
-
-# ------------------------------------------------------------------------------
-# Testing support
-# ------------------------------------------------------------------------------
-
-include(CTest)
-enable_testing()
+# On by default only when this is the project being built, and not a part of another one (FetchContent).
+option(FALCONFIX_BUILD_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
+option(FALCONFIX_BUILD_BENCHMARKS "Build the benchmarks" ${PROJECT_IS_TOP_LEVEL})
+option(FALCONFIX_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
+option(FALCONFIX_CODE_COVERAGE "Measure the code coverage" OFF)
+option(FALCONFIX_NATIVE_ARCH "Optimize for the CPU of this machine: the result may not run on another one" OFF)
 
 # ------------------------------------------------------------------------------
 # Code coverage instrumentation
 # Note: OpenCppCoverage works standalone, no special compile flags needed
-# But debug info (/Zi) helps with coverage accuracy
+# But debug info (/Z7) helps with coverage accuracy
 # ------------------------------------------------------------------------------
 
 if(FALCONFIX_CODE_COVERAGE)
     if(MSVC)
         # Debug information for coverage
-        add_compile_options(/Zi)
+        add_compile_options(/Z7) # inside the object, where ccache keeps it
 
         # Required by Visual Studio Native C++ Code Coverage
         add_link_options(/PROFILE)
 
-        message(STATUS "Code coverage enabled for MSVC (/Zi /PROFILE)")
+        message(STATUS "Code coverage enabled for MSVC (/Z7 /PROFILE)")
     else()
         add_compile_options(--coverage -fprofile-arcs -ftest-coverage)
         add_link_options(--coverage)
@@ -109,7 +96,10 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
         add_compile_options(/O2 /DNDEBUG /utf-8)
         add_link_options(/OPT:REF /OPT:ICF)
     else()
-        add_compile_options(-O3 -march=native -DNDEBUG)
+        add_compile_options(-O3 -DNDEBUG)
+        if(FALCONFIX_NATIVE_ARCH)
+            add_compile_options(-march=native)
+        endif()
         add_link_options(-flto)
     endif()
 else()
@@ -122,43 +112,53 @@ endif()
 # Dependencies
 # ------------------------------------------------------------------------------
 
-find_package(GTest CONFIG REQUIRED)
-find_package(benchmark CONFIG REQUIRED)
+if(FALCONFIX_BUILD_TESTS)
+    find_package(GTest CONFIG REQUIRED)
+endif()
+if(FALCONFIX_BUILD_BENCHMARKS)
+    find_package(benchmark CONFIG REQUIRED)
+endif()
 find_package(fmt CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(Boost REQUIRED)
 find_package(OpenSSL REQUIRED)
-
-include(CTest)
-enable_testing()
+find_package(Threads REQUIRED)
 
 # ------------------------------------------------------------------------------
 # Project modules
 # ------------------------------------------------------------------------------
 
-include(cmake/AddApp.cmake)
-include(cmake/AddLib.cmake)
 include(cmake/AddTest.cmake)
 include(cmake/AddBenchmark.cmake)
-include(cmake/AddGeneratedProtocols.cmake)
+include(cmake/FalconfixDictionary.cmake)
 
 # ------------------------------------------------------------------------------
-# Include Dirs
-# ------------------------------------------------------------------------------
-
-include_directories(src)
-include_directories(src/include)
-include_directories(src/engine/include)
-include_directories(tests/support)
-include_directories(benchmark/support)
-include_directories(${Boost_INCLUDE_DIRS})
-include_directories(${OPENSSL_INCLUDE_DIR})
-
-# ------------------------------------------------------------------------------
-# Add projects
+# Projects
 # ------------------------------------------------------------------------------
 
 add_subdirectory(src)
-add_subdirectory(apps)
-add_subdirectory(tests)
-add_subdirectory(benchmark)
+
+# For falconfix_add_dictionary in the project that uses this one, as in the installed package.
+set(FALCONFIX_TEMPLATES_DIR "${PROJECT_SOURCE_DIR}/falcongen/templates" CACHE INTERNAL "The XML of each FIX version")
+
+if(FALCONFIX_BUILD_TESTS OR FALCONFIX_BUILD_BENCHMARKS OR FALCONFIX_BUILD_EXAMPLES)
+    include(cmake/Dictionaries.cmake)
+
+    # What links with every dictionary of the build.
+    get_property(names GLOBAL PROPERTY FALCONFIX_DICTIONARIES)
+    list(TRANSFORM names PREPEND "falconfix::" OUTPUT_VARIABLE FALCONFIX_DICTIONARY_LIBRARIES)
+endif()
+
+if(FALCONFIX_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+if(FALCONFIX_BUILD_BENCHMARKS)
+    add_subdirectory(benchmark)
+endif()
+if(FALCONFIX_BUILD_EXAMPLES)
+    add_subdirectory(examples)
+endif()
+if(PROJECT_IS_TOP_LEVEL)
+    include(cmake/FalconfixPackage.cmake)
+endif()

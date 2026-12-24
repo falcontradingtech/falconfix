@@ -1,11 +1,11 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
-#include <socket/boost/boost_tcp_socket.h>
-#include <socket/boost/boost_tcp_socket_ssl.h>
-#include <socket/boost/boost_tcp_server.h>
-#include <socket/boost/boost_tcp_server_ssl.h>
+#include <falconfix/socket/boost/boost_tcp_socket.h>
+#include <falconfix/socket/boost/boost_tcp_socket_ssl.h>
+#include <falconfix/socket/boost/boost_tcp_server.h>
+#include <falconfix/socket/boost/boost_tcp_server_ssl.h>
 
 namespace falconfix::socket {
 

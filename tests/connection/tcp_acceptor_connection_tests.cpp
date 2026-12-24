@@ -2,17 +2,18 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <connection/tcp_acceptor_connection.h>
+#include <falconfix/connection/tcp_acceptor_connection.h>
 
 namespace {
 using namespace falconfix;
 
 class FakeTCPSocket final : public socket::ITCPSocket {
 public:
-	bool asyncWriteResult{true}; std::size_t writeResult{0}; int closeCalls{0}; int setCallbacksCalls{0};
+	bool asyncWriteResult{true}; std::size_t writeResult{0}; int closeCalls{0}; int closeAsyncCalls{0}; int setCallbacksCalls{0};
 	socket::SocketCallbacks callbacks{}; socket::SocketOptions options{};
 	bool connect(std::string_view, uint16_t, std::string_view) noexcept override { return true; }
 	void close() noexcept override { ++closeCalls; }
+	void closeAsync() noexcept override { ++closeAsyncCalls; }
 	bool isOpen() const noexcept override { return true; }
 	std::size_t write(const char *, std::size_t) noexcept override { return writeResult; }
 	bool writeAsync(const char *, std::size_t) noexcept override { return asyncWriteResult; }
@@ -93,8 +94,50 @@ TEST(TCPAcceptorConnectionTests, CallbacksHandleNullAndDispatchConnectedDataAndC
 	server->callbacks.onAccept(nullptr, socket); server->callbacks.onAccept(server->callbacks.m_ctx, nullptr); EXPECT_EQ(socket->setCallbacksCalls, 0); server->callbacks.onAccept(server->callbacks.m_ctx, socket); const auto callbacks = socket->callbacks;
 	callbacks.onConnected(nullptr); callbacks.onRead(nullptr, {"ignored", 7}); callbacks.onClosed(nullptr); callbacks.onRead(callbacks.m_ctx, {"ignored", 7}); EXPECT_EQ(session.receiveCalls, 0); callbacks.onConnected(callbacks.m_ctx); callbacks.onConnected(callbacks.m_ctx); EXPECT_EQ(session.connectedCalls, 1); callbacks.onRead(callbacks.m_ctx, {"data", 4}); EXPECT_EQ(session.receiveCalls, 1); EXPECT_EQ(session.receivedData, std::string_view{"data"}); EXPECT_EQ(session.receivedSize, 4U); callbacks.onClosed(callbacks.m_ctx); EXPECT_EQ(session.disconnectedCalls, 1); EXPECT_EQ(connection.write("data", 4).code, errors::code::socket::NOT_CONNECTED);
 }
-TEST(TCPAcceptorConnectionTests, AcceptingSecondSocketDetachesThePreviousOne) {
-	auto server = std::make_shared<FakeTCPServer>(); FakeSocketContext context; context.server = server; FakeSession session; TCPAcceptorConnection connection(context, session, makeConfig()); ASSERT_TRUE(connection.start().ok()); auto firstSocket = std::make_shared<FakeTCPSocket>(); auto secondSocket = std::make_shared<FakeTCPSocket>(); server->callbacks.onAccept(server->callbacks.m_ctx, firstSocket); server->callbacks.onAccept(server->callbacks.m_ctx, secondSocket); EXPECT_EQ(firstSocket->setCallbacksCalls, 2); EXPECT_EQ(secondSocket->setCallbacksCalls, 1);
+TEST(TCPAcceptorConnectionTests, AcceptingSecondSocketReplacesThePreviousOne) {
+	auto server = std::make_shared<FakeTCPServer>(); FakeSocketContext context; context.server = server; FakeSession session;
+	TCPAcceptorConnection connection(context, session, makeConfig());
+	ASSERT_TRUE(connection.start().ok());
+
+	auto first = std::make_shared<FakeTCPSocket>();
+	server->callbacks.onAccept(server->callbacks.m_ctx, first);
+	const auto old = first->callbacks;
+	old.onConnected(old.m_ctx);
+
+	// The session hears that the first connection ended, without waiting for the handlers of its socket.
+	auto second = std::make_shared<FakeTCPSocket>();
+	server->callbacks.onAccept(server->callbacks.m_ctx, second);
+	EXPECT_EQ(session.disconnectedCalls, 1);
+	EXPECT_EQ(first->closeAsyncCalls, 1);
+	EXPECT_EQ(first->closeCalls, 0);
+	EXPECT_EQ(first->setCallbacksCalls, 1);
+
+	second->callbacks.onConnected(second->callbacks.m_ctx);
+	EXPECT_EQ(session.connectedCalls, 2);
+
+	// What still comes from the first socket does not reach the session of the second.
+	old.onRead(old.m_ctx, {"late", 4});
+	old.onClosed(old.m_ctx);
+	EXPECT_EQ(session.receiveCalls, 0);
+	EXPECT_EQ(session.disconnectedCalls, 1);
+
+	second->writeResult = 4;
+	EXPECT_TRUE(connection.write("data", 4).ok());
+}
+TEST(TCPAcceptorConnectionTests, CallbacksOfAReplacedSocketOutliveTheConnection) {
+	auto first = std::make_shared<FakeTCPSocket>(); FakeSession session;
+	{
+		auto server = std::make_shared<FakeTCPServer>(); FakeSocketContext context; context.server = server;
+		TCPAcceptorConnection connection(context, session, makeConfig());
+		ASSERT_TRUE(connection.start().ok());
+		server->callbacks.onAccept(server->callbacks.m_ctx, first);
+		server->callbacks.onAccept(server->callbacks.m_ctx, std::make_shared<FakeTCPSocket>());
+		connection.detach();
+	}
+	first->callbacks.onRead(first->callbacks.m_ctx, {"late", 4});
+	first->callbacks.onClosed(first->callbacks.m_ctx);
+	EXPECT_EQ(session.receiveCalls, 0);
+	EXPECT_EQ(session.disconnectedCalls, 1);
 }
 TEST(TCPAcceptorConnectionTests, DetachAndCloseHandlePresentAndAbsentResources) {
 	FakeSocketContext emptyContext; FakeSession emptySession; TCPAcceptorConnection emptyConnection(emptyContext, emptySession, makeConfig()); emptyConnection.detach(); emptyConnection.close();

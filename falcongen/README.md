@@ -1,94 +1,80 @@
 # FalconGen Usage Guide
 
-This guide explains how to use the FalconGen tools to generate code, prepare configuration files, and build/run benchmarks and roundtrip tests.
+FalconGen writes the C++ of the messages of a FIX dictionary. Here is how to look at what it writes, to set the size of
+the text fields, and to test and measure the result.
 
-## 1. Generating Output and Code
+## 1. Generating the Code
 
-FalconGen is designed to generate C++ code, test files, and protocol definitions from XML and YAML sources. The main entry point is the Python script:
+The build runs the generator by itself, for each dictionary of `cmake/Dictionaries.cmake`, and writes to
+`build/<preset>/generated/`: there is nothing to run by hand, and the generated code is not in git. A change in an XML, in
+an INI or in the generator is applied by the next build.
 
-```
-falcongen/falcon-gen.py
-```
-
-### Typical Usage
-
-From the project root or the `falcongen/` directory, run:
+To look at the code of a dictionary without building, from this folder:
 
 ```
-python3 falcon-gen.py
+python3 falcon-gen.py --xml-file=templates/FIX44.xml
+python3 ../tests/generators/generate_tests.py --xml-file=templates/FIX44.xml --output-dir=output
 ```
 
-This will process the protocol XML and YAML files and generate output in:
-- `falcongen/output/cpp/` (C++ source code)
-- `falcongen/output/include/` (C++ headers)
-- `falcongen/output/tests/` (test files)
+They write:
+- `output/fix44/include/falconfix/fix44/` (C++ headers)
+- `output/fix44/src/` (C++ sources)
+- `output/fix44/tests/` (the tests, by the second one)
 
-## 2. Preparing Configuration Files
-
-Before code generation, make sure the configuration files are present in:
+To see what a change in the generator does to the code of every template, against the last commit or another one:
 
 ```
-falcongen/config/
+python3 compare.py [commit] [--stat]
 ```
 
+## 2. The Size of the Text Fields
 
-The most important files are:
-- `falcongen/config/samples.yaml` (can be generated via command or auto-generated if missing)
-- `falcongen/config/string_sizes.yaml` (can be generated via command)
+A text field holds up to 36 characters, so that a UUID fits. The fields written for a person to read hold 256: the ones
+of the types `DATA` and `XMLDATA`, and the ones whose name ends in `Text`, `Desc`, `Issuer`, `Headline`, `Subject`, `URLLink`, `Dtls` or
+`Parameters`.
 
-### Generating string_sizes.yaml
-To generate a template for string_sizes.yaml based on your protocol XML, run:
+A longer text is an error, never cut in silence: `toString` fails with `fix::validation::value_too_long` and the tag of
+the field, and a message received with it is answered with a Reject.
 
-```
-python3 falcon-gen.py --string-size-template --xml-file=templates/FIX44.xml
-```
+To change the sizes, copy the example of your version, [`config/text_sizes_FIX42.ini`](config/text_sizes_FIX42.ini) or
+[`config/text_sizes_FIX44.ini`](config/text_sizes_FIX44.ini). It lists every text field, commented, with its default size
+and the messages that use it. Remove the `#` of the lines you need, change their sizes and pass the file with
+`--config`, to `falcon-gen.py`, or with `CONFIG` in `falconfix_add_dictionary`:
 
-This will create or update `falcongen/config/string_sizes.yaml`.
+```ini
+[defaults]
+text = 36
+free_text = 256
 
-### Generating samples.yaml
-To generate a template for samples.yaml based on your protocol XML, run:
-
-```
-python3 falcon-gen.py --samples-template --xml-file=templates/FIX44.xml
-```
-
-This will create or update `falcongen/config/samples.yaml`. You can also edit it manually to customize sample messages for tests and benchmarks. If missing, it will be auto-generated during code generation.
-
-> Tip: If you change any YAML or XML in `falcongen/config/`, always re-run the code generation step before building.
-
-#### About the configuration files
-
-- **falcongen/config/samples.yaml** — This file defines the sample values and overrides that the generator will use to create example FIX messages for all message types defined in your protocol XML (e.g., templates/FIX44.xml). You can customize default values, required fields, and specific overrides for test and benchmark generation.
-
-- **falcongen/config/string_sizes.yaml** — This file lists the maximum sizes for all string-type fields in the protocol version defined by your XML template. It is used to ensure that generated code and tests respect the correct field length constraints for each string field in the FIX dictionary.
-
-## 3. Building and Running Benchmarks
-
-To build and run the FalconGen benchmarks, use the provided script:
-
-```
-./falcongen/build_and_run_bench.sh
+[fields]
+ClOrdID = 64
+SecurityDesc = 128 truncate   ; cut a longer text instead of refusing it
 ```
 
-This script will:
-- Build the benchmark targets (using CMake and Ninja)
-- Run the generated benchmarks
-- Output results to the console and relevant log files
-
-## 4. Building and Running Roundtrip Tests
-
-To build and run the roundtrip protocol tests, use:
-
 ```
-./falcongen/build_and_run_roundtrip_tests.sh
+python3 falcon-gen.py --xml-file=templates/FIX44.xml --config=my_sizes.ini
 ```
 
-This script will:
-- Build the roundtrip test targets
-- Execute the tests
-- Print a summary of the results
+For another dictionary, as the one of a broker, write its example with:
 
-## Notes
-- Make sure you have all prerequisites installed (Python 3, CMake, Ninja, C++ compiler, etc).
-- If you modify any protocol XML or YAML in `falcongen/config/`, always re-run `falcon-gen.py` before building.
-- For advanced usage or troubleshooting, check the comments in each script or the main project README.
+```
+python3 falcon-gen.py --xml-file=broker.xml --write-config=my_sizes.ini
+```
+
+The names are the ones of the dictionary, and a size is the same in every message. A section, a name or a size that is not valid stops the generation and shows
+the line. Every message carries the memory of its text fields, so large sizes make large messages.
+
+### Editing samples.ini
+`tests/generators/samples.ini` sets the values of the sample messages used by the tests: a default for each
+type, and the fields with a value of their own.
+
+## 3. Benchmarks and Roundtrip Tests
+
+Both are built by CMake with the rest of the project, on every system. From the root of the repository:
+
+```
+cmake --build build/linux-release --target codec_bench
+build/linux-release/benchmark/codec/codec_bench
+
+ctest --test-dir build/linux-release -R RoundTrip_FIX4_4
+```

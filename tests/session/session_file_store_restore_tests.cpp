@@ -11,12 +11,12 @@
 
 #include <spdlog/spdlog.h>
 
-#include <app/fix_application.h>
-#include <config/fix_config.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/config/fix_config.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
 
-#include <FIX4.4/messages/Logon.h>
+#include <falconfix/fix44/messages/Logon.h>
 
 #include <support/app_test_support.h>
 #include <support/test_runtime_support.h>
@@ -24,9 +24,7 @@
 namespace {
 
 std::filesystem::path makeTempStorePath(const char *suffix) {
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-    auto path = std::filesystem::temp_directory_path() /
-        (std::string("falconfix_session_store_restore_") + suffix + "_" + std::to_string(stamp));
+    const auto path = falconfix::test::uniqueTempPath(std::string("session_store_restore_") + suffix);
     std::filesystem::create_directories(path);
     return path;
 }
@@ -75,7 +73,8 @@ std::string makeConfig(std::string_view connectionType,
     if (connectionType == "acceptor") {
         out << "SocketAcceptHost=127.0.0.1\n";
         out << "SocketAcceptPort=" << port << "\n";
-    } else {
+    }
+    else {
         out << "SocketConnectHost=127.0.0.1\n";
         out << "SocketConnectPort=" << port << "\n";
     }
@@ -84,7 +83,7 @@ std::string makeConfig(std::string_view connectionType,
     out << "FileStorePath=" << storePath.string() << "\n";
     out << "LogType=none\n\n";
     out << "[SESSION]\n";
-    out << "BeginString=FIX4.4\n";
+    out << "BeginString=FIX.4.4\n";
     out << "SenderCompID=" << sender << "\n";
     out << "TargetCompID=" << target << "\n";
     return out.str();
@@ -129,11 +128,11 @@ TEST(FIXSessionTests, RestoresSequenceNumbersFromFileStore) {
         const falconfix::SessionID serverSid(app_test_support::beginString(), "SERVER", "CLIENT");
         const falconfix::SessionID clientSid(app_test_support::beginString(), "CLIENT", "SERVER");
 
-        app_test_support::TestMessage serverToClient;
+        app_test_support::TestMessage serverToClient = app_test_support::testMessage();
         rc = serverEngine.sendToTarget(serverToClient, serverSid);
         ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 
-        app_test_support::TestMessage clientToServer;
+        app_test_support::TestMessage clientToServer = app_test_support::testMessage();
         rc = clientEngine.sendToTarget(clientToServer, clientSid);
         ASSERT_TRUE(rc.ok()) << falconfix::errors::format_error(rc);
 

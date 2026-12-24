@@ -2,9 +2,11 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <chrono>
+#include <cstdint>
+#include <ctime>
+#include <stdexcept>
 
-#include <session/session_time.h>
+#include <falconfix/session/session_time.h>
 
 TEST(SessionTimeZoneTests, UtcAliasMapsToUtc) {
     constexpr int64_t epochSeconds = 1768489800; // 2026-01-15 15:10:00 UTC
@@ -39,12 +41,14 @@ TEST(SessionTimeZoneTests, UseLocalTimeUsesCurrentSystemZone) {
     constexpr int64_t epochSeconds = 1768489800; // 2026-01-15 15:10:00 UTC
     const auto point = falconfix::session_time::localTimePoint("", epochSeconds, true);
 
-    const auto *zone = std::chrono::current_zone();
-    const auto sysNow = std::chrono::sys_seconds{std::chrono::seconds{epochSeconds}};
-    const auto localNow = std::chrono::zoned_time{zone, sysNow}.get_local_time();
-    const auto localDay = std::chrono::floor<std::chrono::days>(localNow);
-    const auto localTod = std::chrono::duration_cast<std::chrono::seconds>(localNow - localDay).count();
+    const std::time_t time = epochSeconds;
+    std::tm local{};
+#if defined(_WIN32)
+    ASSERT_EQ(::localtime_s(&local, &time), 0);
+#else
+    ASSERT_NE(::localtime_r(&time, &local), nullptr);
+#endif
 
-    EXPECT_EQ(point.secondsSinceMidnight, localTod);
-    EXPECT_EQ(point.weekday, static_cast<int>(std::chrono::weekday{localDay}.c_encoding()));
+    EXPECT_EQ(point.secondsSinceMidnight, local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec);
+    EXPECT_EQ(point.weekday, local.tm_wday);
 }

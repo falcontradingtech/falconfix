@@ -16,27 +16,15 @@ Always reuse the preset build dir; never create ad-hoc `build-*` dirs.
 | Test subset | add `-R <regex>` | add `-R <regex>` |
 | Re-run failed | add `--rerun-failed` | same |
 
-Targets: libs `falconfix_<module>`, tests `<module>_tests`, apps per `apps/`.
+Targets: the engine `falconfix`, the dictionaries `falconfix_<name>`, tests `<module>_tests`, examples `example_<folder>_{server,client}`.
 Run builds/ctest in background and poll; if no output for 3 min, stop and ask the user.
 Read only the first error; fix root cause; rebuild the single target.
 
-## Test executables (Windows Debug)
+## Test executables
 
-Prefer `ctest`. To run a suite directly (e.g. `--gtest_filter`), the built `.exe` lives under `build/windows-debug/tests/...`:
-
-| Suite | Executable |
-|---|---|
-| all | `build/windows-debug/tests/Debug/all_tests.exe` |
-| app | `build/windows-debug/tests/app/Debug/app_tests.exe` |
-| config | `build/windows-debug/tests/config/Debug/config_tests.exe` |
-| connection | `build/windows-debug/tests/connection/Debug/connection_tests.exe` |
-| session | `build/windows-debug/tests/session/Debug/session_tests.exe` |
-| engine FIX4.2 components | `build/windows-debug/tests/engine/FIX4.2/components/Debug/fix42_components_tests.exe` |
-| engine FIX4.2 utils | `build/windows-debug/tests/engine/FIX4.2/utils/Debug/fix42_utils_tests.exe` |
-| engine FIX4.3 components | `build/windows-debug/tests/engine/FIX4.3/components/Debug/fix43_components_tests.exe` |
-| engine FIX4.3 utils | `build/windows-debug/tests/engine/FIX4.3/utils/Debug/fix43_utils_tests.exe` |
-
-Pattern: `build/windows-debug/tests/<module>/Debug/<module>_tests.exe`; engine suites nest under `tests/engine/FIX4.x/<component>/Debug/fix4x_<component>_tests.exe`. Filter with `.\<exe> --gtest_filter="*Name*"`.
+Prefer `ctest`. To run a suite directly (e.g. `--gtest_filter`), the program is `build/<preset>/tests/<module>/<module>_tests`;
+the ones of the generated code are `build/<preset>/tests/<name>_<components|utils>_tests`, and `all_tests` has everything
+(`.exe` on Windows).
 
 ## Capturing session/socket logs in tests
 

@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
@@ -12,9 +12,7 @@ Functions to generate headers, namespaces, macros, etc.
 import hashlib
 import io
 from pathlib import Path
-from typing import TextIO, Optional, List
-
-from .formatters import indent
+from typing import TextIO
 
 
 _CONTENT_HASH_PLACEHOLDER = "__FALCONFIX_CONTENT_HASH__"
@@ -69,18 +67,8 @@ def open_generated_file(path: Path, encoding: str = "utf-8") -> _GeneratedFileCo
 
 # ===== AUTOGENERATION HEADER =====
 
-def write_autogen_header(
-    f: TextIO,
-    description: str = "Auto-generated FIX code",
-) -> None:
-    """
-    Writes boilerplate header for auto-generated file with SPDX license.
-
-    Args:
-        f: File handle aberto para escrita
-        description: Description of what the file is
-    """
-    _ = description
+def write_autogen_header(f: TextIO) -> None:
+    """Writes the license and the notice of a generated file."""
     # Write SPDX license header
     f.write("// SPDX-License-Identifier: MIT\n")
     f.write("// Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo\n")
@@ -151,7 +139,7 @@ def emit_common_macros(base_path: Path, namespace: str) -> None:
     macros_file = utils_dir / "macros.h"
 
     with open_generated_file(macros_file) as f:
-        write_autogen_header(f, "FIX common macros")
+        write_autogen_header(f)
 
         f.write("#pragma once\n\n")
         f.write("// ----------------------------------------------------------------------------- \n")
@@ -173,18 +161,6 @@ def emit_common_macros(base_path: Path, namespace: str) -> None:
         f.write("        return static_cast<decltype(&(obj))>(o)->setField(tag, b, e);                    \\\n")
         f.write("    };                                                                                  \\\n")
         f.write("} while(0)\n\n")
-        f.write("// ----------------------------------------------------------------------------- \n")
-        f.write("// SERIALIZER\n")
-        f.write("// ----------------------------------------------------------------------------- \n")
-        f.write("#define WRITE_TAG1(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 1\n")
-        f.write("#define WRITE_TAG2(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 2\n")
-        f.write("#define WRITE_TAG3(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 3\n")
-        f.write("#define WRITE_TAG4(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 4\n")
-        f.write("#define WRITE_TAG5(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 5\n")
-        f.write("#define WRITE_TAG6(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 6\n")
-        f.write("#define WRITE_TAG7(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 7\n")
-        f.write("#define WRITE_TAG8(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 8\n")
-        f.write("#define WRITE_TAG9(tag)  *reinterpret_cast<uint32_t*>(p) = (tag); p += 9\n\n")
 
         write_namespace_open(f, namespace)
 
@@ -248,8 +224,7 @@ struct UtcSecondCache {{
     int64_t cached_sec{{-1}};
     int64_t compact_base{{0}};       // YYYYMMDDHHMMSS000
     int32_t date{{0}};               // YYYYMMDD
-    int32_t time_ms_base{{0}};       // ms since midnight, without current ms
-    char compact_prefix[14]{{}};     // YYYYMMDDHHMMSS
+    int32_t time_base{{0}};               // HHMMSS000
     char fix_prefix[18]{{}};         // YYYYMMDD-HH:MM:SS.
 
     inline void update(int64_t sec) noexcept {{
@@ -269,19 +244,13 @@ struct UtcSecondCache {{
         const int32_t s = tm.tm_sec;
 
         date = y * 10000 + mon * 100 + d;
-        time_ms_base = ((h * 60 + m) * 60 + s) * 1000;
+        time_base = ((h * 100 + m) * 100 + s) * 1000;
 
         compact_base =
             static_cast<int64_t>(
                 (((((static_cast<int64_t>(y) * 100 + mon) * 100 + d) * 100 + h) * 100 + m) * 100 + s)
             ) * 1000;
 
-        write4(compact_prefix + 0, y);
-        write2(compact_prefix + 4, mon);
-        write2(compact_prefix + 6, d);
-        write2(compact_prefix + 8, h);
-        write2(compact_prefix + 10, m);
-        write2(compact_prefix + 12, s);
 
         write4(fix_prefix + 0, y);
         write2(fix_prefix + 4, mon);
@@ -324,24 +293,6 @@ inline int64_t now_epoch_ms() noexcept {{
     return static_cast<UTCTIMESTAMP>(cache.compact_base + ms);
 }}
 
-inline std::size_t now_UTCTimestampStr(char *out, bool includeMilliseconds = true) noexcept {{
-    const int64_t epoch_ms = detail::now_epoch_ms();
-    const int64_t sec = epoch_ms / 1000;
-    const int32_t ms = static_cast<int32_t>(epoch_ms - sec * 1000);
-
-    auto &cache = detail::utc_cache_for(sec);
-
-    std::memcpy(out, cache.compact_prefix, 14);
-    if (includeMilliseconds) {{
-        write3(out + 14, ms);
-        out[17] = '\\0';
-        return 17;
-    }}
-
-    out[14] = '\\0';
-    return 14;
-}}
-
 inline std::size_t now_FIXUTCTimestampStr(char *out, bool includeMilliseconds = true) noexcept {{
     const int64_t epoch_ms = detail::now_epoch_ms();
     const int64_t sec = epoch_ms / 1000;
@@ -373,7 +324,7 @@ inline std::size_t now_FIXUTCTimestampStr(char *out, bool includeMilliseconds = 
     const int32_t ms = static_cast<int32_t>(epoch_ms - sec * 1000);
 
     auto &cache = detail::utc_cache_for(sec);
-    return static_cast<UTCTIMEONLY>(cache.time_ms_base + ms);
+    return static_cast<UTCTIMEONLY>(cache.time_base + ms);
 }}
 
 [[nodiscard]] inline LOCALMKTDATE now_LocalMktDate() noexcept {{
@@ -409,31 +360,6 @@ inline std::size_t now_FIXUTCTimestampStr(char *out, bool includeMilliseconds = 
     return 17;
 }}
 
-[[nodiscard]] inline std::size_t format_UTCTimestamp_compact(UTCTIMESTAMP compact, char *out, bool includeMilliseconds = true) noexcept {{
-    const int32_t ms = static_cast<int32_t>(compact % 1000);
-    const int32_t sec = static_cast<int32_t>((compact / 1000) % 100);
-    const int32_t min = static_cast<int32_t>((compact / 100000) % 100);
-    const int32_t hour = static_cast<int32_t>((compact / 10000000) % 100);
-    const int32_t day = static_cast<int32_t>((compact / 1000000000LL) % 100);
-    const int32_t mon = static_cast<int32_t>((compact / 100000000000LL) % 100);
-    const int32_t year = static_cast<int32_t>(compact / 10000000000000LL);
-
-    write4(out + 0, year);
-    write2(out + 4, mon);
-    write2(out + 6, day);
-    write2(out + 8, hour);
-    write2(out + 10, min);
-    write2(out + 12, sec);
-    if (includeMilliseconds) {{
-        write3(out + 14, ms);
-        out[17] = '\\0';
-        return 17;
-    }}
-
-    out[14] = '\\0';
-    return 14;
-}}
-
 [[nodiscard]] inline std::size_t format_UTCDateOnly(UTCDATEONLY yyyymmdd, char *out) noexcept {{
     const int32_t year = static_cast<int32_t>(yyyymmdd / 10000);
     const int32_t mon = static_cast<int32_t>((yyyymmdd / 100) % 100);
@@ -446,11 +372,11 @@ inline std::size_t now_FIXUTCTimestampStr(char *out, bool includeMilliseconds = 
     return 8;
 }}
 
-[[nodiscard]] inline std::size_t format_UTCTimeOnly(UTCTIMEONLY ms_since_midnight, char *out) noexcept {{
-    const int32_t h = static_cast<int32_t>(ms_since_midnight / 3600000);
-    const int32_t m = static_cast<int32_t>((ms_since_midnight / 60000) % 60);
-    const int32_t s = static_cast<int32_t>((ms_since_midnight / 1000) % 60);
-    const int32_t ms = static_cast<int32_t>(ms_since_midnight % 1000);
+[[nodiscard]] inline std::size_t format_UTCTimeOnly(UTCTIMEONLY hhmmssmmm, char *out) noexcept {{
+    const int32_t h = static_cast<int32_t>(hhmmssmmm / 10000000);
+    const int32_t m = static_cast<int32_t>((hhmmssmmm / 100000) % 100);
+    const int32_t s = static_cast<int32_t>((hhmmssmmm / 1000) % 100);
+    const int32_t ms = static_cast<int32_t>(hhmmssmmm % 1000);
 
     write2(out + 0, h);
     out[2] = ':';
@@ -471,52 +397,8 @@ inline std::size_t now_FIXUTCTimestampStr(char *out, bool includeMilliseconds = 
 """
 
     with open_generated_file(datetime_file, encoding="utf-8") as f:
-        write_autogen_header(f, "FIX date/time utilities")
+        write_autogen_header(f)
         f.write(content)
 
 
 # ===== CUSTOM WRITERS =====
-
-def write_include_guard_open(f: TextIO, guard_name: str) -> None:
-    """
-    Escreve abertura de include guard.
-
-    Args:
-        f: File handle
-        guard_name: Nome do guard (ex: FIX44_MESSAGE_H)
-
-    Exemplo output:
-        #ifndef FIX44_MESSAGE_H
-        #define FIX44_MESSAGE_H
-    """
-    f.write(f"#ifndef {guard_name}\n")
-    f.write(f"#define {guard_name}\n\n")
-
-
-def write_include_guard_close(f: TextIO, guard_name: str) -> None:
-    """
-    Escreve fechamento de include guard.
-
-    Args:
-        f: File handle
-        guard_name: Nome do guard
-
-    Exemplo output:
-        #endif // FIX44_MESSAGE_H
-    """
-    f.write(f"\n#endif // {guard_name}\n")
-
-
-def write_include(f: TextIO, header: str, is_system: bool = False) -> None:
-    """
-    Escreve uma linha #include.
-
-    Args:
-        f: File handle
-        header: Nome do header a incluir
-        is_system: If True uses <>, otherwise uses ""
-    """
-    if is_system:
-        f.write(f"#include <{header}>\n")
-    else:
-        f.write(f"#include \"{header}\"\n")

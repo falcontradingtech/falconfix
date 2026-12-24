@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <session/session_config.h>
+#include <falconfix/session/session_config.h>
 
 namespace falconfix {
 

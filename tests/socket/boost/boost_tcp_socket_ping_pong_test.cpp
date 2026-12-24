@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+#include <support/test_runtime_support.h>
 
 #include <atomic>
 #include <chrono>
@@ -99,7 +100,7 @@ void clientOnRead(void *ctx, falconfix::socket::SocketReadView view) noexcept {
 } // namespace
 
 TEST(SocketBoostTests, PingPongOverLoopback) {
-    constexpr uint16_t kPort = 32001;
+    const auto kPort = static_cast<uint16_t>(falconfix::test::nextTestPort());
 
     falconfix::socket::BoostSocketContext engine;
     ASSERT_TRUE(engine.start(2));
@@ -147,7 +148,7 @@ TEST(SocketBoostTests, PingPongOverLoopback) {
 }
 
 TEST(SocketBoostTests, AsyncPingPongOverLoopback) {
-    constexpr uint16_t kPort = 32002;
+    const auto kPort = static_cast<uint16_t>(falconfix::test::nextTestPort());
 
     falconfix::socket::BoostSocketContext engine;
     ASSERT_TRUE(engine.start(2));

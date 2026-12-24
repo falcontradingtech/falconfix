@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <initializer_list>
@@ -13,18 +14,20 @@
 #include <utility>
 #include <vector>
 
-#include <app/fix_application.h>
-#include <connection/i_connection.h>
-#include <logger/message_log.h>
-#include <runtime/protocol_factory.h>
-#include <session/session_id.h>
-#include <session/session_settings.h>
-#include <store/memory_message_store.h>
-#include <store/message_store_base.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/connection/i_connection.h>
+#include <falconfix/logger/message_log.h>
+#include <falconfix/runtime/protocol_factory.h>
+#include <falconfix/session/session_id.h>
+#include <falconfix/session/session_settings.h>
+#include <falconfix/store/memory_message_store.h>
+#include <falconfix/store/message_store_base.h>
 
-#include <FIX4.2/engine/session.h>
-#include <FIX4.3/engine/session.h>
-#include <FIX4.4/engine/session.h>
+#include <falconfix/fix42/engine/session.h>
+#include <falconfix/fix43/engine/session.h>
+#include <falconfix/fix44/engine/session.h>
+
+#include <support/test_check_sum.h>
 
 namespace {
 
@@ -45,7 +48,8 @@ public:
 		}
 		return FF_OK();
 	}
-	FFStatus fromAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
+	FFStatus inboundResult{FF_OK()};
+	FFStatus fromAdmin(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return inboundResult; }
 	FFStatus toApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
 	FFStatus fromApp(falconfix::FIXMessageRef, const falconfix::SessionID &) noexcept override { return FF_OK(); }
 };
@@ -67,6 +71,7 @@ public:
 		writes.emplace_back(data, size);
 		return FF_OK();
 	}
+	void disconnect() noexcept override {}
 	void close() noexcept override {}
 	void detach() noexcept override {}
 	FFStatus onTimer() noexcept override { return FF_OK(); }
@@ -74,6 +79,11 @@ public:
 
 using Fields = std::initializer_list<std::pair<int, std::string_view>>;
 
+bool hasSendingTime(Fields fields) {
+	return std::any_of(fields.begin(), fields.end(), [](const auto &field) { return field.first == 52; });
+}
+
+// Writes a SendingTime when the fields have none: every message must carry it.
 std::string rawMessage(std::string_view beginString, Fields fields) {
 	constexpr char soh = '\x01';
 	std::string body;
@@ -83,13 +93,15 @@ std::string rawMessage(std::string_view beginString, Fields fields) {
 		body.append(value.data(), value.size());
 		body.push_back(soh);
 	}
+	if (!hasSendingTime(fields)) {
+		body += "52=20260101-00:00:00\x01";
+	}
 	std::string raw = "8=" + std::string(beginString);
 	raw.push_back(soh);
 	raw += "9=" + std::to_string(body.size());
 	raw.push_back(soh);
 	raw += body;
-	raw += "10=000";
-	raw.push_back(soh);
+	raw += falconfix::test::checkSumField(raw);
 	return raw;
 }
 
@@ -152,9 +164,10 @@ std::string sohText(std::string s) {
 	return s;
 }
 
-std::string framed(std::string_view begin, std::string body, std::string tail = "10=000|") {
+std::string framed(std::string_view begin, std::string body, std::string tail = {}) {
 	body = sohText(body);
-	return sohText("8=" + std::string(begin) + "|9=" + std::to_string(body.size()) + "|") + body + sohText(tail);
+	const std::string raw = sohText("8=" + std::string(begin) + "|9=" + std::to_string(body.size()) + "|") + body;
+	return raw + (tail.empty() ? falconfix::test::checkSumField(raw) : sohText(tail));
 }
 
 class SessionAllVersionsTests : public ::testing::TestWithParam<VersionParam> {
@@ -198,6 +211,9 @@ protected:
 		add(49, "CLI_MV");
 		add(56, "SRV_MV");
 		add(34, seq);
+		if (!hasSendingTime(extra)) {
+			add(52, "20260101-00:00:00");
+		}
 		for (const auto &[tag, value] : extra) {
 			add(tag, value);
 		}
@@ -206,8 +222,7 @@ protected:
 		raw += "9=" + std::to_string(body.size());
 		raw.push_back(soh);
 		raw += body;
-		raw += "10=000";
-		raw.push_back(soh);
+		raw += falconfix::test::checkSumField(raw);
 		return raw;
 	}
 
@@ -292,6 +307,7 @@ TEST_P(SessionAllVersionsTests, DispatchesEveryMessageType) {
 			types.push_back(std::string{a, b});
 		}
 	}
+	tweak = [](falconfix::SessionConfig &cfg) { cfg.connection.validateRequiredFields = false; };
 	for (const auto &t : types) {
 		createSession();
 		logon();
@@ -358,7 +374,7 @@ TEST_P(SessionAllVersionsTests, SendingTimeValidation) {
 		cfg.connection.maxLatencyMs = 1000;
 	};
 	createSession();
-	(void)feed(msg("A", {{98, "0"}, {108, "30"}}));
+	(void)feed(framed(GetParam().beginString, "35=A|49=CLI_MV|56=SRV_MV|34=1|98=0|108=30|"));
 	(void)feed(msg("A", {{52, "20000101-00:00:00.000"}, {98, "0"}, {108, "30"}}));
 	(void)feed(msg("0", {{52, "20000101-00:00:00"}}));
 	(void)session->validateSendingTimeForTest(-1);
@@ -579,14 +595,52 @@ TEST_P(SessionAllVersionsTests, SendFailurePaths) {
 	(void)feed(msg("0"));
 }
 
+// 373 carries the value the FIX specification gives to the reason, not its position in an enum.
+TEST_P(SessionAllVersionsTests, RejectCarriesTheReasonOfTheSpecification) {
+	logon();
+	connection.writes.clear();
+	(void)feed(msg("ZZ"));
+	ASSERT_EQ(connection.writes.size(), 1U);
+	EXPECT_NE(connection.writes[0].find("\x01" "373=11\x01"), std::string::npos);
+}
+
+// "Other" (99) is a reason only from FIX 4.4 on: before it, the Reject goes without 373.
+TEST_P(SessionAllVersionsTests, RejectLeavesOutAReasonTheVersionDoesNotDefine) {
+	logon();
+	connection.writes.clear();
+	app.inboundResult = FF_FIX_VALIDATION_ERR(ENCODE_FAILED, 0); // has no reason of its own
+	(void)feed(msg("0"));
+	ASSERT_EQ(connection.writes.size(), 1U);
+	const std::string &reject = connection.writes[0];
+	EXPECT_NE(reject.find("\x01" "35=3\x01"), std::string::npos);
+	EXPECT_NE(reject.find("\x01" "58="), std::string::npos);
+	if (GetParam().version == falconfix::ProtocolVersion::FIX44) {
+		EXPECT_NE(reject.find("\x01" "373=99\x01"), std::string::npos);
+	}
+	else {
+		EXPECT_EQ(reject.find("\x01" "373="), std::string::npos);
+	}
+}
+
+TEST(SessionRules, EachVersionDefinesItsReasons) {
+	using falconfix::ProtocolVersion;
+	using falconfix::RejectReason;
+	constexpr auto fix42 = falconfix::sessionRulesOf(ProtocolVersion::FIX42);
+	constexpr auto fix44 = falconfix::sessionRulesOf(ProtocolVersion::FIX44);
+	EXPECT_TRUE(falconfix::definesRejectReason(fix42, RejectReason::InvalidMsgType));
+	EXPECT_FALSE(falconfix::definesRejectReason(fix42, RejectReason::TagAppearsMoreThanOnce));
+	EXPECT_TRUE(falconfix::definesRejectReason(fix44, RejectReason::TagAppearsMoreThanOnce));
+	EXPECT_TRUE(falconfix::definesRejectReason(fix44, RejectReason::Other));
+}
+
 #define FALCON_HELPER_TESTS(NS, NAME)                                                              \
 	TEST(NAME, ClassifySeqNumAndRejectReasons) {                                                  \
 		namespace code = falconfix::errors::code;                                                  \
-		using NS::engine::SeqNumState;                                                             \
-		EXPECT_EQ(NS::engine::classifySeqNum(5, 5, false), SeqNumState::Expected);                 \
-		EXPECT_EQ(NS::engine::classifySeqNum(6, 5, false), SeqNumState::Gap);                      \
-		EXPECT_EQ(NS::engine::classifySeqNum(4, 5, true), SeqNumState::PossDupOld);                \
-		EXPECT_EQ(NS::engine::classifySeqNum(4, 5, false), SeqNumState::InvalidOld);               \
+		using falconfix::SeqNumState;                                                             \
+		EXPECT_EQ(falconfix::classifySeqNum(5, 5, false), SeqNumState::Expected);                 \
+		EXPECT_EQ(falconfix::classifySeqNum(6, 5, false), SeqNumState::Gap);                      \
+		EXPECT_EQ(falconfix::classifySeqNum(4, 5, true), SeqNumState::PossDupOld);                \
+		EXPECT_EQ(falconfix::classifySeqNum(4, 5, false), SeqNumState::InvalidOld);               \
 		const FFStatus all[] = {                                                                   \
 			FF_FIX_PARSE_ERR(UNKNOWN_FIELD_ID, 1),   FF_FIX_PARSE_ERR(INVALID_FIELD_VALUE, 1),     \
 			FF_FIX_VALIDATION_ERR(INVALID_FIELD_VALUE, 1), FF_FIX_PARSE_ERR(UNEXPECTED_FIELD, 1),  \
@@ -598,27 +652,26 @@ TEST_P(SessionAllVersionsTests, SendFailurePaths) {
 			FF_FIX_VALIDATION_ERR(REQUIRED_GROUP_EMPTY, 1), FF_FIX_VALIDATION_ERR(GROUP_COUNT_MISMATCH, 1), \
 			FF_FIX_VALIDATION_ERR(COMPONENT_VALIDATION_FAILED, 1), FF_SOCKET_ERR(BUFFER_UNDERFLOW)}; \
 		for (const auto &rc : all) {                                                               \
-			(void)NS::engine::toSessionRejectReason(rc);                                           \
+			(void)falconfix::toRejectReason(rc);                                           \
 		}                                                                                          \
 	}                                                                                              \
 																								   \
 	TEST(NAME, ParseTCPFrameBranches) {                                                            \
-		using NS::engine::parseTCPFrame;                                                           \
-		using NS::engine::TCPFrameView;                                                            \
+		using falconfix::TCPFrameView;                                                            \
 		const std::string_view bs = #NS == std::string_view("fix42") ? "FIX.4.2" :                 \
 			#NS == std::string_view("fix43") ? "FIX.4.3" : "FIX.4.4";                              \
 		const std::string base = "35=0|49=A|56=B|34=1|52=20240101-00:00:00|";                      \
 		TCPFrameView v;                                                                            \
 		const std::string ok = framed(bs, base + "43=Y|97=Y|");                                    \
-		EXPECT_TRUE(parseTCPFrame(ok.data(), ok.size(), v).ok());                                  \
+		EXPECT_TRUE(falconfix::parseTCPFrame<NS::engine::Dialect>(ok.data(), ok.size(), v).ok());                                  \
 		EXPECT_TRUE(v.possDup);                                                                    \
 		EXPECT_TRUE(v.possResend);                                                                 \
 		const std::string unk = framed(bs, "35=ZZ|49=A|56=B|34=1|52=20240101-00:00:00|");          \
-		(void)parseTCPFrame(unk.data(), unk.size(), v);                                            \
-		EXPECT_FALSE(parseTCPFrame(nullptr, 30, v).ok());                                          \
-		EXPECT_TRUE(NS::engine::isIncompleteTCPFrame(parseTCPFrame(ok.data(), 5, v)));             \
+		(void)falconfix::parseTCPFrame<NS::engine::Dialect>(unk.data(), unk.size(), v);                                            \
+		EXPECT_FALSE(falconfix::parseTCPFrame<NS::engine::Dialect>(nullptr, 30, v).ok());                                          \
+		EXPECT_TRUE(falconfix::isIncompleteTCPFrame(falconfix::parseTCPFrame<NS::engine::Dialect>(ok.data(), 5, v)));             \
 		for (std::size_t n = 20; n < ok.size(); ++n) {                                             \
-			(void)parseTCPFrame(ok.data(), n, v);                                                  \
+			(void)falconfix::parseTCPFrame<NS::engine::Dialect>(ok.data(), n, v);                                                  \
 		}                                                                                          \
 		const std::string cases[] = {                                                              \
 			sohText("X=FIX|9=5|35=0|10=000|"),                                                     \
@@ -657,7 +710,7 @@ TEST_P(SessionAllVersionsTests, SendFailurePaths) {
 			sohText("8=FIX.4.4999999999999999|9=5|1234567890"),                                    \
 		};                                                                                         \
 		for (const auto &c : cases) {                                                              \
-			(void)parseTCPFrame(c.data(), c.size(), v);                                            \
+			(void)falconfix::parseTCPFrame<NS::engine::Dialect>(c.data(), c.size(), v);                                            \
 		}                                                                                          \
 	}
 
@@ -684,8 +737,8 @@ FALCON_HELPER_TESTS(fix44, Fix44EngineHelpers)
 INSTANTIATE_TEST_SUITE_P(
 	Versions,
 	SessionAllVersionsTests,
-	::testing::Values(VersionParam{"FIX4.2", falconfix::ProtocolVersion::FIX42},
-					  VersionParam{"FIX4.3", falconfix::ProtocolVersion::FIX43},
-					  VersionParam{"FIX4.4", falconfix::ProtocolVersion::FIX44}));
+	::testing::Values(VersionParam{"FIX.4.2", falconfix::ProtocolVersion::FIX42},
+					  VersionParam{"FIX.4.3", falconfix::ProtocolVersion::FIX43},
+					  VersionParam{"FIX.4.4", falconfix::ProtocolVersion::FIX44}));
 
 } // namespace

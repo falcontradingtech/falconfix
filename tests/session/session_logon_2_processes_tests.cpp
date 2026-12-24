@@ -2,9 +2,11 @@
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
 #include <gtest/gtest.h>
 
-#include <app/fix_application.h>
-#include <runtime/fix_runtime.h>
-#include <socket/boost/boost_socket_context.h>
+#include <falconfix/app/fix_application.h>
+#include <falconfix/runtime/fix_runtime.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+
+#include <support/test_runtime_support.h>
 
 #include <spdlog/spdlog.h>
 
@@ -53,13 +55,13 @@ static constexpr std::string_view serverCfg = R"ini(
 [DEFAULT]
 ConnectionType=acceptor
 SocketAcceptHost=127.0.0.1
-SocketAcceptPort=32012
+SocketAcceptPort={port}
 HeartBtInt=5
 StoreType=memory
 LogType=screen
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=SERVER
 TargetCompID=CLIENT
 )ini";
@@ -68,13 +70,13 @@ static constexpr std::string_view clientCfg = R"ini(
 [DEFAULT]
 ConnectionType=initiator
 SocketConnectHost=127.0.0.1
-SocketConnectPort=32012
+SocketConnectPort={port}
 HeartBtInt=5
 StoreType=memory
 LogType=screen
 
 [SESSION]
-BeginString=FIX4.4
+BeginString=FIX.4.4
 SenderCompID=CLIENT
 TargetCompID=SERVER
 )ini";
@@ -87,8 +89,9 @@ TEST(FIXSessionTests, ClientServerLogonHandshakeTwoThreads) {
     ASSERT_TRUE(socketEngine.start(2));
     TestApp serverApp;
     TestApp clientApp;
-    auto serverSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(serverCfg));
-    auto clientSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(clientCfg));
+    const int32_t port = falconfix::test::nextTestPort();
+    auto serverSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(falconfix::test::withPort(serverCfg, port)));
+    auto clientSettings = falconfix::SessionSettings::fromConfig(falconfix::FIXConfig::parse(falconfix::test::withPort(clientCfg, port)));
     falconfix::FIXRuntime serverEngine(serverApp, std::move(serverSettings), socketEngine);
     falconfix::FIXRuntime clientEngine(clientApp, std::move(clientSettings), socketEngine);
     FFStatus serverStartRc = FF_OK();

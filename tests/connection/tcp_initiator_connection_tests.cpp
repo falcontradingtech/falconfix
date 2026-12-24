@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michel Tonetti, Herik Lima, and Fabio Galuppo
+#include <chrono>
 #include <memory>
+#include <string>
+#include <thread>
+#include <vector>
 
 #include <gtest/gtest.h>
 
-#include <connection/i_connection.h>
-#include <session/session_base.h>
-#include <session/session_settings.h>
-#include <socket/i_socket_context.h>
-#include <socket/i_tcp_socket.h>
-#include <connection/tcp_initiator_connection.h>
+#include <falconfix/connection/i_connection.h>
+#include <falconfix/session/session_base.h>
+#include <falconfix/session/session_settings.h>
+#include <falconfix/socket/i_socket_context.h>
+#include <falconfix/socket/i_tcp_socket.h>
+#include <falconfix/connection/tcp_initiator_connection.h>
 
 namespace {
 using namespace falconfix;
@@ -19,6 +23,7 @@ public:
 	bool connectResult{true}; bool asyncResult{true}; std::size_t writeResult{0}; int closeCalls{0}; int callbackCalls{0};
 	std::string host; uint16_t port{0}; socket::TCPMode mode{socket::TCPMode::Plain}; socket::SocketCallbacks callbacks{}; socket::SocketOptions options{};
 	bool connect(std::string_view value, uint16_t valuePort, std::string_view) noexcept override { host = value; port = valuePort; return connectResult; }
+	void closeAsync() noexcept override {}
 	void close() noexcept override { ++closeCalls; }
 	bool isOpen() const noexcept override { return true; }
 	std::size_t write(const char *, std::size_t) noexcept override { return writeResult; }
@@ -85,9 +90,41 @@ TEST(TCPInitiatorConnectionTests, TimerReturnsEarlyOrRestartsWhenDisconnectedWit
 	EXPECT_TRUE(base.onTimer().ok()); session.disconnected = true; session.inSchedule = false; EXPECT_TRUE(base.onTimer().ok()); session.inSchedule = true; EXPECT_TRUE(base.onTimer().ok()); EXPECT_EQ(context.createCalls, 1);
 }
 TEST(TCPInitiatorConnectionTests, TimerDoesNotReplaceConnectedSocketBeforeSessionLeavesDisconnected) {
-	FakeContext context; auto first = std::make_shared<FakeSocket>(); auto second = std::make_shared<FakeSocket>(); context.sockets = {first, second}; FakeSession session; session.disconnected = true; session.inSchedule = true; TCPInitiatorConnection connection(context, session, config()); IConnection &base = connection;
+	FakeContext context; auto first = std::make_shared<FakeSocket>(); auto second = std::make_shared<FakeSocket>(); context.sockets = {first, second}; FakeSession session; session.disconnected = true; session.inSchedule = true; auto value = config(); value.reconnectIntervalMs = 0; TCPInitiatorConnection connection(context, session, value); IConnection &base = connection;
 	ASSERT_TRUE(connection.start().ok()); first->callbacks.onConnected(first->callbacks.m_ctx); EXPECT_EQ(session.connectedCalls, 1);
 	EXPECT_TRUE(base.onTimer().ok()); EXPECT_EQ(context.createCalls, 1); EXPECT_EQ(first->callbackCalls, 1);
 	first->callbacks.onClosed(first->callbacks.m_ctx); EXPECT_EQ(first->callbackCalls, 2); EXPECT_TRUE(base.onTimer().ok()); EXPECT_EQ(context.createCalls, 2);
+}
+TEST(TCPInitiatorConnectionTests, TimerWaitsTheReconnectIntervalAfterEachEndOfTheConnection) {
+	FakeSession session;
+	session.disconnected = true;
+	auto refused = std::make_shared<FakeSocket>();
+	refused->connectResult = false;
+	auto failed = std::make_shared<FakeSocket>();
+	auto closed = std::make_shared<FakeSocket>();
+	FakeContext context;
+	context.sockets = {refused, failed, closed}; // and then none
+	auto value = config();
+	value.reconnectIntervalMs = 100;
+	TCPInitiatorConnection connection(context, session, value);
+	IConnection &base = connection;
+
+	const auto expectAttemptAfterTheInterval = [&](int attempt, bool ok) {
+		EXPECT_TRUE(base.onTimer().ok());
+		EXPECT_EQ(context.createCalls, attempt - 1) << "too early";
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+		EXPECT_EQ(base.onTimer().ok(), ok);
+		EXPECT_EQ(context.createCalls, attempt);
+	};
+
+	EXPECT_FALSE(base.onTimer().ok());
+	EXPECT_EQ(context.createCalls, 1) << "the first attempt waits for nothing";
+	expectAttemptAfterTheInterval(2, true);
+	failed->callbacks.onError(failed->callbacks.m_ctx, errors::code::socket::CONNECT_FAILED, "error");
+	expectAttemptAfterTheInterval(3, true);
+	closed->callbacks.onConnected(closed->callbacks.m_ctx);
+	closed->callbacks.onClosed(closed->callbacks.m_ctx);
+	expectAttemptAfterTheInterval(4, false);
+	expectAttemptAfterTheInterval(5, false);
 }
 } // namespace

@@ -7,9 +7,9 @@
 
 #include <utility>
 
-#include <socket/boost/boost_tcp_socket.h>
+#include <falconfix/socket/boost/boost_tcp_socket.h>
 
-#include <utils/error_codes.h>
+#include <falconfix/utils/error_codes.h>
 
 
 namespace falconfix::socket {
@@ -267,6 +267,17 @@ namespace falconfix::socket {
             closed.set_value();
         });
         done.wait();
+    }
+
+    void BoostTCPSocket::closeAsync() noexcept {
+        const bool wasOpen = m_isOpen.exchange(false, std::memory_order_acq_rel);
+        const bool wasConnecting = m_isConnecting.exchange(false, std::memory_order_acq_rel);
+        if (!wasOpen && !wasConnecting)
+            return;
+
+        boost::asio::post(m_strand, [self = shared_from_this()]() {
+            self->closeInternal();
+        });
     }
 
     std::size_t BoostTCPSocket::write(const char *data, std::size_t size) noexcept {

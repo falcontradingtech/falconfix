@@ -7,8 +7,8 @@
 #include <../support/bench_protocols.h>
 #include <../support/bench_runtime_support.h>
 
-#include <socket/boost/boost_socket_context.h>
-#include <utils/fast_buffer.h>
+#include <falconfix/socket/boost/boost_socket_context.h>
+#include <falconfix/utils/fast_buffer.h>
 
 #include <atomic>
 #include <chrono>
@@ -749,7 +749,8 @@ private:
             auto *clientState = static_cast<ClientState *>(ctx);
             try {
                 clientState->connectedPromise.set_value();
-            } catch (...) {
+            }
+            catch (...) {
             }
         };
         callbacks.onRead = [](void *ctx, socket::SocketReadView view) noexcept {
@@ -759,7 +760,8 @@ private:
                 clientState->ackDone = true;
                 try {
                     clientState->ackPromise.set_value();
-                } catch (...) {
+                }
+                catch (...) {
                 }
             }
         };
@@ -774,7 +776,8 @@ private:
             auto *clientState = static_cast<BurstClientState *>(ctx);
             try {
                 clientState->connectedPromise.set_value();
-            } catch (...) {
+            }
+            catch (...) {
             }
         };
         callbacks.onRead = [](void *ctx, socket::SocketReadView view) noexcept {
@@ -785,7 +788,8 @@ private:
                 if (!clientState->finished.exchange(true, std::memory_order_acq_rel)) {
                     try {
                         clientState->ackPromise.set_value();
-                    } catch (...) {
+                    }
+                    catch (...) {
                     }
                 }
             }
@@ -795,7 +799,8 @@ private:
             if (!clientState->finished.exchange(true, std::memory_order_acq_rel)) {
                 try {
                     clientState->errorPromise.set_value();
-                } catch (...) {
+                }
+                catch (...) {
                 }
             }
         };
