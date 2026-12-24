@@ -485,7 +485,7 @@ FFStatus Session<Dialect>::onTimer() noexcept {
         return FF_FIX_SESSION_ERR(LOGON_FAILED, 0);
     }
 
-    if (!m_state.loggedOn() || m_cfg.connection.disableHeartbeat) {
+    if (!m_state.loggedOn()) {
         return FF_OK();
     }
 
@@ -494,6 +494,10 @@ FFStatus Session<Dialect>::onTimer() noexcept {
         m_state.resetSeqNumsOnDisconnect = m_cfg.schedule.resetSeqNumsDaily;
         (void)doLogout("session closed");
 
+        return FF_OK();
+    }
+
+    if (m_cfg.connection.disableHeartbeat) {
         return FF_OK();
     }
 

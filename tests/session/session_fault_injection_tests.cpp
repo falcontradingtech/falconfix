@@ -169,6 +169,8 @@ protected:
 		cfg.connection.validateSendingTime = validateSendingTime;
 		cfg.connection.connectionType = connectionType;
 		cfg.connection.resetOnLogon = resetOnLogon;
+		cfg.connection.disableHeartbeat = disableHeartbeat;
+		cfg.schedule = schedule;
 		cfg.connection.validateRequiredFields = validateRequiredFields;
 		cfg.sessionID = falconfix::SessionID(GetParam().beginString, "SRV_MV", "CLI_MV");
 
@@ -234,6 +236,8 @@ protected:
 	bool validateSendingTime{false};
 	bool validateRequiredFields{false};
 	bool resetOnLogon{false};
+	bool disableHeartbeat{false};
+	falconfix::SessionConfig::SessionSchedule schedule;
 	falconfix::ConnectionType connectionType{falconfix::ConnectionType::Acceptor};
 	FaultApp app;
 	FaultConnection connection;
@@ -483,6 +487,33 @@ TEST_P(SessionFaultTests, AnInitiatorKeepsTheIntervalItAskedFor) {
 	EXPECT_TRUE(session->onTimer().ok());
 	ASSERT_EQ(connection.writes.size(), 2U);
 	EXPECT_NE(connection.writes.back().find("\x01" "35=0\x01"), std::string::npos);
+}
+
+TEST_P(SessionFaultTests, TheScheduleEndsTheSessionWithTheHeartbeatDisabledToo) {
+	for (const bool disabled : {false, true}) {
+		disableHeartbeat = disabled;
+		heartBtIntMs = 0; // with it enabled, every call of the timer has something to send
+		connectionType = falconfix::ConnectionType::Initiator;
+		schedule = {};
+		createSession();
+		logon();
+		if (disabled) {
+			EXPECT_TRUE(session->onTimer().ok());
+			EXPECT_EQ(connection.writes.size(), 1U) << "no heartbeat";
+		}
+		// Open on no day of the week.
+		schedule.enabled = true;
+		schedule.useWeekdays = true;
+		schedule.weekdaysMask = 0;
+		schedule.startSeconds = 0;
+		schedule.endSeconds = 86400;
+		createSession();
+		logon();
+		EXPECT_TRUE(session->onTimer().ok());
+		ASSERT_EQ(connection.writes.size(), 2U) << disabled;
+		EXPECT_NE(connection.writes.back().find("\x01" "35=5\x01"), std::string::npos) << disabled;
+		EXPECT_NE(connection.writes.back().find("58=session closed\x01"), std::string::npos) << disabled;
+	}
 }
 
 TEST_P(SessionFaultTests, AnIntervalThatIsTooLongIsRefused) {
