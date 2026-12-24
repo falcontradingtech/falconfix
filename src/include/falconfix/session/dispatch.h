@@ -20,12 +20,12 @@ inline FFStatus parseAndNotify(const SessionT &session,
     if (!rc.ok()) [[unlikely]] return rc;
 
     if (session.validatesRequiredFields()) {
-        // The frame has the other required fields of the header.
-        if (!msg.getRefHeader().checkRequired()) [[unlikely]] {
-            return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, session_tags::SendingTime);
+        int32_t missing = msg.getRefHeader().missingField();
+        if (missing == 0) [[likely]] {
+            missing = msg.missingField();
         }
-        if (!msg.checkRequired()) [[unlikely]] {
-            return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, 0);
+        if (missing != 0) [[unlikely]] {
+            return FF_FIX_VALIDATION_ERR(MISSING_REQUIRED, missing);
         }
     }
 

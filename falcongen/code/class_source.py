@@ -37,7 +37,7 @@ def source_file(cls: CppClass, namespace: str, include_root: str, begin_string: 
 
 def _functions(cls: CppClass, ns: str, begin_string: str) -> str:
     out = "".join(_functions(group, ns, begin_string) for group in cls.groups)
-    out += _reset(cls) + _check_required(cls)
+    out += _reset(cls) + _missing_field(cls)
     if cls.kind in (Kind.MESSAGE, Kind.PART):
         out += _decode_message(cls, ns)
     elif cls.kind == Kind.GROUPS_COMPONENT:
@@ -53,7 +53,7 @@ def _function(signature: str, body: str) -> str:
 
 
 # ------------------------------------------------------------
-# reset and checkRequired
+# reset and missingField
 # ------------------------------------------------------------
 
 def _reset(cls: CppClass) -> str:
@@ -70,28 +70,29 @@ def _reset(cls: CppClass) -> str:
     return _function(f"void {cls.qualified_name}::reset() noexcept", body)
 
 
-def _check_required(cls: CppClass) -> str:
+def _missing_field(cls: CppClass) -> str:
+    """The first required field without a value, or 0: of the class, then of what it carries. The bits are compared at
+    once, and only a failure looks for the field."""
     body = ""
-    if not cls.in_components or any(entry.required for entry in cls.fields.values()):
+    required = [name for name, entry in cls.fields.items() if entry.required]
+    if required:
+        found = "".join(f"if (!has{name}()) {{ return field_id::{name}; }}\n" for name in required[:-1])
+        found += f"return field_id::{required[-1]};\n"
         if cls.nwords > 1:
             body += ("for (std::size_t i = 0; i < NWORDS; ++i) {\n"
-                     "    if ((m_presence[i] & REQUIRED[i]) != REQUIRED[i]) {\n        return false;\n    }\n}\n")
+                     "    if ((m_presence[i] & REQUIRED[i]) != REQUIRED[i]) [[unlikely]] {\n"
+                     f"{indent(found, 2)}    }}\n}}\n")
         else:
-            body += "if ((m_presence & REQUIRED) != REQUIRED) {\n    return false;\n}\n"
+            body += f"if ((m_presence & REQUIRED) != REQUIRED) [[unlikely]] {{\n{indent(found)}}}\n"
 
     for kind, name, _target in cls.items:
         if kind == "group":
             body += (f"for (const auto &entry : m_{name}Group) {{\n"
-                     "    if (!entry.checkRequired()) {\n        return false;\n    }\n}\n")
-        elif kind == "component" and not cls.in_components:
-            body += f"if (m_{name}.hasAnySet() && !m_{name}.checkRequired()) {{\n    return false;\n}}\n"
-
-    if cls.in_components and cls.components:
-        checks = [f"(!m_{item.name}.hasAnySet() || m_{item.name}.checkRequired())" for item in cls.components]
-        body += "\nreturn " + " &&\n        ".join(checks) + ";\n"
-    else:
-        body += "return true;\n"
-    return _function(f"bool {cls.qualified_name}::checkRequired() const noexcept", body)
+                     "    if (const int32_t tag = entry.missingField(); tag != 0) [[unlikely]] { return tag; }\n}\n")
+        elif kind == "component":
+            body += (f"if (m_{name}.hasAnySet()) {{\n"
+                     f"    if (const int32_t tag = m_{name}.missingField(); tag != 0) [[unlikely]] {{ return tag; }}\n}}\n")
+    return _function(f"int32_t {cls.qualified_name}::missingField() const noexcept", body + "return 0;\n")
 
 
 # ------------------------------------------------------------

@@ -908,10 +908,42 @@ TEST_P(SessionFaultTests, RequiredFieldsAreCheckedWhenAsked) {
 
 		EXPECT_EQ(feed(inbound("1", 3, {{52, now}})).ok(), !validate); // no TestReqID
 		EXPECT_EQ(connection.writes.back().find("\x01" "35=3\x01") != std::string::npos, validate);
+		EXPECT_EQ(connection.writes.back().find("\x01" "371=112\x01") != std::string::npos, validate);
 		EXPECT_EQ(feed(inbound("0", 4)).ok(), !validate); // no SendingTime
 		EXPECT_EQ(connection.writes.back().find("\x01" "371=52\x01") != std::string::npos, validate);
 		EXPECT_EQ(session->nextTargetSeqNumForTest(), 5);
 	}
+}
+
+// The Reject names the field that is missing, also inside a component and an entry of a group.
+TEST_P(SessionFaultTests, TheRejectNamesTheMissingField) {
+	const std::string_view now = "20260101-00:00:00";
+	const auto expectMissing = [this](const std::string &raw, std::string_view tag) {
+		app.inbound = 0;
+		EXPECT_FALSE(feed(raw).ok());
+		EXPECT_EQ(app.inbound, 0);
+		const std::string &reject = connection.writes.back();
+		EXPECT_NE(reject.find("\x01" "35=3\x01"), std::string::npos) << reject;
+		EXPECT_NE(reject.find("\x01" "371=" + std::string(tag) + "\x01"), std::string::npos) << reject;
+		EXPECT_NE(reject.find("\x01" "373=1\x01"), std::string::npos) << reject;
+	};
+	validateRequiredFields = true;
+	createSession();
+	ASSERT_TRUE(feed(inbound("A", 1, {{52, now}, {98, "0"}, {108, "30"}})).ok());
+
+	const std::string_view one = "1";
+	expectMissing(inbound("D", 2, {{52, now}, {55, "A"}, {54, one}, {60, now}, {38, one}, {40, one}}), "11");
+
+	if (GetParam().version == falconfix::ProtocolVersion::FIX43) {
+		// The Instrument has a SecurityID, and no Symbol.
+		expectMissing(inbound("D", 3, {{52, now}, {11, one}, {48, "X"}, {54, one}, {60, now}, {38, one}, {40, one}}), "55");
+	}
+	else {
+		// The second order of the list has no Side.
+		expectMissing(inbound("E", 3, {{52, now}, {66, one}, {394, one}, {68, "2"}, {73, "2"},
+									   {11, "A"}, {67, one}, {55, "A"}, {54, one}, {11, "B"}, {67, "2"}, {55, "A"}}), "54");
+	}
+	EXPECT_EQ(session->nextTargetSeqNumForTest(), 4);
 }
 
 // The application never gets a value that was not sent: it is refused, with the field.

@@ -129,7 +129,10 @@ def _public(cls: CppClass, namespace: str) -> str:
                 "static constexpr falconfix::ProtocolVersion PROTOCOL = Protocol::VERSION;\n"
                 f"static constexpr std::string_view MSGTYPE = \"{cls.scope.msgtype}\";\n"
                 f"static constexpr bool IS_ADMIN = {'true' if is_admin else 'false'};\n\n")
-    out += "// lifecycle\nvoid reset() noexcept;\n\n// validation\nbool checkRequired() const noexcept;\n\n"
+    out += ("// lifecycle\nvoid reset() noexcept;\n\n"
+            "// validation: the tag of the first required field without a value, or 0\n"
+            "int32_t missingField() const noexcept;\n"
+            "bool checkRequired() const noexcept { return missingField() == 0; }\n\n")
     out += _decode_and_encode(cls) + _compute_buffer_size(cls)
     return out + _accessors(cls) + _mutators(cls) + _presence(cls)
 

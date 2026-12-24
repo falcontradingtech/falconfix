@@ -172,14 +172,15 @@ _P_INDEX_RE = re.compile(r"static constexpr std::size_t P_(\w+)\s*=\s*(\d+);")
 _REQUIRED_ARRAY_RE = re.compile(r"std::array<uint64_t,\s*NWORDS>\s*REQUIRED\{\{(.*?)\}\};", re.DOTALL)
 _REQUIRED_BITS_RE = re.compile(r"1ULL << (\d+)")
 
-_REQUIRED_HELPER = """std::string requiredRaw(bool &complete) {
+_REQUIRED_HELPER = """constexpr int REQUIRED_TAGS[] = {@TAGS@};
+
+std::string requiredRaw(bool &complete, int without = 0) {
 	static const char *const CANDIDATES[] = {"1", "A", "20240101-00:00:00", "20240101", "00:00:00", "1.5", "Y"};
-	static const int TAGS[] = {@TAGS@};
 	const std::string soh(1, '\\x01');
 	std::string raw;
 	complete = true;
-	for (const int tag : TAGS) {
-		if (tag == 0) {
+	for (const int tag : REQUIRED_TAGS) {
+		if (tag == without || tag == 0) {
 			continue;
 		}
 		bool found = false;
@@ -227,6 +228,18 @@ def _render_required(ns: str, suite: str, message: str, required_tags, groups, c
 		"    }",
 		"    falconfix::FastBuffer out;",
 		"    (void)msg.toString(out);",
+		"}",
+		"",
+		f"TEST({suite}, TheMissingRequiredFieldIsNamed) {{",
+		"    for (const int tag : REQUIRED_TAGS) {",
+		"        bool complete = false;",
+		"        const std::string raw = requiredRaw(complete, tag);",
+		f"        {ns}::messages::{message} msg;",
+		"        EXPECT_TRUE(msg.setString(std::string_view(raw)).ok());",
+		"        if (complete) {",
+		"            EXPECT_EQ(msg.missingField(), tag);",
+		"        }",
+		"    }",
 		"}",
 		"",
 	]
